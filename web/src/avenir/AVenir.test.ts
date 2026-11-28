@@ -143,15 +143,19 @@ it("affiche les phases persistantes et garde les anciennes tâches non cadrées 
   expect(html).toContain('id="av-etape-3.6" draggable="false"');
 });
 
-it("Attribuer et le constructeur du calendrier conservent les mêmes critères sans limite à 950 caractères", () => {
-  const e = avecCadrage({ ...toutesLesEtapes[0]!, detail: "x".repeat(1100) });
+it.each(["Attribuer", "Calendrier"])("%s conserve les critères canoniques, le but et la fin du détail long", (parcours) => {
+  const fin = "FIN DU DÉTAIL À CONSERVER";
+  const e = avecCadrage({ ...toutesLesEtapes[0]!, detail: "x".repeat(1100) + fin });
   e.cadrage.criteres = ["Premier résultat attendu.", "Deuxième résultat attendu."];
-  const attribution = construireSpecAttribution(e, "business-pipelines", []);
-  const calendrier = cadrerEtape(e, { projectId: "business-pipelines", criteres: [] });
-  expect(attribution.criteres).toEqual(calendrier.criteres);
-  expect(attribution.criteres).toHaveLength(2);
-  expect(attribution.document).toContain(e.detail);
-  expect(attribution.document).toContain(LOTS[0]!.but);
+  const supplement = "Résultat supplémentaire demandé.";
+  const spec = parcours === "Attribuer"
+    ? construireSpecAttribution(e, "business-pipelines", [supplement])
+    : cadrerEtape(e, { projectId: "business-pipelines", criteres: [supplement] });
+  // Une égalité entre deux sorties également amputées ne prouve pas le contrat.
+  expect(spec.criteres, parcours).toEqual([...e.cadrage.criteres, supplement]);
+  expect(spec.document, parcours).toContain(e.detail);
+  expect(spec.document, parcours).toContain(fin);
+  expect(spec.document, parcours).toContain(LOTS[0]!.but);
 });
 
 

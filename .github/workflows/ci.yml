@@ -109,6 +109,13 @@ jobs:
         working-directory: business-pipelines/web
         run: npm run build
 
+      # Les tests serveur précédents admettent le 503 quand dist est absent.
+      # Exercer aussi le HTML réellement servi, une seule fois après le build.
+      - name: Verify routes with the built web application
+        if: matrix.groupe == 1
+        working-directory: business-pipelines
+        run: node test/cockpit-routes.test.js --front-construit
+
       - name: Verify Docker build dependencies and tests
         if: matrix.groupe == 1
         working-directory: business-pipelines

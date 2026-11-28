@@ -39,6 +39,36 @@ function fixture(t, options = {}) {
   };
   return { dossier, api, appels, posts };
 }
+// Réponses GitHub synthétiques aux volumes exacts, jamais exécutées comme du code.
+// Les contenus avant/après sont distincts pour compter réellement les deux côtés.
+function fixtureVolumes(t, volumes) {
+  const { createHash } = require('node:crypto');
+  const arbres = { [head]: [], [mergeBase]: [] }, blobs = new Map();
+  const files = volumes.map(([avant, apres], i) => {
+    const filename = `src/volume-${i}.js`;
+    for (const [ref, texte] of [[mergeBase, avant], [head, apres]]) {
+      const brut = Buffer.from(texte);
+      const sha = createHash('sha1').update(`blob ${brut.length}\0`).update(brut).digest('hex');
+      arbres[ref].push({ path: filename, type: 'blob', mode: '100644', sha });
+      blobs.set(sha, { sha, encoding: 'base64', size: brut.length, content: brut.toString('base64') });
+    }
+    return { filename, status: 'modified', patch, additions: 1, deletions: 1 };
+  });
+  const f = fixture(t, { pr: { ...pr, changed_files: files.length }, files });
+  return { ...f, api: async (route, opts) => {
+    if (route.includes('/git/trees/')) {
+      const ref = route.split('/git/trees/')[1].split('?')[0];
+      assert.ok(arbres[ref], `révision de fixture inconnue : ${ref}`);
+      return { truncated: false, tree: arbres[ref] };
+    }
+    if (route.includes('/git/blobs/')) {
+      const sha = route.split('/git/blobs/')[1];
+      assert.ok(blobs.has(sha), `blob de fixture inconnu : ${sha}`);
+      return blobs.get(sha);
+    }
+    return f.api(route, opts);
+  } };
+}
 const contexte = { schema_version: 1, repository: 'r/p', pr: 7, head_sha: head, base_sha: base, merge_base_sha: mergeBase, run_id: '123', run_attempt: '1', ready: true,
   files: [{ path: 'src/a.js', changed_lines: lignesModifiees(patch) }] };
 const resultat = { verdict: 'approved', summary: 'Revue complète sans bug identifié.', reviewed_files: ['src/a.js'], findings: [] };
@@ -109,6 +139,31 @@ test('diff incomplet, binaire, traversée de chemin et PR déplacée restent ind
     { files: [{ filename: '../a.js', status: 'added', patch }] }, { texte: 'a\0b' }, { mode: '120000' }, { truncated: true }, { bouge: true }, { pr: { ...pr, changed_files: 61 } }]) {
     const f = fixture(t, opts), c = await preparer({ env, event: { pull_request: pr }, ...f });
     assert.equal(c.ready, false, JSON.stringify(opts)); assert.ok(c.reason);
+    if (opts.files?.[0]?.additions === 2) assert.match(c.reason, /patch tronqué/);
+    if (opts.files?.[0]?.filename === 'a.png') assert.match(c.reason, /diff binaire ou tronqué/);
+  }
+});
+test('revue : une source de 100 000 octets UTF-8 est admise, 100 001 sont refusés', async t => {
+  for (const surplus of ['', 'x']) {
+    const texte = 'é'.repeat(50000) + surplus;
+    assert.equal(Buffer.byteLength(texte), 100000 + surplus.length);
+    const f = fixtureVolumes(t, [['avant\n', texte]]);
+    const c = await preparer({ env, event: { pull_request: pr }, ...f });
+    assert.equal(c.ready, surplus === '', `source de ${Buffer.byteLength(texte)} octets`);
+    if (surplus) assert.match(c.reason, /fichier non textuel ou trop volumineux/);
+    else assert.equal(fs.statSync(path.join(f.dossier, '0-head.txt')).size, 100000);
+  }
+});
+test('revue : budget cumulé avant/après de 500 000 octets admis, 500 001 refusé', async t => {
+  for (const surplus of ['', 'x']) {
+    const volumes = [[100000, 100000], [100000, 100000], [50000, 50000]]
+      .map(([a, b], i) => ['a'.repeat(a), 'b'.repeat(b) + (i === 2 ? surplus : '')]);
+    assert.equal(volumes.flat().reduce((s, x) => s + Buffer.byteLength(x), 0), 500000 + surplus.length);
+    const f = fixtureVolumes(t, volumes);
+    const c = await preparer({ env, event: { pull_request: pr }, ...f });
+    assert.equal(c.ready, surplus === '', `sources cumulées de ${500000 + surplus.length} octets`);
+    if (surplus) assert.match(c.reason, /limite de lecture dépassée/);
+    else assert.equal(c.files.length, 3);
   }
 });
 test('la publication relit la PR après les commentaires et refuse une approbation devenue périmée', async t => {
