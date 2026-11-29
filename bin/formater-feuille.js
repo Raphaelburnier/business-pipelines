@@ -1,6 +1,6 @@
 // Une entrée par ligne, comme l'ancienne feuille TypeScript : le diff reste lisible
 // et sous la limite de lecture du workflow de revue, sans enlever de données.
-// Les lots entièrement faits et les défauts faits passent dans feuille-archive.json :
+// Les étapes faites (lots ouverts compris) et les défauts faits passent dans feuille-archive.json :
 // la feuille principale ne garde que le travail ouvert et ne grossit plus avec l'historique.
 const fs = require("node:fs");
 const path = require("node:path");
@@ -34,12 +34,26 @@ const principale = lire(fichiers.principale);
 const archive = lire(fichiers.archive);
 // Comparer sans l'ordre des défauts : archiver déplace un défaut fait en fin de liste.
 const contenu = (f) => ({ lots: f.lots, defauts: [...f.defauts].sort((a, b) => a.id.localeCompare(b.id)) });
-const avant = contenu(assemblerFeuille(principale, archive));
+// Copie profonde : l'assemblage réutilise les objets lots, que l'archivage modifie ensuite.
+const avant = structuredClone(contenu(assemblerFeuille(principale, archive)));
 
-const fini = (lot) => lot.etapes.length > 0 && lot.etapes.every((e) => e.statut === "fait");
+// Les étapes faites partent dans l'archive, même quand leur lot reste ouvert : la
+// feuille principale ne porte plus que le travail ouvert et garde la place des cadrages.
+// La copie archivée reprend l'en-tête courant du lot pour rester lisible seule.
 const parNumero = (a, b) => String(a.id).localeCompare(String(b.id), "fr", { numeric: true });
-archive.lots = [...archive.lots, ...principale.lots.filter(fini)].sort(parNumero);
-principale.lots = principale.lots.filter((lot) => !fini(lot));
+const faite = (e) => e.statut === "fait";
+for (const lot of principale.lots) {
+  const faites = lot.etapes.filter(faite);
+  const archivee = archive.lots.find((a) => a.id === lot.id);
+  if (!faites.length && !archivee) continue;
+  const { etapes, ...entete } = lot;
+  const reunies = [...(archivee?.etapes || []), ...faites].sort(parNumero);
+  archive.lots = [...archive.lots.filter((a) => a.id !== lot.id), { ...entete, etapes: reunies }];
+  lot.etapes = etapes.filter((e) => !faite(e));
+}
+archive.lots.sort(parNumero);
+// Un lot sans étape ouverte quitte la feuille principale ; un lot sans étape du tout y reste.
+principale.lots = principale.lots.filter((lot) => lot.etapes.length > 0 || !archive.lots.some((a) => a.id === lot.id));
 archive.defauts = [...archive.defauts, ...principale.defauts.filter((d) => d.statut === "fait")];
 principale.defauts = principale.defauts.filter((d) => d.statut !== "fait");
 assert.deepEqual(contenu(assemblerFeuille(principale, archive)), avant, "L'archivage ne doit modifier aucune donnée.");

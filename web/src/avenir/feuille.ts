@@ -1,7 +1,8 @@
 // Feuille de route et défauts issus de l'audit du 17 octobre 2026 (rapport « Boucle agentique
 // business pipelines »). Préfixes : AO = agent-orchestrator, BP = business-pipelines,
 // REG = agent-registry, AS = agent-secrets. Les données et statuts sont dans feuille.json ;
-// les lots et défauts faits passent dans feuille-archive.json au formatage. Ce module garde
+// les étapes faites (lots ouverts compris) et les défauts faits passent dans
+// feuille-archive.json au formatage. Ce module garde
 // les types et la présentation. Mettre le suivi à jour avec ses preuves.
 import objectifsAttribuables from "./objectifs.json";
 import principale from "./feuille.json";

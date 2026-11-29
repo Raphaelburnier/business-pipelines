@@ -106,6 +106,20 @@ test("la migration laisse les tâches anciennes visibles mais interdit leur dép
   assert.doesNotThrow(() => indexerFeuille(assemblerFeuille(require("../web/src/avenir/feuille.json"), require("../web/src/avenir/feuille-archive.json"))));
 });
 
+test("un lot ouvert peut avoir ses étapes faites archivées sans changer la feuille lue", () => {
+  const { feuille, catalogue, lot } = exemple();
+  const [faite, ouverte] = lot.etapes;
+  const principale = { lots: [{ ...lot, etapes: [ouverte] }], defauts: [] };
+  const archive = { lots: [{ ...lot, but: "En-tête périmé de l'archive.", etapes: [faite] }], defauts: [] };
+  const assemblee = assemblerFeuille(principale, archive);
+  assert.deepEqual(assemblee, feuille, "étapes réunies par numéro, en-tête de la feuille principale");
+  assert.doesNotThrow(() => creerCadreur(assemblee, catalogue), "une dépendance archivée reste résolue");
+  assert.throws(() => indexerFeuille(assemblerFeuille({ lots: [{ ...lot, etapes: [faite, ouverte] }], defauts: [] }, archive)), /dupliqué/);
+  assert.throws(() => assemblerFeuille(principale, { lots: [...archive.lots, archive.lots[0]], defauts: [] }), /deux fois/);
+  assert.throws(() => assemblerFeuille(principale, { lots: [{ ...lot, etapes: [{ ...faite, statut: "en-cours" }] }], defauts: [] }), /non faite/);
+  assert.deepEqual(assemblerFeuille({ lots: [], defauts: [] }, archive).lots[0].but, "En-tête périmé de l'archive.", "lot fini : l'archive seule fait foi");
+});
+
 test("un départ différé refuse un socle supprimé ou une nouvelle révision", () => {
   const restaurer = require("./fixtures/cadrage-lots").installer();
   try {

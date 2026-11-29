@@ -11,7 +11,7 @@ const cwd = path.join(__dirname, "..");
 // formatage trop volumineux plutôt que découvrir un diff tronqué après publication.
 for (const fichier of FICHIERS) {
   if (fs.statSync(path.join(cwd, fichier)).size > 100000) {
-    throw new Error(`${fichier} au-delà des 100 000 octets admis par la revue : lancer npm run feuille:formater, qui archive les lots et défauts faits sans supprimer de données ; si cela ne suffit pas, cadrer un découpage.`);
+    throw new Error(`${fichier} au-delà des 100 000 octets admis par la revue : lancer npm run feuille:formater, qui archive les étapes et défauts faits sans supprimer de données ; si cela ne suffit pas, cadrer un découpage.`);
   }
 }
 const feuille = assemblerFeuille(...FICHIERS.map((f) => require(path.join(cwd, f))));
