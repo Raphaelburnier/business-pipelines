@@ -227,6 +227,18 @@ remettre dans la feuille principale. Un déplacement entre les deux fichiers ne 
 le cadrage et n'exige pas de nouvelle révision. Chaque fichier reste sous 100 000 octets ;
 quand l'archive approchera la limite, cadrer une seconde archive.
 
+Étapes faites des lots ouverts (validé par Raphaël le 29 novembre 2026). Le 29 novembre,
+la feuille pesait 97 173 octets : il restait 2 827 octets, moins que trois cadrages,
+alors que onze tâches du catalogue en manquaient. Le formateur archive désormais aussi
+chaque étape faite d'un lot encore ouvert. Le lot existe alors dans les deux fichiers
+sous le même id : l'archive porte une copie de son en-tête, recopiée de la feuille
+principale à chaque formatage, et ses étapes faites. À l'assemblage, l'en-tête de la
+feuille principale fait foi et les étapes sont réunies par numéro ; l'archive seule
+fait foi pour un lot fini. Un lot présent deux fois dans l'archive ou une étape
+présente dans les deux fichiers sont refusés. Rouvrir une étape, c'est la remettre
+dans la feuille principale. Après ce déplacement, la feuille pesait 62 944 octets et
+l'archive 59 893.
+
 Les anciens lots faits ne demandent pas de preuve rétroactive. Les anciennes tâches
 à faire sans cadrage restent affichées avec « cadrage manquant » et sans départ.
 Les lots 19 et 20 possèdent un cadrage mais restent hors catalogue et soumis à 18.11.

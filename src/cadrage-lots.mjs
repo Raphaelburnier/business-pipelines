@@ -31,10 +31,15 @@ export function validerCadrage(etape) {
   return c;
 }
 
-// La revue lit 100 000 octets par fichier : les lots entièrement faits et les défauts
-// faits vivent dans une archive pour que seule la feuille du travail ouvert grossisse.
-// Les lecteurs voient une seule feuille, lots triés par numéro comme dans le fichier
-// d'origine. Une entrée rouverte retourne dans la feuille principale.
+// La revue lit 100 000 octets par fichier : les étapes faites et les défauts faits
+// vivent dans une archive pour que seule la feuille du travail ouvert grossisse.
+// Un lot encore ouvert peut avoir ses étapes faites archivées : les deux copies
+// partagent l'id du lot, l'en-tête de la feuille principale fait foi et les étapes
+// sont réunies par numéro. Les lecteurs voient une seule feuille, lots triés par
+// numéro comme dans le fichier d'origine. Une entrée rouverte retourne dans la
+// feuille principale.
+const parNumero = (a, b) => String(a.id).localeCompare(String(b.id), 'fr', { numeric: true });
+
 /** @param {any} principale @param {any} archive */
 export function assemblerFeuille(principale, archive) {
   for (const [nom, f] of [['Feuille', principale], ['Archive', archive]]) {
@@ -44,7 +49,16 @@ export function assemblerFeuille(principale, archive) {
     if (!Array.isArray(lot.etapes) || !lot.etapes.length || lot.etapes.some(e => e.statut !== 'fait')) throw new Error(`Lot ${lot.id} archivé avec une étape non faite : le remettre dans la feuille principale`);
   }
   for (const d of archive.defauts) if (d.statut !== 'fait') throw new Error(`Défaut ${d.id} archivé sans être fait : le remettre dans la feuille principale`);
-  const lots = [...principale.lots, ...archive.lots].sort((a, b) => String(a.id).localeCompare(String(b.id), 'fr', { numeric: true }));
+  const ouverts = new Map(principale.lots.map(lot => [lot.id, lot]));
+  const archives = new Set();
+  for (const lot of archive.lots) if (archives.has(lot.id)) throw new Error(`Lot ${lot.id} présent deux fois dans l'archive`); else archives.add(lot.id);
+  const lots = [
+    ...principale.lots.map(lot => {
+      const ancien = archive.lots.find(a => a.id === lot.id);
+      return ancien ? { ...lot, etapes: [...ancien.etapes, ...lot.etapes].sort(parNumero) } : lot;
+    }),
+    ...archive.lots.filter(lot => !ouverts.has(lot.id)),
+  ].sort(parNumero);
   return { lots, defauts: [...principale.defauts, ...archive.defauts] };
 }
 
