@@ -39,7 +39,8 @@ function executer(nom, commande, succes, motif) {
     const echappe = motif.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const echec = commande === revue ? new RegExp(`^not ok \\d+ - .*${echappe}`, 'm')
       : commande === front ? new RegExp(`^\\s*FAIL .*${echappe}`, 'm')
-      : /AssertionError/;
+      : motif === 'Front construit requis' ? /AssertionError/
+      : new RegExp(`^\\s*✘ les routes de lecture .*\\n\\s*${echappe}`, 'm');
     assert.match(texte, echec, `${nom} : le test attendu doit être rouge, pas seulement présent dans le journal`);
     for (const erreur of ['Cannot find module', 'ERR_MODULE_NOT_FOUND', 'Transform failed', 'SyntaxError:']) {
       assert.ok(!journal.includes(erreur), `${nom} : échec technique (${erreur}), pas une preuve métier`);
