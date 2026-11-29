@@ -14,6 +14,11 @@ const { modeles } = require("agent-orchestrator/packages/schemas/modeles");
 const { chat } = require("agent-orchestrator/packages/schemas/chat");
 
 const RACINE = path.resolve(__dirname, "..");
+// Ce mode vérifie le front servi en 200 après le build, localement et en CI.
+// Sans ce refus explicite, un checkout sans dist pourrait valider seulement le 503.
+const FRONT_CONSTRUIT = process.argv.includes("--front-construit");
+if (FRONT_CONSTRUIT) assert.ok(fs.existsSync(path.join(RACINE, "web", "dist", "index.html")),
+  "Front construit requis : lancer npm --prefix web run build avant les tests de routes --front-construit.");
 const tests = [];
 function test(name, fn) {
   tests.push({ name, fn });
@@ -277,7 +282,7 @@ test("les routes de lecture servent les runs, les machines et le front", async (
 
     // Une adresse du front avec paramètres reste servie : `/?v=2` est la même page.
     const avecQuery = await requete(PORT, "/?v=2");
-    const attendu = fs.existsSync(path.join(RACINE, "web", "dist", "index.html")) ? 200 : 503;
+    const attendu = FRONT_CONSTRUIT || fs.existsSync(path.join(RACINE, "web", "dist", "index.html")) ? 200 : 503;
     assert.strictEqual(avecQuery.code, attendu, "/?v=2 doit être traité comme /");
     for (const route of ["/pipelines", "/pipelines/", "/pipelines?source=lien", "/pipelines/improve-app", "/pipelines/improve-app/", "/pipelines/metier%3Adev?source=lien"]) {
       const page = await requete(PORT, route);
@@ -299,8 +304,15 @@ test("les routes de lecture servent les runs, les machines et le front", async (
     assert.strictEqual((await requete(PORT, "/run-incorrect")).code, 404);
     assert.strictEqual((await requete(PORT, "/run/run-2026-10-20/inconnue")).code, 404);
     assert.strictEqual((await poster(PORT, "/run", {})).code, 404);
-    for (const route of ["/demander", "/demander/un-fil", "/demander?question=pourquoi", "/ai-studio", "/ai-studio/profiles/luna", "/ai-studio/generations/gen_20260928_000000_aabbcc", "/systeme", "/systeme/", "/a-venir", "/a-venir/", "/calendrier", "/calendrier/", "/taskboard", "/taskboard/calendrier", "/taskboard/taches", "/taskboard/activite/"]) {
+    for (const route of ["/demander", "/demander/un-fil", "/demander?question=pourquoi", "/ai-studio", "/ai-studio/profiles/luna", "/ai-studio/generations/gen_20260928_000000_aabbcc", "/systeme", "/systeme/", "/a-venir", "/a-venir/", "/calendrier", "/calendrier/"]) {
       assert.strictEqual((await requete(PORT, route)).code, attendu, `${route} doit servir le front`);
+    }
+    for (const route of ["/taskboard", "/taskboard/", "/taskboard/calendrier", "/taskboard/taches", "/taskboard/taches?source=lien", "/taskboard/activite", "/taskboard/activite/"]) {
+      const page = await requete(PORT, route);
+      assert.strictEqual(page.code, attendu, `${route} doit servir le Planning`);
+      assert.strictEqual(page.corps, avecQuery.corps, `${route} doit servir la même entrée HTML que /`);
+      assert.strictEqual(page.entetes["cache-control"], "no-store", route);
+      if (attendu === 200) assert.match(page.entetes["content-type"], /text\/html/, route);
     }
     assert.strictEqual((await requete(PORT, "/taskboard/inconnu")).code, 404);
 
