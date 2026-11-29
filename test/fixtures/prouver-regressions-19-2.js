@@ -34,8 +34,16 @@ function executer(nom, commande, succes, motif) {
   assert.ifError(r.error);
   assert.equal(r.status === 0, succes, `${nom} : code ${r.status}, voir son journal`);
   assert.ok(journal.includes(motif), `${nom} : assertion attendue absente (${motif})`);
-  if (!succes) for (const erreur of ['Cannot find module', 'ERR_MODULE_NOT_FOUND', 'Transform failed', 'SyntaxError:']) {
-    assert.ok(!journal.includes(erreur), `${nom} : échec technique (${erreur}), pas une preuve métier`);
+  if (!succes) {
+    const texte = journal.replace(/\x1b\[[0-9;]*m/g, '');
+    const echappe = motif.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const echec = commande === revue ? new RegExp(`^not ok \\d+ - .*${echappe}`, 'm')
+      : commande === front ? new RegExp(`^\\s*FAIL .*${echappe}`, 'm')
+      : /AssertionError/;
+    assert.match(texte, echec, `${nom} : le test attendu doit être rouge, pas seulement présent dans le journal`);
+    for (const erreur of ['Cannot find module', 'ERR_MODULE_NOT_FOUND', 'Transform failed', 'SyntaxError:']) {
+      assert.ok(!journal.includes(erreur), `${nom} : échec technique (${erreur}), pas une preuve métier`);
+    }
   }
   return { commande, code: r.status, motif };
 }
