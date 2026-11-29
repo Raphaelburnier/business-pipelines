@@ -3,8 +3,8 @@
 Résumé : les contrôles détectent les trois familles d'erreurs retenues en 19.1.
 Six mutations isolées sortent en échec sur le test attendu, puis les six
 restaurations réussissent. L'absence du front construit est également refusée.
-La suite serveur complète, les 101 tests front et le build passent. Le changement
-reste à fusionner après CI et revue ; le workflow CI demande une décision humaine.
+La suite serveur complète, les 101 tests front et le build passent. La PR #330 est
+fusionnée après CI verte et revue approuvée ; 19.2 est clos et le lot 19 archivé.
 
 ## Version et périmètre
 
@@ -12,6 +12,16 @@ Les preuves ont été rejouées le 29 novembre 2026 sur l'implémentation
 `b02ebea3e25a6884a7a9f5ab7fc1a6c6fe12018e`, issue de `36c9b81`.
 Le [cadrage de 19.1](CADRAGE-erreurs-cockpit-19-1.md) reste la référence.
 L'accord explicite du 28 novembre autorise l'implémentation de 19.2 en parallèle.
+
+La [PR #330](https://github.com/Raphaelburnier/business-pipelines/pull/330) est
+fusionnée le 29 novembre à 11:25:08 UTC en
+`0d9330c4c5377b904ef9bbe3ed0ae3ce566da956`. Son arbre Git est identique à celui
+de la tête `15a32b0913f04f9fe33446844149097024eb4378`, vérifiée par la
+[CI complète](https://github.com/Raphaelburnier/business-pipelines/actions/runs/46255713005)
+et la [revue approuvée sans constat](https://github.com/Raphaelburnier/business-pipelines/actions/runs/46255712828).
+Entre l'implémentation `b02ebea` rejouée et cette tête, seuls ce rapport et le suivi
+de la feuille ont changé ; les sources et tests ont les mêmes empreintes. Les
+preuves locales restent rattachées à leur commit réellement vérifié.
 
 Changements :
 
@@ -112,15 +122,18 @@ ceux du rejeu complet du 29, après correction du lecteur de résultats HTTP du
 script de preuve. Le script, le présent rapport et les changements de tests sont
 versionnés pour rendre cette vérification rejouable.
 
-## Suite de livraison
+## Cloture
 
-19.2 reste en cours tant que sa PR n'est pas fusionnée et les preuves de clôture
-confrontées à la version intégrée. La recette présentée est celle des contrôles
+La fusion et l'identité de la version intégrée sont vérifiées. Le suivi de 19.2
+passe à `fait`, phase `clos`, sans attente, avec ses preuves de vérification,
+recette et fusion. Le lot 19, entièrement fait, passe dans la feuille d'archive.
+Les deux étapes restent hors catalogue et ne peuvent pas être réattribuées.
+La recette présentée est celle des contrôles
 de test, exécutés sur une copie et un serveur temporaire ; elle ne modifie pas
 l'application de production. Aucun besoin de recette d'une API modifiée n'est
 introduit par ce changement.
 
-`.github/workflows/ci.yml` est un fichier sensible : la nouvelle exécution HTTP
-après build doit être revue et approuvée selon le gate existant. Aucun seuil,
-workflow de fusion ou instantané de sensibilité n'est assoupli. Les autres étapes
-et cadrages de la feuille sont conservés ; 19.2 demeure hors catalogue.
+Le fichier sensible `.github/workflows/ci.yml` fait partie de la PR #330 dont la
+fusion est constatée ci-dessus. Aucun seuil, workflow de fusion ou instantané de sensibilité n'a été
+assoupli. Les autres étapes et cadrages de la feuille sont conservés ; aucune
+livraison NAS n'a été effectuée par cette session.
