@@ -89,3 +89,25 @@ par défaut celui de l'agent PC (`CONSEILLER_JETON_SHA256`) ; `QUOTA_JETON_SHA25
 des deux sources. La barre du haut affiche l'utilisation, le delta (part de la fenêtre écoulée
 moins part consommée) et, si le rythme actuel épuise la fenêtre avant son reset, l'heure
 d'épuisement. Sans mesure de moins de 15 min, la case affiche le marqueur vide.
+
+
+## Quotas des abonnements sur l’accueil
+
+L’accueil affiche quatre fenêtres : Claude et Codex, chacun sur cinq heures et sur la
+semaine. Il utilise les fenêtres déjà présentes dans `quota.fournisseurs` de `/api/usage`
+(`five_hour` / `seven_day`, `primary` / `secondary`), sans nouveau format d’échange.
+Les pourcentages représentent la consommation du compte, y compris les sessions antérieures
+et les sessions interactives hors pipelines. Ils ne sont pas calculés à partir des jetons
+des seuls runs du cockpit. Le détail affiche la date et l’heure de remise à zéro.
+
+La page relit l’usage chaque minute, en plus des événements reçus. Une mesure absente,
+future ou vieille de plus de quinze minutes, ainsi qu’une fenêtre déjà réinitialisée,
+reste inconnue. Si plusieurs sources décrivent la même fenêtre, la consommation la plus
+haute est affichée, comme pour Claude. Zéro consommé reste une valeur connue.
+
+Le lecteur moteur tolère une avance du PC d’au plus une minute sur la réception NAS et
+ramène la date à la réception. Cette normalisation à la lecture récupère les relevés
+existants sans réécrire l’historique ; elle conserve les refus des relevés trop anciens,
+des avances supérieures à une minute et des fenêtres expirées. Il faut livrer ce correctif
+moteur avec l’affichage : ajouter les tuiles seul laisserait Codex inconnu sur les machines
+dont les horloges diffèrent légèrement. Aucun changement du worker n’est nécessaire.

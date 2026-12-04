@@ -1,5 +1,5 @@
 // La vue d'ensemble, page d'accueil : les deux questions du matin, « qu'est-ce qui
-// m'attend ? » et « où en est le système ? », lisibles en trois secondes. Quatre chiffres,
+// m'attend ? » et « où en est le système ? », lisibles en trois secondes. Les indicateurs,
 // la file des décisions, la santé, puis ce qui tourne. Le détail est à un clic.
 import type { ReactNode } from "react";
 import { Carte } from "../composants/Carte";
@@ -12,7 +12,7 @@ import { useCharge, useHorloge } from "../donnees/contexte";
 import { attente } from "../donnees/decisions";
 import { CLASSES_TON, depuis, VIDE, type Ton } from "../format";
 import { Icone, type NomIcone } from "../icones";
-import type { Run } from "../types";
+import type { Run, Usage } from "../types";
 import { Etat } from "../ui";
 import type { Activite } from "./EnCours";
 
@@ -49,14 +49,37 @@ function Tuile({ libelle, valeur, detail, ton, icone, href, aller }: { libelle: 
   );
 }
 
-function heure(iso: string | null | undefined): string | null {
-  const t = iso ? Date.parse(iso) : Number.NaN;
-  return Number.isFinite(t) ? new Date(t).toLocaleTimeString("fr-CH", { hour: "2-digit", minute: "2-digit" }) : null;
+// Les relevés portent sur le compte entier : les sessions précédentes sont déjà incluses.
+// Masquer aussi une mesure devenue périmée pendant que la page reste ouverte.
+export function QuotasAccueil({ usage, maintenant, aller }: { usage: Usage | null; maintenant: number; aller: Aller }) {
+  return (
+    <section aria-label="Quotas des abonnements" className="ao-indicateurs ao-indicateurs-quotas">
+      {([['claude', 'Claude', 'five_hour', '5 h'], ['claude', 'Claude', 'seven_day', 'semaine'],
+        ['codex', 'Codex', 'primary', '5 h'], ['codex', 'Codex', 'secondary', 'semaine']] as const).map(([runtime, nom, id, periode]) => {
+        const fournisseur = usage?.quota?.fournisseurs?.[runtime];
+        const observation = Date.parse(fournisseur?.observeLe ?? '');
+        const fraiche = Number.isFinite(observation) && observation <= maintenant && maintenant - observation <= 15 * 60_000;
+        const fenetres = fraiche ? fournisseur?.fenetres.filter(f => f.id === id &&
+          Number.isFinite(f.utilisation) && f.utilisation >= 0 && f.utilisation <= 100 &&
+          (!f.reinitialisation || Date.parse(f.reinitialisation) > maintenant)) ?? [] : [];
+        const fenetre = fenetres.reduce<(typeof fenetres)[number] | null>((a, b) => !a || b.utilisation > a.utilisation ? b : a, null);
+        const quota = fenetre?.utilisation ?? null;
+        const reset = fenetre?.reinitialisation ? new Date(fenetre.reinitialisation).toLocaleString('fr-CH', {
+          day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+        }) : null;
+        return <Tuile key={`${runtime}-${id}`} libelle={`Quota ${nom} · ${periode}`}
+          valeur={quota === null ? VIDE : `${Math.round(quota)} %`}
+          detail={quota === null ? 'aucune mesure récente' : `${quota === 0 ? 'rien de consommé' : 'consommés'} · ${reset ? `remise à zéro le ${reset}` : 'remise à zéro inconnue'}`}
+          ton={quota === null ? 'doux' : quota >= 90 ? 'danger' : quota >= 70 ? 'alerte' : 'ok'}
+          icone="horloge" aller={aller} />;
+      })}
+    </section>
+  );
 }
 
 function Tuiles({ decisions, activite, aller }: { decisions: ADecider; activite: Activite; aller: Aller }) {
   const maintenant = useHorloge(30_000);
-  const { donnees: usage } = useCharge((s) => s.usage(), []);
+  const { donnees: usage } = useCharge((s) => s.usage(), [Math.floor(maintenant / 60_000)]);
   const echecs = useCharge((s) => s.runs({ status: "failed", limite: 50 }), []);
 
   const n = decisions.elements.length;
@@ -66,48 +89,40 @@ function Tuiles({ decisions, activite, aller }: { decisions: ADecider; activite:
   const dernierEchec = recents?.[0] ? recents[0].fin ?? recents[0].debut : null;
 
   const enAttente = activite.lignes.filter((l) => l.genre === "pause").length;
-  const fenetre = usage?.quota?.cinqHeures ?? null;
-  const quota = fenetre?.utilisation ?? null;
-  const reset = heure(fenetre?.reinitialisation);
 
   return (
-    <section aria-label="Indicateurs" className="ao-indicateurs">
-      <Tuile
-        libelle="À décider"
-        valeur={decisions.chargement && !n ? VIDE : n}
-        detail={n ? `le plus ancien depuis ${plusAncien ? attente(plusAncien, maintenant) : VIDE}` : decisions.chargement ? "lecture…" : "rien ne t'attend"}
-        ton={n ? "alerte" : "ok"}
-        icone={n ? "decision" : "ok"}
-        href="/decisions"
-        aller={aller}
-      />
-      <Tuile
-        libelle="Runs actifs"
-        valeur={usage?.runsActifs ?? VIDE}
-        detail={enAttente ? `${enAttente} en attente d'une ressource` : "aucun en attente"}
-        ton="bleu"
-        icone="run"
-        href="/run"
-        aller={aller}
-      />
-      <Tuile
-        libelle="Échecs sur 24 h"
-        valeur={recents ? recents.length : echecs.erreur ? "?" : VIDE}
-        detail={echecs.erreur ? "lecture impossible" : recents?.length ? `le dernier ${depuis(dernierEchec, maintenant)}` : recents ? "aucun échec" : "lecture…"}
-        ton={recents?.length || echecs.erreur ? "danger" : "ok"}
-        icone={recents?.length || echecs.erreur ? "echec" : "ok"}
-        href="/run?statut=echecs"
-        aller={aller}
-      />
-      <Tuile
-        libelle="Quota Claude · 5 h"
-        valeur={quota === null ? VIDE : `${Math.round(quota)} %`}
-        detail={quota === null ? "aucune mesure récente" : reset ? `réinitialisé à ${reset}` : "heure de réinitialisation inconnue"}
-        ton={quota === null ? "doux" : quota >= 90 ? "danger" : quota >= 70 ? "alerte" : "ok"}
-        icone="horloge"
-        aller={aller}
-      />
-    </section>
+    <>
+      <section aria-label="Indicateurs" className="ao-indicateurs ao-indicateurs-activite">
+        <Tuile
+          libelle="À décider"
+          valeur={decisions.chargement && !n ? VIDE : n}
+          detail={n ? `le plus ancien depuis ${plusAncien ? attente(plusAncien, maintenant) : VIDE}` : decisions.chargement ? "lecture…" : "rien ne t'attend"}
+          ton={n ? "alerte" : "ok"}
+          icone={n ? "decision" : "ok"}
+          href="/decisions"
+          aller={aller}
+        />
+        <Tuile
+          libelle="Runs actifs"
+          valeur={usage?.runsActifs ?? VIDE}
+          detail={enAttente ? `${enAttente} en attente d'une ressource` : "aucun en attente"}
+          ton="bleu"
+          icone="run"
+          href="/run"
+          aller={aller}
+        />
+        <Tuile
+          libelle="Échecs sur 24 h"
+          valeur={recents ? recents.length : echecs.erreur ? "?" : VIDE}
+          detail={echecs.erreur ? "lecture impossible" : recents?.length ? `le dernier ${depuis(dernierEchec, maintenant)}` : recents ? "aucun échec" : "lecture…"}
+          ton={recents?.length || echecs.erreur ? "danger" : "ok"}
+          icone={recents?.length || echecs.erreur ? "echec" : "ok"}
+          href="/run?statut=echecs"
+          aller={aller}
+        />
+      </section>
+      <QuotasAccueil usage={usage} maintenant={maintenant} aller={aller} />
+    </>
   );
 }
 
