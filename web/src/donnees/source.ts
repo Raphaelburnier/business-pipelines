@@ -57,6 +57,8 @@ export interface Source {
   etatExecution?(): Promise<{ pause: boolean; par: string | null; depuis: string | null; autorise: boolean }>;
   pauseExecution?(pause: boolean): Promise<{ id: string; statut: string }>;
   annulerRun?(runId: string): Promise<{ id: string; statut: string }>;
+  /** Carte d'action proposée par le service de décision du harness pour un texte cherché (21.1). */
+  decisionsRapides?(texte: string): Promise<import("./decisionsRapides").PropositionRapide>;
   readonly nom: "maquette" | "api";
   topologie(): Promise<Topologie>;
   runs(filtre?: FiltreRuns): Promise<Run[]>;

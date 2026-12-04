@@ -73,6 +73,8 @@ export function sourceMaquette({ t0 = Date.now(), maintenant = () => Date.now(),
       ],
     }),
     etatExecution: async () => ({ ...execution }),
+    // La maquette n'a pas de harness : elle montre l'état du fournisseur de simulation.
+    decisionsRapides: async () => ({ etat: "simulation", message: "Maquette : le service de décision n'est pas branché, aucune carte proposée." }),
     async pauseExecution(pause: boolean) {
       const id = `commande-maquette-${commandes.size + 1}`;
       execution.pause = pause;

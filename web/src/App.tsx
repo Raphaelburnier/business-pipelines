@@ -103,6 +103,12 @@ function Coquille() {
     },
     [aller]
   );
+  const ouvrirActivite = () => {
+    // Déposer une commande n'émet aucun événement : sans relecture, un arrêt encore en
+    // file n'apparaîtrait qu'au prochain événement du flux.
+    activite.recharger();
+    setActiviteOuverte(true);
+  };
   const ouvrir = useCallback((choix: Selection) => {
     // Les clics à l'intérieur du panneau gardent le déclencheur du graphe pour le retour.
     const actif = document.activeElement;
@@ -147,12 +153,7 @@ function Coquille() {
               total={activite.total}
               aValider={activite.aValider}
               ouvert={activiteOuverte}
-              onOuvrir={() => {
-                // Déposer une commande n'émet aucun événement : sans relecture, un arrêt encore en
-                // file n'apparaîtrait qu'au prochain événement du flux.
-                activite.recharger();
-                setActiviteOuverte(true);
-              }}
+              onOuvrir={ouvrirActivite}
             />
           </div>
         </header>
@@ -180,7 +181,7 @@ function Coquille() {
           )}
           {route.type === "agents" && <Agents onSelection={ouvrir} />}
           {route.type === "pipelines" && <Pipelines pipelineId={route.pipelineId} aller={naviguer} />}
-          {route.type === "run" && <RunPipeline runId={route.runId} aller={naviguer} />}
+          {route.type === "run" && <RunPipeline runId={route.runId} aller={naviguer} ouvrirActivite={ouvrirActivite} />}
           {route.type === "missions" && <Missions key={`${route.projetId}:${route.brouillonId}`} projetInitial={route.projetId} brouillonId={route.brouillonId} aller={naviguer} />}
           {route.type === "branches" && <Branches aller={naviguer} />}
           {route.type === "finance" && (
