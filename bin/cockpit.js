@@ -45,28 +45,13 @@ const path = require("path");
 const { envLoader, EventStore } = require("agent-orchestrator");
 const cockpit = require("../src/cockpit");
 const acces = require("../src/acces");
-const pwa = require("../src/pwa");
-const apps = require("../src/apps");
 const api = require("../src/api-lecture");
-const apiLivraison = require("../src/api-livraison");
-const apiPullRequests = require("../src/api-pull-requests");
-const flux = require("../src/flux");
-const statique = require("../src/statique");
 const catalogueModeles = require("../src/modeles");
-const apiChat = require("../src/api-chat");
-const fluxChat = require("../src/flux-chat");
 const conseiller = require("../src/conseiller");
 const { creerRouteurConseiller } = require("../src/api-conseiller");
-const quota = require("../src/quota");
-const approbationsRuns = require("../src/approbations-runs");
 const equipe = require("../src/equipe");
-const pipelinesNoms = require("../src/pipelines-noms");
-const rattachements = require("../src/rattachements");
 // Le dépôt du cockpit, où le publieur propose les fiches projet modifiées.
 const DEPOT_COCKPIT = process.env.COCKPIT_DEPOT || "Raphaelburnier/business-pipelines";
-const { dossierRegistre } = require("agent-orchestrator/src/registre");
-const missions = require("../src/missions");
-const discussions = require("../src/discussions-equipe");
 const { creerRouteur: creerRouteurDiscussions } = require("../src/api-discussions-equipe");
 const plansMissions = require("../src/api-plans-missions");
 const { AIStudioService } = require("../src/ai-studio/service");
@@ -77,6 +62,14 @@ const { PriceSourceService } = require("../src/finance/prices");
 const { creerRouteurFinance } = require("../src/finance/http");
 const { FinanceReportArchive } = require("../src/finance/missions");
 const stageHandlersFinance = require("../src/stage-handlers");
+const routesSante = require("../src/routes-sante");
+const routesWeb = require("../src/routes-web");
+const routesApprobations = require("../src/routes-approbations");
+const routesQuota = require("../src/routes-quota");
+const routesLivraison = require("../src/routes-livraison");
+const routesRuns = require("../src/routes-runs");
+const routesEquipe = require("../src/routes-equipe");
+const routesChat = require("../src/routes-chat");
 
 const RACINE = path.resolve(__dirname, "..");
 
@@ -247,25 +240,6 @@ function store() {
   return magasin;
 }
 
-// Le registre des applications est relu à chaque rendu de page, pas une fois au démarrage.
-//
-// Lu au démarrage, ajouter une app demandait de redémarrer le conteneur. Une liste de
-// liens qui exige une commande pour se mettre à jour est une liste qu'on cesse de tenir,
-// et une liste fausse vaut moins que pas de liste.
-//
-// Ce que la relecture coûte est nul en pratique : un petit JSON, sur une page qu'un humain
-// ouvre pour décider, pas une API sollicitée en boucle. Ce qu'elle aurait pu coûter, une
-// panne de plus sur la page qui garde l'argent, est déjà écarté plus bas : un registre
-// fautif nomme son défaut à la place de la liste et laisse le reste de la page intact.
-// Décider ne dépend pas du panneau, et ne doit jamais en dépendre.
-function registreApps() {
-  try {
-    return { apps: apps.charger({ specsDir: APPS_DIR, origines: acces.originesAutorisees(PORTEE) }), erreur: null };
-  } catch (err) {
-    // Se taire serait pire que dire le défaut : on croirait n'avoir rien déployé.
-    return { apps: [], erreur: err.message };
-  }
-}
 
 // Une page qui affiche des prix d'achat, des marges et l'adresse de celui qui décide n'a
 // rien à faire dans un cache, ni à être devinée par reniflage de type.
@@ -357,21 +331,6 @@ async function traiterFinance(req, res) {
   return true;
 }
 
-// La boîte métier et les approbations des runs du moteur (phase 5), dans une seule liste :
-// la page, le conseiller et la note du vault les traitent pareil. Sans event store, ou avec
-// un moteur antérieur à `approbationsOuvertes`, la boîte reste lisible seule.
-function etatApprobations() {
-  const etat = cockpit.etat({ approvalsDir: APPROVALS, pipelinesDir: PIPELINES });
-  const s = store();
-  if (!s || typeof s.approbationsOuvertes !== "function") return etat;
-  try {
-    const runs = approbationsRuns.dossiers(s);
-    return { dossiers: [...etat.dossiers, ...runs], decidables: etat.decidables + runs.filter((d) => !d.tranche).length };
-  } catch (err) {
-    console.error(`approbations des runs illisibles : ${err.message}`);
-    return etat;
-  }
-}
 const traiterConseiller = creerRouteurConseiller({
   base: CONSEILLER_BASE,
   jetonSha256: CONSEILLER_JETON_SHA256,
@@ -380,25 +339,18 @@ const traiterConseiller = creerRouteurConseiller({
   erreurConfiguration: ERREUR_CONFIGURATION_CONSEILLER,
 });
 
-// Une panne de l'index du vault ne doit pas empêcher une décision humaine.
-function approbationsAvecNotes() {
-  const etat = etatApprobations();
-  if (ERREUR_CONFIGURATION_CONSEILLER) return etat;
-  try { return conseiller.etatNotes(CONSEILLER_BASE, etat); }
-  catch (err) {
-    console.error(`état des notes du vault illisible : ${err.message}`);
-    return etat;
-  }
-}
 
-const etatsSanteJournalises = new Map();
-function journaliserSante(sante, correlationId) {
-  const codes = Object.fromEntries(Object.entries(sante.composants).map(([k, v]) => [k, v.code]));
-  const signature = JSON.stringify(codes);
-  if (etatsSanteJournalises.get(sante.portee) === signature) return;
-  etatsSanteJournalises.set(sante.portee, signature);
-  console.log(JSON.stringify({ event: "plateforme.sante", niveau: sante.ok ? "info" : "warn", correlationId, portee: sante.portee, codes }));
-}
+
+// Ce que les modules de routes (src/routes-*.js) partagent avec le serveur. `magasinErreur`
+// est lu au moment de la réponse : il n'est connu qu'après la première ouverture de la base.
+const contexte = {
+  ENV, RACINE, APPROVALS, PIPELINES, PORTEE, WEB, APPS_DIR, DURCISSEMENT, LIVRAISON_PROPOSITION, LIVRAISON_AUTORISES,
+  PULL_REQUESTS, PROJETS, CATALOGUE_MODELES, VIA_PAR_MACHINE, EQUIPE_ROSTER, EQUIPE_AFFECTATIONS, EQUIPE_PROFILS,
+  EQUIPE_PHOTOS, PIPELINES_NOMS, EQUIPE_BENCHMARKS, CHAT_PLAFOND_USD, CHAT_MODELE, CHAT_AGENTS, CONSEILLER_BASE,
+  ERREUR_CONFIGURATION_CONSEILLER, QUOTA_JETON_SHA256, DEPOT_COCKPIT,
+  json, corpsJson, corpsAgent, store, financeDisponible,
+  get magasinErreur() { return magasinErreur; },
+};
 
 async function traiter(req, res) {
   // Défense contre le rebinding DNS : un nom d'hôte que je n'ai pas prévu ne parle pas au
@@ -407,15 +359,7 @@ async function traiter(req, res) {
     return json(res, 403, { erreur: "hôte refusé : ce cockpit ne répond qu'en local ou par son tailnet" });
   }
 
-  // Seule information anonyme : disponibilité locale, sans identité ni détail d'état.
-  // Une identité envoyée par TCP reste refusée sur toutes les routes /api/.
-  if (req.method === "GET" && req.url.split("?")[0] === "/sante" &&
-      (req.viaSocketTailscale === true || ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress))) {
-    const id = require("node:crypto").randomUUID(); res.setHeader("X-Request-Id", id);
-    const etat = require("../src/sante-plateforme").sonderBase(ENV.ORCH_EVENT_STORE);
-    journaliserSante({ ok: etat.ok, portee: "locale", composants: { etat } }, id);
-    return json(res, etat.ok ? 200 : 503, { ok: etat.ok });
-  }
+  if ((await routesSante.locale(req, res, contexte)) !== false) return undefined;
 
   let qui;
   try {
@@ -428,234 +372,22 @@ async function traiter(req, res) {
     throw err;
   }
 
-  // Manifeste, service worker et icônes. Placés derrière le contrôle d'identité comme
-  // le reste : un appelant que le tailnet n'a pas nommé n'installe pas cette application.
-  if (req.method === "GET") {
-    const r = pwa.ressource(req.url);
-    if (r) {
-      res.writeHead(200, {
-        "Content-Type": r.type,
-        "Content-Length": r.corps.length,
-        ...DURCISSEMENT,
-      });
-      return res.end(r.corps);
-    }
-  }
-
-  // Le cockpit React est l'entrée principale. Les objets ont une vraie route afin qu'un
-  // clic dans le graphe ouvre une page partageable ; l'ancien /app reste un alias.
   const chemin = req.url.split("?")[0];
-  if (req.method === "GET" && chemin === "/api/sante") {
-    const sante = require("../src/sante-plateforme").sonderPlateforme({ fichier: ENV.ORCH_EVENT_STORE,
-      plateforme: ENV.COCKPIT_SANTE_PLATEFORME === "1", release: path.join(RACINE, ".release") });
-    const id = require("node:crypto").randomUUID(); res.setHeader("X-Request-Id", id);
-    journaliserSante(sante, id);
-    res.setHeader("Cache-Control", "no-store");
-    return json(res, sante.ok ? 200 : 503, sante);
-  }
-  // `/decisions` est une page du front depuis la livraison (carte Livraison + lien vers les
-  // approbations) ; l'ancienne page d'approbations est servie sous `/decisions/pipelines`.
-  const routeWeb = chemin === "/" || chemin === "/graph" || chemin === "/agents" ||
-    /^\/pipelines(?:\/[^/]+)?\/?$/.test(chemin) ||
-    // La page Run et ses liens directs /run/<runId> sont servis par le front ; /runs/<id> reste ci-dessous.
-    /^\/run(?:\/[^/]+)?\/?$/.test(chemin) ||
-    chemin === "/finance" || chemin === "/finance/" ||
-    chemin === "/missions" || chemin.startsWith("/missions/") ||
-    chemin === "/marketing" || chemin.startsWith("/marketing/") ||
-    chemin === "/systeme" || chemin === "/systeme/" ||
-    chemin === "/systeme/fonctionnement" || chemin === "/systeme/fonctionnement/" ||
-    // Le Planning et ses onglets : recharger /taskboard/taches doit rester sur l'onglet Tâches.
-    /^\/taskboard(?:\/(?:calendrier|taches|activite))?\/?$/.test(chemin) ||
-    chemin === "/a-venir" || chemin === "/a-venir/" ||
-    chemin === "/calendrier" || chemin === "/calendrier/" ||
-    chemin === "/decisions" || chemin === "/decisions/" ||
-    chemin === "/decisions/pipelines" || chemin === "/decisions/pipelines/" ||
-    chemin === "/demander" || chemin.startsWith("/demander/") ||
-    chemin === "/ai-studio" || chemin.startsWith("/ai-studio/") ||
-    chemin.startsWith("/projects/") || chemin.startsWith("/runs/") || chemin.startsWith("/machines/") ||
-    chemin.startsWith("/assets/");
-  if (req.method === "GET" && (chemin === "/app" || chemin.startsWith("/app/"))) {
-    // La query suit : `/app/?source=maquette` doit rester la maquette après la redirection.
-    const suite = req.url.slice(chemin.length);
-    res.writeHead(308, { Location: `/${suite}`, ...DURCISSEMENT });
-    return res.end();
-  }
-  if (req.method === "GET" && routeWeb) {
-    if (!statique.present(WEB)) {
-      res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8", ...DURCISSEMENT });
-      return res.end(`Front non construit. Lancer : npm run web:build\nAttendu dans ${WEB}\n`);
-    }
-    const r = statique.ressource({ racine: WEB, prefixe: "/", url: req.url });
-    if (!r) return json(res, 404, { erreur: "fichier inconnu" });
-    res.writeHead(200, {
-      "Content-Type": r.type,
-      "Content-Length": r.corps.length,
-      "Cache-Control": r.cache,
-      "X-Content-Type-Options": "nosniff",
-    });
-    return res.end(r.corps);
-  }
-
-  // Les approbations des pipelines (/decisions/pipelines, page du front) : qui signe, la
-  // boîte, et les modules. Un registre de modules fautif se nomme sans empêcher de décider :
-  // le panneau est un confort, décider est la raison d'être de la page.
-  if (req.method === "GET" && chemin === "/api/approbations") {
-    const etat = approbationsAvecNotes();
-    return json(res, 200, {
-      qui: { par: qui.par, nom: qui.nom ?? null, canal: qui.canal },
-      etat,
-      modules: registreApps(),
-    });
-  }
-
-  // Trancher l'approbation d'un run : une commande signée pour le runner, qui décide puis
-  // reprend le run. Le cockpit n'écrit pas l'historique du moteur.
-  const approbationRun = req.method === "POST" && chemin.match(/^\/api\/approbations-runs\/([0-9a-f-]{36})$/);
-  if (approbationRun) {
-    const magasinOuvert = store();
-    if (!magasinOuvert) return json(res, 503, { erreur: `event store indisponible : ${magasinErreur}` });
-    const demande = await corpsJson(req, res);
-    if (demande === null) return undefined;
-    try {
-      const envoi = approbationsRuns.demander(magasinOuvert, { approbationId: approbationRun[1], demande, qui });
-      // Une consigne renvoie le run au travail : rien n'est validé, pas de note au vault.
-      if (envoi.decision !== "oriented") {
-        try {
-          conseiller.noter(CONSEILLER_BASE, approbationsRuns.dossierTranche(magasinOuvert, { ...envoi, qui }));
-        } catch (err) {
-          console.error(`note du vault non mise en file : ${err.message}`);
-        }
-      }
-      return json(res, 202, { commande: { id: envoi.commande.id, statut: envoi.commande.status } });
-    } catch (err) {
-      if (err instanceof approbationsRuns.RefusApprobationRun) return json(res, err.code, { erreur: err.message });
-      throw err;
-    }
-  }
-
+  // Un module de routes rend false quand la route n'est pas la sienne. Aucun chemin n'est
+  // servi par deux familles : leur ordre ne change aucune réponse (test/rejeu-routes.test.js).
+  if ((await routesWeb.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
+  if ((await routesSante.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
+  if ((await routesApprobations.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
   // Pont vault : routes historiques de l’agent PC ; les anciens fils répondent 410.
   if (chemin.startsWith("/api/conseiller/")) {
     if (await traiterConseiller(req, res, chemin, qui)) return undefined;
   }
-
-  // Le quota Claude du PC : un snapshot par mesure, le même événement que celui du moteur.
-  if (chemin === "/api/quota/claude") {
-    if (!conseiller.jetonValide(req.headers, QUOTA_JETON_SHA256)) {
-      return json(res, 401, { erreur: "jeton du PC absent ou faux" });
-    }
-    if (req.method !== "POST") return json(res, 405, { erreur: "méthode non prise en charge" });
-    const corps = await corpsAgent(req, res, 10_000);
-    if (corps === null) return undefined;
-    const magasinOuvert = store();
-    if (!magasinOuvert) return json(res, 503, { erreur: `event store indisponible : ${magasinErreur}` });
-    try {
-      const snapshot = quota.snapshotClaude(corps);
-      magasinOuvert.emettre({ type: "runtime.quota_snapshot", payload: snapshot });
-      return json(res, 202, { observeLe: snapshot.observeLe });
-    } catch (err) {
-      if (err instanceof quota.RefusQuota) return json(res, 400, { erreur: err.message });
-      throw err;
-    }
-  }
-
-  // ---- PR GitHub : relevé du publieur, fusion par commande signée ----
-  if (chemin === "/api/pull-requests" || chemin === "/api/pull-requests/fusions" || chemin === "/api/pull-requests/ci-relances") {
-    const magasinOuvert = store();
-    if (!magasinOuvert) return json(res, 503, { erreur: `event store indisponible : ${magasinErreur}` });
-    const contexte = { store: magasinOuvert, instantaneFichier: PULL_REQUESTS, autorisesFichier: LIVRAISON_AUTORISES, qui };
-    if (req.method === "GET" && chemin === "/api/pull-requests") return json(res, 200, apiPullRequests.etat(contexte));
-    if (req.method === "POST" && chemin === "/api/pull-requests/fusions") {
-      const demande = await corpsJson(req, res);
-      if (demande === null) return undefined;
-      try {
-        const commande = apiPullRequests.demander({ ...contexte, demande });
-        return json(res, 202, { commande: { id: commande.id, statut: commande.status } });
-      } catch (err) {
-        if (err instanceof apiPullRequests.RefusPullRequest) return json(res, err.code, { erreur: err.message });
-        throw err;
-      }
-    }
-    if (req.method === "POST" && chemin === "/api/pull-requests/ci-relances") {
-      const demande = await corpsJson(req, res);
-      if (demande === null) return undefined;
-      try {
-        const commande = apiPullRequests.demanderRelanceCI({ ...contexte, demande });
-        return json(res, 202, { commande: { id: commande.id, statut: commande.status } });
-      } catch (err) {
-        if (err instanceof apiPullRequests.RefusPullRequest) return json(res, err.code, { erreur: err.message });
-        throw err;
-      }
-    }
-    return json(res, 405, { erreur: "méthode non prise en charge" });
-  }
-
-  // ---- livraison du cockpit (docs/SPEC-livraison.md, §6) ----
-  if (req.method === "GET" && chemin === "/api/livraison") {
-    const magasinOuvert = store();
-    if (!magasinOuvert) return json(res, 503, { erreur: `event store indisponible : ${magasinErreur}` });
-    return json(
-      res,
-      200,
-      apiLivraison.etat({ store: magasinOuvert, propositionFichier: LIVRAISON_PROPOSITION, autorisesFichier: LIVRAISON_AUTORISES, qui })
-    );
-  }
-
-  // Le cockpit ne livre rien : il dépose une commande signée que le service livreur prend.
-  // Mêmes contrôles d'écriture que pour un run, plus l'identité tailnet autorisée.
-  if (req.method === "POST" && chemin === "/api/livraisons") {
-    if (!acces.origineAutorisee(req.headers, PORTEE)) {
-      return json(res, 403, { erreur: "origine refusée : cette écriture ne vient pas du cockpit" });
-    }
-    const type = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
-    if (type !== "application/json") {
-      return json(res, 415, { erreur: "type de contenu refusé : application/json attendu" });
-    }
-    const magasinOuvert = store();
-    if (!magasinOuvert) return json(res, 503, { erreur: `event store indisponible : ${magasinErreur}` });
-    let brut = "";
-    for await (const morceau of req) {
-      brut += morceau;
-      if (brut.length > 20_000) return json(res, 413, { erreur: "corps trop gros" });
-    }
-    let demande;
-    try {
-      demande = JSON.parse(brut);
-    } catch {
-      return json(res, 400, { erreur: "JSON illisible" });
-    }
-    try {
-      const commande = apiLivraison.demander({
-        store: magasinOuvert,
-        demande,
-        propositionFichier: LIVRAISON_PROPOSITION,
-        autorisesFichier: LIVRAISON_AUTORISES,
-        qui,
-      });
-      return json(res, 202, { commande: { id: commande.id, statut: commande.status } });
-    } catch (err) {
-      if (err instanceof apiLivraison.RefusLivraison) return json(res, err.code, { erreur: err.message });
-      return json(res, 400, { erreur: err.message });
-    }
-  }
-
-  if (req.method === "GET" && req.url === "/api/etat") {
-    return json(res, 200, cockpit.etat({ approvalsDir: APPROVALS, pipelinesDir: PIPELINES }));
-  }
+  if ((await routesQuota.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
+  if ((await routesLivraison.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
 
   if (await traiterAIStudio(req, res)) return undefined;
   if (await traiterFinance(req, res)) return undefined;
   if (await traiterDiscussions(req, res, chemin, qui)) return undefined;
-
-  const preparationMission = chemin.match(/^\/api\/projects\/([a-z0-9][a-z0-9-]*)\/mission$/);
-  if (req.method === "GET" && preparationMission) {
-    try {
-      const index = Number(new URL(req.url, "http://cockpit").searchParams.get("pipeline") || 0);
-      if (!Number.isInteger(index) || index < 0) throw new Error("index de pipeline invalide");
-      const { options } = missions.lire({ projetsDir: PROJETS, projectId: preparationMission[1], pipelineIndex: index,
-        roster: equipe.rosterAvecSecours(EQUIPE_ROSTER, EQUIPE_PROFILS), affectations: equipe.lireAffectations(EQUIPE_AFFECTATIONS), financeDisponible });
-      return json(res, 200, options);
-    } catch (err) { return json(res, 400, { erreur: err.message }); }
-  }
 
   if (await require("../src/api-atelier").traiter({ req, res, chemin, json, corps: () => corpsJson(req, res, 256_000), store, qui,
     params: () => ({ projetsDir: PROJETS, roster: equipe.rosterAvecSecours(EQUIPE_ROSTER, EQUIPE_PROFILS), affectations: equipe.lireAffectations(EQUIPE_AFFECTATIONS) }),
@@ -666,509 +398,9 @@ async function traiter(req, res) {
     params: () => ({ projetsDir: PROJETS, roster: equipe.rosterAvecSecours(EQUIPE_ROSTER, EQUIPE_PROFILS), affectations: equipe.lireAffectations(EQUIPE_AFFECTATIONS), financeDisponible }),
     machines: api.machines, viaParMachine: VIA_PAR_MACHINE, origineAutorisee: (r) => acces.origineAutorisee(r.headers, PORTEE) })) return undefined;
 
-  const prioriteObjectif = req.method === "POST" && chemin.match(/^\/api\/avenir\/objectifs\/([^/]+)\/priorite$/);
-  if (prioriteObjectif) {
-    if (!acces.origineAutorisee(req.headers, PORTEE)) return json(res, 403, { erreur: "origine refusée : cette écriture ne vient pas du cockpit" });
-    const magasinOuvert = store();
-    if (!magasinOuvert) return json(res, 503, { erreur: `event store indisponible : ${magasinErreur}` });
-    const demande = await corpsJson(req, res);
-    if (demande === null) return undefined;
-    let objectifId;
-    try { objectifId = decodeURIComponent(prioriteObjectif[1]); }
-    catch { return json(res, 400, { erreur: "identifiant d'objectif invalide" }); }
-    if (!/^[0-9]+(?:\.[0-9]+)*$/.test(objectifId)) return json(res, 400, { erreur: "identifiant d'objectif invalide" });
-    if (!demande || typeof demande !== "object" || Array.isArray(demande) || Object.keys(demande).some((cle) => cle !== "priorite") || !["haute", "normale", "basse"].includes(demande.priorite)) {
-      return json(res, 400, { erreur: "priorité invalide : choisir haute, normale ou basse" });
-    }
-    const attribution = api.objectifsAvenirs(magasinOuvert).find((a) => a.objectif.id === objectifId);
-    if (!attribution) return json(res, 404, { erreur: "objectif non attribué" });
-    if (!attribution.reclassable) return json(res, 409, { erreur: "seul un lancement en file ou un run en attente de quota peut être reclassé" });
-    try {
-      const resultat = magasinOuvert.reclasserPrioriteRun({
-        ...(attribution.statut === "waiting_quota" && attribution.runId ? { runId: attribution.runId } : { commandId: attribution.commandeId }),
-        priorite: demande.priorite,
-      });
-      return json(res, 200, { priorite: resultat?.payload?.scheduling?.priority || demande.priorite });
-    } catch (err) {
-      const conflit = /actif|terminal|file|quota|état|réservation|reclassable|après la fin/i.test(err.message);
-      const statut = /introuvable/i.test(err.message) ? 404 : conflit ? 409 : 400;
-      return json(res, statut, { erreur: err.message });
-    }
-  }
-
-  const repriseRun =req.method === "POST" && chemin.match(/^\/api\/runs\/([^/]+)\/reprise$/);
-  if (repriseRun) {
-    const magasinOuvert = store();
-    if (!magasinOuvert) return json(res, 503, { erreur: "event store indisponible" });
-    const demande = await corpsJson(req, res);
-    if (demande === null) return undefined;
-    try {
-      // L'API publique ne peut pas se faire passer pour le planificateur.
-      const corps = require("agent-orchestrator/packages/schemas/commandes").valider("run.resume", {
-        ...demande, runId: decodeURIComponent(repriseRun[1]), automatique: false,
-      });
-      const commande = magasinOuvert.attentes.demander(corps.runId, { ...corps, par: qui.par, canal: qui.canal });
-      return json(res, 202, { commande: { id: commande.id, statut: commande.status } });
-    } catch (err) { return json(res, 409, { erreur: err.message }); }
-  }
-
-  // La première action de phase 5 : lancer un pipeline attaché à un projet. Le cockpit
-  // n'exécute rien et ne reçoit aucune clé de modèle ; il dépose une commande signée dans
-  // l'event store, que le service runner consomme dans un autre conteneur.
-  if (req.method === "GET" && chemin === "/api/execution") {
-    const s = store();
-    if (!s?.controle) return json(res, 503, { erreur: "Contrôle d’exécution indisponible" });
-    return json(res, 200, { ...s.controle.etat(), autorise: apiPullRequests.peutFusionner(qui, LIVRAISON_AUTORISES) });
-  }
-  if (["GET", "POST"].includes(req.method) && ["/api/quota/reserve-claude", "/api/quota/reserve-codex"].includes(chemin)) {
-    const runtime = chemin.endsWith('codex') ? 'codex' : 'claude';
-    const autorise = apiPullRequests.peutFusionner(qui, LIVRAISON_AUTORISES);
-    if (req.method === "POST" && !autorise) return json(res, 403, { erreur: "Réglage réservé à l’opérateur" });
-    const s = store();
-    if (!s?.reserveQuota) return json(res, 503, { erreur: "Réserve de quota indisponible" });
-    if (req.method === "GET") return json(res, 200, s.reserveQuota.vue(autorise, Date.now(), runtime));
-    const demande = await corpsJson(req, res);
-    if (demande === null) return;
-    try {
-      const signature = require('../src/signature-commandes');
-      const configuration = require('agent-orchestrator/packages/schemas/quota-reserve').configurationReserve.parse(demande);
-      const payload = runtime === 'codex' ? { ...configuration, runtime } : configuration;
-      const c = s.creerCommande({ kind: "quota.reserve.set", payload, par: qui.par, canal: qui.canal,
-        signer: signature.signataire(signature.cleEnv(), 'quota.reserve.set') });
-      return json(res, 202, { id: c.id, statut: c.status });
-    } catch (err) { return json(res, 400, { erreur: err.message }); }
-  }
-  const annulerRun = req.method === "POST" && chemin.match(/^\/api\/runs\/([0-9a-f-]{36})\/annuler$/);
-  if ((req.method === "POST" && chemin === "/api/execution/pause") || annulerRun) {
-    if (!apiPullRequests.peutFusionner(qui, LIVRAISON_AUTORISES)) return json(res, 403, { erreur: "Contrôle réservé à l’opérateur" });
-    const demande = await corpsJson(req, res);
-    if (demande === null) return;
-    const s = store();
-    if (!s?.controle) return json(res, 503, { erreur: "Contrôle d’exécution indisponible" });
-    if (annulerRun && !s.run(annulerRun[1])) return json(res, 404, { erreur: "Run inconnu" });
-    try {
-      const c = s.creerCommande({ kind: annulerRun ? "run.cancel" : "execution.pause", payload: annulerRun ? { runId: annulerRun[1] } : demande, par: qui.par, canal: qui.canal });
-      return json(res, 202, { id: c.id, statut: c.status });
-    } catch (err) { return json(res, 400, { erreur: err.message }); }
-  }
-  if (req.method === "POST" && chemin === "/api/runs") {
-    if (!acces.origineAutorisee(req.headers, PORTEE)) {
-      return json(res, 403, { erreur: "origine refusée : cette écriture ne vient pas du cockpit" });
-    }
-    const type = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
-    if (type !== "application/json") {
-      return json(res, 415, { erreur: "type de contenu refusé : application/json attendu" });
-    }
-    const magasinOuvert = store();
-    if (!magasinOuvert) return json(res, 503, { erreur: `event store indisponible : ${magasinErreur}` });
-
-    let brut = "";
-    for await (const morceau of req) {
-      brut += morceau;
-      if (Buffer.byteLength(brut) > 128_000) return json(res, 413, { erreur: "corps trop gros" });
-    }
-    try {
-      const demande = JSON.parse(brut);
-      if (Object.hasOwn(demande, "demande")) {
-        const etatMachines = api.machines(magasinOuvert);
-        const commande = missions.demander({ store: magasinOuvert, qui, demande,
-          params: { projetsDir: PROJETS, roster: equipe.rosterAvecSecours(EQUIPE_ROSTER, EQUIPE_PROFILS), affectations: equipe.lireAffectations(EQUIPE_AFFECTATIONS), financeDisponible },
-          verifierBackend: plansMissions.verifierBackend({ viaParMachine: VIA_PAR_MACHINE, machines: etatMachines }),
-          verifierBrouillon: (id, projectId, nature) => discussions.origineBrouillon(magasinOuvert, id, projectId, nature) });
-        return json(res, 202, { commande: { id: commande.id, statut: commande.status } });
-      }
-      // L'équipe associée au projet pose le modèle de chaque membre (src/equipe.js). Un
-      // choix explicite de la requête garde la main : clé identique écrasée, nœud nommé
-      // prioritaire dans le moteur. Avec `*`, l'équipe ne servirait à rien et n'est pas
-      // posée : un membre sans effet ne doit pas pouvoir faire refuser le lancement.
-      const toutLeRun = Boolean(demande.llmOverrides && demande.llmOverrides["*"]);
-      const equipeLancee = toutLeRun
-        ? { lancement: {}, membres: {} }
-        : equipe.lancementEquipe({
-            roster: equipe.lireRoster(EQUIPE_ROSTER),
-            affectations: equipe.lireAffectations(EQUIPE_AFFECTATIONS),
-            projet: String(demande.projectId || ""),
-          });
-      const llmOverrides = { ...equipeLancee.lancement, ...(demande.llmOverrides || {}) };
-      // Un modèle sans machine capable de le servir échouerait au premier nœud, après la
-      // mise en file : autant le refuser ici, avec la raison. Une machine endormie reste
-      // indisponible : lancer une tâche de développement ne réveille pas le PC.
-      const etatMachines = api.machines(magasinOuvert);
-      for (const [cle, llm] of Object.entries(llmOverrides)) {
-        if (llm) {
-          const disponibilite = catalogueModeles.disponibiliteVia(llm.via, { viaParMachine: VIA_PAR_MACHINE, machines: etatMachines });
-          if (!disponibilite.utilisable) {
-            const membre = equipeLancee.membres[cle] && !(demande.llmOverrides || {})[cle] ? equipeLancee.membres[cle] : null;
-            const cause = membre ? `${membre} (équipe du projet) : ` : "";
-            const conseil = membre ? ` Libère ${membre} du projet ou attends que la machine soit disponible.` : "";
-            return json(res, 400, { erreur: `${cause}backend « ${llm.via} » indisponible : ${disponibilite.raison}.${conseil}` });
-          }
-        }
-      }
-      const commande = magasinOuvert.creerCommande({
-        kind: "run.start",
-        payload: {
-          projectId: demande.projectId,
-          pipelineIndex: demande.pipelineIndex,
-          llmOverrides: Object.keys(llmOverrides).length ? llmOverrides : demande.llmOverrides,
-        },
-        par: qui.par,
-        canal: qui.canal,
-      });
-      return json(res, 202, { commande: { id: commande.id, statut: commande.status } });
-    } catch (err) {
-      return json(res, err.code === "OBJECTIF_OCCUPE" ? 409 : 400, { erreur: err.message });
-    }
-  }
-
-  // ---- lecture des runs (§10) ----
-  //
-  // Derrière le même contrôle d'identité que le reste : ce que le cockpit montre d'un run,
-  // ce sont des prompts, des coûts et des noms de machines. Les routes et leurs paramètres
-  // suivent la spec (décision 7 du 2026-09-18).
-  const lecture = req.method === "GET" ? new URL(req.url, "http://cockpit") : null;
-
-  if (lecture && lecture.pathname === "/api/avenir/objectifs") {
-    const magasinOuvert = store();
-    if (!magasinOuvert) return json(res, 503, { erreur: `event store indisponible : ${magasinErreur}` });
-    const limite = Math.min(Number(lecture.searchParams.get("limite") || 100) || 100, 200);
-    return json(res, 200, { attributions: api.objectifsAvenirs(magasinOuvert, { limite }) });
-  }
-
-  if (lecture && lecture.pathname.startsWith("/api/commands/")) {
-    const magasinOuvert = store();
-    if (!magasinOuvert) return json(res, 503, { erreur: `event store indisponible : ${magasinErreur}` });
-    const id = decodeURIComponent(lecture.pathname.slice("/api/commands/".length));
-    const commande = magasinOuvert.commande(id);
-    if (!commande) return json(res, 404, { erreur: "commande inconnue" });
-    return json(res, 200, {
-      commande: {
-        id: commande.id,
-        type: commande.kind,
-        statut: commande.status,
-        run: commande.run_id,
-        projet: commande.payload.projectId,
-        creeeLe: commande.created_at,
-        priseLe: commande.taken_at,
-        termineeLe: commande.done_at,
-        resultat: commande.resultat,
-      },
-    });
-  }
-
-  if (lecture && lecture.pathname.startsWith("/api/runs")) {
-    const magasinOuvert = store();
-    if (!magasinOuvert) return json(res, 503, { erreur: `event store indisponible : ${magasinErreur}` });
-    const reste = lecture.pathname.slice("/api/runs".length).replace(/^\//, "");
-    if (!reste) {
-      const limite = Math.min(Number(lecture.searchParams.get("limite") || 20) || 20, 100);
-      try {
-        return json(res, 200, {
-          runs: api.runs(magasinOuvert, {
-            limite,
-            projet: lecture.searchParams.get("project"),
-            statut: lecture.searchParams.get("status"),
-          }),
-        });
-      } catch (err) {
-        // Un statut inconnu est une faute de la requête, pas une panne.
-        return json(res, 400, { erreur: err.message });
-      }
-    }
-    const detail = api.run(magasinOuvert, decodeURIComponent(reste.split("/")[0]));
-    if (!detail) return json(res, 404, { erreur: "run inconnu" });
-    return json(res, 200, detail);
-  }
-
-  if (lecture && lecture.pathname === "/api/machines") {
-    const magasinOuvert = store();
-    if (!magasinOuvert) return json(res, 503, { erreur: `event store indisponible : ${magasinErreur}` });
-    return json(res, 200, { machines: api.machines(magasinOuvert) });
-  }
-
-  if (lecture && lecture.pathname === "/api/topology") {
-    const magasinOuvert = store();
-    if (!magasinOuvert) return json(res, 503, { erreur: `event store indisponible : ${magasinErreur}` });
-    return json(res, 200, api.topologie(magasinOuvert, { projetsDir: PROJETS }));
-  }
-
-  if (lecture && lecture.pathname === "/api/usage") {
-    const magasinOuvert = store();
-    if (!magasinOuvert) return json(res, 503, { erreur: `event store indisponible : ${magasinErreur}` });
-    return json(res, 200, api.usage(magasinOuvert));
-  }
-
-  if (lecture && lecture.pathname === "/api/pipelines/resultats") {
-    const magasinOuvert = store();
-    if (!magasinOuvert) return json(res, 503, { erreur: `event store indisponible : ${magasinErreur}` });
-    return json(res, 200, api.resultatsPipelines(magasinOuvert));
-  }
-
-  if (lecture && lecture.pathname === "/api/equipe") {
-    try {
-      // Sans event store, la page montre quand même l'équipe et ses affectations.
-      const magasinOuvert = store();
-      return json(
-        res,
-        200,
-        equipe.etat({
-          roster: equipe.lireRoster(EQUIPE_ROSTER),
-          affectations: equipe.lireAffectations(EQUIPE_AFFECTATIONS),
-          profils: equipe.lireProfils(EQUIPE_PROFILS),
-          benchmarks: equipe.lireBenchmarks(EQUIPE_BENCHMARKS),
-          dossierPhotos: EQUIPE_PHOTOS,
-          store: magasinOuvert,
-          projets: api.lireFiches(PROJETS).fiches.map((f) => f.id),
-        })
-      );
-    } catch (err) {
-      return json(res, 500, { erreur: err.message });
-    }
-  }
-
-  const photoEquipe = lecture && lecture.pathname.match(/^\/api\/equipe\/photos\/([a-z][a-z0-9-]{0,39})$/);
-  if (photoEquipe) {
-    const photo = equipe.lirePhoto(EQUIPE_PHOTOS, photoEquipe[1]);
-    if (!photo) return json(res, 404, { erreur: "pas de photo" });
-    res.writeHead(200, { "Content-Type": photo.type, "Content-Length": photo.octets.length, ...DURCISSEMENT });
-    return res.end(photo.octets);
-  }
-
-  if (req.method === "POST" && chemin === "/api/equipe/profil") {
-    // Une photo redimensionnée par la page pèse quelques dizaines de ko ; 600 ko de JSON
-    // laissent la place au base64 d'une image de 400 ko au plus.
-    const corps = await corpsJson(req, res, 600_000);
-    if (!corps) return undefined;
-    try {
-      const erreur = equipe.ecrireProfil({
-        fichier: EQUIPE_PROFILS,
-        dossierPhotos: EQUIPE_PHOTOS,
-        roster: equipe.lireRoster(EQUIPE_ROSTER),
-        agent: corps.agent,
-        nom: corps.nom,
-        photo: corps.photo,
-        secours: corps.secours,
-        par: qui.par,
-      });
-      if (erreur) return json(res, 400, { erreur });
-      return json(res, 200, { ok: true });
-    } catch (err) {
-      return json(res, 500, { erreur: err.message });
-    }
-  }
-
-  if (lecture && lecture.pathname === "/api/pipelines") {
-    try {
-      // Sans event store, la page nomme quand même les pipelines du registre et des fiches.
-      const magasinOuvert = store();
-      return json(res, 200, {
-        pipelines: pipelinesNoms.liste({
-          fichier: PIPELINES_NOMS,
-          registre: dossierRegistre(),
-          fiches: api.lireFiches(PROJETS).fiches,
-          runs: magasinOuvert ? api.runs(magasinOuvert, { limite: 1000 }) : [],
-        }),
-        projets: api.lireFiches(PROJETS).fiches.map((f) => ({ id: f.id, nom: f.name })),
-        peutRattacher: apiPullRequests.peutFusionner(qui, LIVRAISON_AUTORISES),
-        rattachements: rattachements.etat(magasinOuvert),
-      });
-    } catch (err) {
-      return json(res, 500, { erreur: err.message });
-    }
-  }
-
-  if (req.method === "POST" && chemin === "/api/pipelines/rattacher") {
-    const corps = await corpsJson(req, res);
-    if (!corps) return undefined;
-    try {
-      const commande = rattachements.demander({
-        store: store(),
-        projetsDir: PROJETS,
-        dossierRegistre: dossierRegistre(),
-        depot: DEPOT_COCKPIT,
-        autorise: apiPullRequests.peutFusionner(qui, LIVRAISON_AUTORISES),
-        qui,
-        demande: corps,
-      });
-      return json(res, 202, { commande: { id: commande.id, statut: commande.status } });
-    } catch (err) {
-      if (err instanceof rattachements.RefusRattachement) return json(res, err.code, { erreur: err.message });
-      return json(res, 500, { erreur: err.message });
-    }
-  }
-
-  if (req.method === "POST" && chemin === "/api/pipelines/nom") {
-    const corps = await corpsJson(req, res);
-    if (!corps) return undefined;
-    try {
-      const erreur = pipelinesNoms.renommer({ fichier: PIPELINES_NOMS, pipeline: corps.pipeline, nom: corps.nom === undefined ? null : corps.nom, par: qui.par });
-      if (erreur) return json(res, 400, { erreur });
-      return json(res, 200, { ok: true });
-    } catch (err) {
-      return json(res, 500, { erreur: err.message });
-    }
-  }
-
-  if (req.method === "POST" && chemin === "/api/equipe/affectations") {
-    const corps = await corpsJson(req, res);
-    if (!corps) return undefined;
-    try {
-      const erreur = equipe.affecter({
-        fichier: EQUIPE_AFFECTATIONS,
-        roster: equipe.lireRoster(EQUIPE_ROSTER),
-        agents: corps.agents,
-        projet: corps.projet === undefined ? null : corps.projet,
-        par: qui.par,
-      });
-      if (erreur) return json(res, 400, { erreur });
-      return json(res, 200, { ok: true });
-    } catch (err) {
-      return json(res, 500, { erreur: err.message });
-    }
-  }
-
-  // ---- Demander au cockpit (§11.7) ----
-  //
-  // Lecture et questions derrière le même contrôle d'identité que les runs. Aucune route
-  // ici ne déclenche autre chose qu'une réponse écrite : le chat n'agit pas. Les actions que
-  // proposent les conseillers passent, au clic, par les routes des runs, missions, livraisons
-  // et PR, avec leurs propres contrôles.
-  const cheminChat = req.url.split("?")[0];
-  if (cheminChat === "/api/chat" || cheminChat.startsWith("/api/chat/")) {
-    const magasinOuvert = store();
-    if (!magasinOuvert) return json(res, 503, { erreur: `event store indisponible : ${magasinErreur}` });
-    const morceaux = cheminChat.split("/").filter(Boolean).slice(2).map(decodeURIComponent);
-
-    if (req.method === "GET" && morceaux.length === 0) {
-      return json(res, 200, apiChat.listeFils(magasinOuvert, { plafondUsd: CHAT_PLAFOND_USD, modele: CHAT_MODELE, agents: CHAT_AGENTS }));
-    }
-    // Tenu ouvert pendant la réponse ; `ouvrirFil` le referme quand elle est finie.
-    if (req.method === "GET" && morceaux.length === 2 && morceaux[1] === "flux") {
-      fluxChat.ouvrirFil({ req, res, store: magasinOuvert, threadId: morceaux[0] });
-      return undefined;
-    }
-    if (req.method === "GET" && morceaux.length === 1) {
-      const fil = apiChat.filDetaille(magasinOuvert, morceaux[0]);
-      return fil ? json(res, 200, fil) : json(res, 404, { erreur: "conversation inconnue" });
-    }
-    const nouveauFil = req.method === "POST" && morceaux.length === 0;
-    const suite = req.method === "POST" && morceaux.length === 2 && morceaux[1] === "messages";
-    if (nouveauFil || suite) {
-      const demande = await corpsJson(req, res);
-      if (!demande) return undefined;
-      const { code, corps } = apiChat.poser(magasinOuvert, {
-        threadId: suite ? morceaux[0] : null,
-        contenu: demande.contenu,
-        projet: typeof demande.projet === "string" ? demande.projet : null,
-        agent: demande.agent ?? "cockpit",
-        par: qui.par,
-        canal: qui.canal,
-        plafondUsd: CHAT_PLAFOND_USD,
-      });
-      return json(res, code, corps);
-    }
-    return json(res, 405, { erreur: "méthode non prise en charge" });
-  }
-
-  if (lecture && lecture.pathname === "/api/modeles") {
-    const magasinOuvert = store();
-    if (!magasinOuvert) return json(res, 503, { erreur: `event store indisponible : ${magasinErreur}` });
-    return json(
-      res,
-      200,
-      catalogueModeles.lireCatalogue(CATALOGUE_MODELES, {
-        viaParMachine: VIA_PAR_MACHINE,
-        machines: api.machines(magasinOuvert),
-      })
-    );
-  }
-
-  // Le flux temps réel. Il ne rend jamais la main tant que le client écoute : la réponse
-  // est tenue ouverte, et `flux.ouvrir` la referme quand la connexion tombe.
-  if (lecture && lecture.pathname === "/api/stream") {
-    const magasinOuvert = store();
-    if (!magasinOuvert) return json(res, 503, { erreur: `event store indisponible : ${magasinErreur}` });
-    flux.ouvrir({
-      req,
-      res,
-      store: magasinOuvert,
-      runId: lecture.searchParams.get("run"),
-      apresId: Number(lecture.searchParams.get("apres") || 0) || 0,
-    });
-    return undefined;
-  }
-
-  if (req.method === "POST" && req.url === "/api/decider") {
-    if (!acces.origineAutorisee(req.headers, PORTEE)) {
-      return json(res, 403, { erreur: "origine refusée : cette écriture ne vient pas du cockpit" });
-    }
-    // Un POST de formulaire cross-site ne peut pas porter ce type de contenu sans contrôle
-    // préalable CORS, et au contrôle préalable on ne répond pas. Exiger le type ferme la porte.
-    const type = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
-    if (type !== "application/json") {
-      return json(res, 415, { erreur: "type de contenu refusé : application/json attendu" });
-    }
-
-    let brut = "";
-    for await (const morceau of req) {
-      brut += morceau;
-      if (brut.length > 100_000) return json(res, 413, { erreur: "corps trop gros" });
-    }
-    let demande;
-    try {
-      demande = JSON.parse(brut);
-    } catch {
-      return json(res, 400, { erreur: "corps illisible" });
-    }
-    try {
-      // Champs nommés un par un, jamais étalés. Le corps ne choisit ni où on écrit, ni
-      // quand, ni sous quel nom : il ne dit que ce qu'il décide.
-      const registre = cockpit.enregistrer({
-        approvalsDir: APPROVALS,
-        dossier: demande.dossier,
-        empreinte: demande.empreinte,
-        decisions: demande.decisions,
-        reponse: demande.reponse,
-        par: qui.par,
-        canal: qui.canal,
-      });
-      // Une décision complète enlève parfois le dossier de la boîte avant cette seconde
-      // lecture. Le plan gelé et le registre viennent de l'écriture que nous venons de faire,
-      // ils suffisent à construire la note sans dépendre de cette boîte mutable.
-      try {
-        const plan = cockpit.etat({ approvalsDir: APPROVALS, pipelinesDir: PIPELINES }).dossiers.find((d) => d.dossier === demande.dossier);
-        if (plan && plan.tranche) conseiller.noter(CONSEILLER_BASE, plan);
-        else {
-          const gel = require("../src/store").lirePlan(APPROVALS, demande.dossier);
-          const toutesPrises = gel && (gel.actions || []).length > 0 && (gel.actions || []).every((action) =>
-            (registre.decisions || []).some((decision) => decision.action_id === action.id)
-          );
-          if (toutesPrises && !registre.reponse) {
-            const prises = new Map((registre.decisions || []).map((decision) => [decision.action_id, decision]));
-            conseiller.noter(CONSEILLER_BASE, {
-              dossier: demande.dossier,
-              empreinte: demande.empreinte,
-              appliquer_avec: null,
-              tranche: true,
-              actions: (gel.actions || []).map((action) => ({
-                ...action,
-                decision: prises.get(action.id)?.decision ?? null,
-                note: prises.get(action.id)?.motif ?? null,
-                decision_par: prises.get(action.id)?.par ?? null,
-              })),
-            });
-          }
-        }
-      } catch (err) {
-        console.error(`note du vault non mise en file : ${err.message}`);
-      }
-      return json(res, 200, registre);
-    } catch (err) {
-      // Un refus est une réponse attendue, pas une panne : il se lit dans la page.
-      if (err instanceof cockpit.Refus) return json(res, 409, { erreur: err.message });
-      return json(res, 500, { erreur: err.message });
-    }
-  }
+  if ((await routesRuns.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
+  if ((await routesEquipe.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
+  if ((await routesChat.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
 
   return json(res, 404, { erreur: "route inconnue" });
 }
