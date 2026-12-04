@@ -38,6 +38,7 @@
     "^bin\\/tailnet-relais\\.sh$",
     "^src\\/(agent-runner|codex-runner|cockpit-read|chat|workers|tailnet)\\.js$",
     "^src\\/(worker|maitre)[^/]*\\.js$",
+    "^src\\/routes-[^/]*\\.js$",
     "^agents\\/"
   ]
 }

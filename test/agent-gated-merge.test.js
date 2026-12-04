@@ -112,6 +112,7 @@ for (const [nom, options] of [
   ["dépendances", { files: [{ filename: "package-lock.json" }] }],
   ["code d'authentification", { files: [{ filename: "src/acces.js" }] }],
   ["exécution des agents", { files: [{ filename: "src/agent-runner.js" }] }],
+  ["routes du cockpit", { files: [{ filename: "src/routes-livraison.js" }] }],
   ["définition d'agent", { files: [{ filename: "agents/code-reviewer/v2/agent.md" }] }],
   ["conversation ouverte", { unresolved: true }],
   ["conversation ouverte tardivement", { lateThread: true }],
@@ -130,7 +131,7 @@ for (const [nom, options] of [
       "liste de fichiers tronquée": "changed files", "modification de la politique elle-même": "sensitive files",
       "politique partagée avec les badges": "sensitive files",
       "réglages d'agent": "sensitive files", "serveur MCP": "sensitive files", "dépendances": "sensitive files",
-      "code d'authentification": "sensitive files", "exécution des agents": "sensitive files", "définition d'agent": "sensitive files",
+      "code d'authentification": "sensitive files", "exécution des agents": "sensitive files", "routes du cockpit": "sensitive files", "définition d'agent": "sensitive files",
       "conversation ouverte": "review threads", "conversation ouverte tardivement": "final review threads",
       "nouvelle tentative CI": "final CI", "base déplacée": "final base branch", "tête déplacée": "final HEAD",
     }[nom];
