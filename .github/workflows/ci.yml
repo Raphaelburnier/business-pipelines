@@ -130,4 +130,9 @@ jobs:
             exit 0
           fi
           bash bin/preparer-image.sh
+          # Le livreur ajoute ce manifeste à la racine du contexte avant de construire.
+          # Le registre n'est pas extrait dans la CI : son SHA est une donnée de test.
+          printf 'cockpit=%s\nmoteur=%s\nregistre=%s\n' \
+            "$(git rev-parse HEAD)" "$(git -C ../agent-orchestrator rev-parse HEAD)" \
+            "1111111111111111111111111111111111111111" > .release
           docker build --target verification --tag cockpit-ci-verification .
