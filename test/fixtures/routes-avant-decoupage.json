@@ -1,0 +1,2211 @@
+{
+ "local": [
+  {
+   "requete": "GET /sante",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "ok": "boolean"
+    }
+   }
+  },
+  {
+   "requete": "GET /api/runs",
+   "reponse": {
+    "code": 403,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "hôte refusé : ce cockpit ne répond qu'en local ou par son tailnet"
+   }
+  },
+  {
+   "requete": "GET /manifest.webmanifest",
+   "reponse": {
+    "code": 200,
+    "type": "application/manifest+json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "background_color": "string",
+     "description": "string",
+     "dir": "string",
+     "display": "string",
+     "icons": [
+      {
+       "purpose": "string",
+       "sizes": "string",
+       "src": "string",
+       "type": "string"
+      }
+     ],
+     "id": "string",
+     "lang": "string",
+     "name": "string",
+     "scope": "string",
+     "short_name": "string",
+     "start_url": "string",
+     "theme_color": "string"
+    }
+   }
+  },
+  {
+   "requete": "GET /sw.js",
+   "reponse": {
+    "code": 200,
+    "type": "text/javascript; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "octets": 1779
+   }
+  },
+  {
+   "requete": "GET /icone-192.png",
+   "reponse": {
+    "code": 200,
+    "type": "image/png",
+    "cache": "no-store",
+    "location": null,
+    "octets": 5275
+   }
+  },
+  {
+   "requete": "GET /api/sante",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "composants": {
+      "etat": {
+       "code": "string",
+       "ok": "boolean"
+      }
+     },
+     "ok": "boolean",
+     "portee": "string",
+     "statut": "string",
+     "verifieLe": "string"
+    }
+   }
+  },
+  {
+   "requete": "GET /app/?source=maquette",
+   "reponse": {
+    "code": 308,
+    "type": null,
+    "cache": "no-store",
+    "location": "/?source=maquette",
+    "octets": 0
+   }
+  },
+  {
+   "requete": "GET /",
+   "reponse": {
+    "code": 200,
+    "type": "text/html; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "octets": 37
+   }
+  },
+  {
+   "requete": "GET /taskboard/taches",
+   "reponse": {
+    "code": 200,
+    "type": "text/html; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "octets": 37
+   }
+  },
+  {
+   "requete": "GET /decisions/pipelines",
+   "reponse": {
+    "code": 200,
+    "type": "text/html; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "octets": 37
+   }
+  },
+  {
+   "requete": "GET /assets/app.js",
+   "reponse": {
+    "code": 200,
+    "type": "text/javascript; charset=utf-8",
+    "cache": "public, max-age=31536000, immutable",
+    "location": null,
+    "octets": 15
+   }
+  },
+  {
+   "requete": "GET /assets/absent.js",
+   "reponse": {
+    "code": 404,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "fichier inconnu"
+   }
+  },
+  {
+   "requete": "GET /api/approbations",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "etat": {
+      "decidables": "number",
+      "dossiers": []
+     },
+     "modules": {
+      "apps": [],
+      "erreur": null
+     },
+     "qui": {
+      "canal": "string",
+      "nom": null,
+      "par": "string"
+     }
+    }
+   }
+  },
+  {
+   "requete": "POST /api/approbations-runs/00000000-0000-4000-8000-000000000000",
+   "reponse": {
+    "code": 403,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "origine refusée : cette écriture ne vient pas du cockpit"
+   }
+  },
+  {
+   "requete": "POST /api/approbations-runs/00000000-0000-4000-8000-000000000000",
+   "reponse": {
+    "code": 404,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "approbation inconnue"
+   }
+  },
+  {
+   "requete": "GET /api/etat",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "decidables": "number",
+     "dossiers": []
+    }
+   }
+  },
+  {
+   "requete": "POST /api/decider",
+   "reponse": {
+    "code": 403,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "origine refusée : cette écriture ne vient pas du cockpit"
+   }
+  },
+  {
+   "requete": "POST /api/decider",
+   "reponse": {
+    "code": 415,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "type de contenu refusé : application/json attendu"
+   }
+  },
+  {
+   "requete": "POST /api/decider",
+   "reponse": {
+    "code": 400,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "corps illisible"
+   }
+  },
+  {
+   "requete": "POST /api/decider",
+   "reponse": {
+    "code": 409,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "aucun dossier \"absent\" en attente : rien à décider"
+   }
+  },
+  {
+   "requete": "GET /api/conseiller/dossiers/x",
+   "reponse": {
+    "code": 410,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "Le conseiller des approbations a été retiré."
+   }
+  },
+  {
+   "requete": "GET /api/conseiller/fils",
+   "reponse": {
+    "code": 503,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "pont vault non configuré : CONSEILLER_JETON_SHA256 absent ou invalide"
+   }
+  },
+  {
+   "requete": "POST /api/quota/claude",
+   "reponse": {
+    "code": 401,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "jeton du PC absent ou faux"
+   }
+  },
+  {
+   "requete": "GET /api/quota/reserve-claude",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "attenteJusqua": null,
+     "autorise": "boolean",
+     "configuration": {
+      "active": "boolean",
+      "seuilUtilise": null
+     },
+     "etat": "string",
+     "mesure": null,
+     "modificationEnCours": null
+    }
+   }
+  },
+  {
+   "requete": "GET /api/quota/reserve-codex",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "attenteJusqua": null,
+     "autorise": "boolean",
+     "configuration": {
+      "active": "boolean",
+      "seuilUtilise": null
+     },
+     "etat": "string",
+     "mesure": null,
+     "modificationEnCours": null
+    }
+   }
+  },
+  {
+   "requete": "POST /api/quota/reserve-claude",
+   "reponse": {
+    "code": 403,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "Réglage réservé à l’opérateur"
+   }
+  },
+  {
+   "requete": "GET /api/pull-requests",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "depots": [],
+     "erreur": "string",
+     "perime": "boolean",
+     "peutFusionner": "boolean",
+     "recentes": [],
+     "releveLe": null
+    },
+    "erreur": "aucun relevé du publieur pour l'instant"
+   }
+  },
+  {
+   "requete": "PUT /api/pull-requests",
+   "reponse": {
+    "code": 405,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "méthode non prise en charge"
+   }
+  },
+  {
+   "requete": "POST /api/pull-requests/fusions",
+   "reponse": {
+    "code": 403,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "origine refusée : cette écriture ne vient pas du cockpit"
+   }
+  },
+  {
+   "requete": "POST /api/pull-requests/fusions",
+   "reponse": {
+    "code": 403,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "seule une identité tailnet autorisée peut fusionner (specs/livraison.json sur le NAS)"
+   }
+  },
+  {
+   "requete": "POST /api/pull-requests/ci-relances",
+   "reponse": {
+    "code": 403,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "seule une identité tailnet autorisée peut relancer la CI"
+   }
+  },
+  {
+   "requete": "GET /api/livraison",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "enCours": null,
+     "erreur": "string",
+     "historique": [],
+     "peutLivrer": "boolean",
+     "proposition": null
+    },
+    "erreur": "le livreur n'a pas encore publié de proposition"
+   }
+  },
+  {
+   "requete": "POST /api/livraisons",
+   "reponse": {
+    "code": 403,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "origine refusée : cette écriture ne vient pas du cockpit"
+   }
+  },
+  {
+   "requete": "POST /api/livraisons",
+   "reponse": {
+    "code": 415,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "type de contenu refusé : application/json attendu"
+   }
+  },
+  {
+   "requete": "POST /api/livraisons",
+   "reponse": {
+    "code": 400,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "JSON illisible"
+   }
+  },
+  {
+   "requete": "POST /api/livraisons",
+   "reponse": {
+    "code": 403,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "livrer exige une identité établie par le tailnet"
+   }
+  },
+  {
+   "requete": "GET /api/ai-studio/jobs",
+   "reponse": {
+    "code": 503,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "stockage AI Studio indisponible : l'archive AI Studio doit être distincte des données de travail"
+   }
+  },
+  {
+   "requete": "GET /api/finance/snapshots",
+   "reponse": {
+    "code": 404,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "Route Finance inconnue."
+   }
+  },
+  {
+   "requete": "GET /api/equipes/marketing/options",
+   "reponse": {
+    "code": 400,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "The \"path\" argument must be of type string. Received null"
+   }
+  },
+  {
+   "requete": "GET /api/atelier/catalogue",
+   "reponse": {
+    "code": 400,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "ENOENT: no such file or directory, scandir '<BAC>/registre/agents'"
+   }
+  },
+  {
+   "requete": "GET /api/natures",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "natures": [
+      {
+       "description": "string",
+       "discussion": null,
+       "handlers": [
+        "string"
+       ],
+       "id": "string",
+       "libelle": "string",
+       "pipelines": [],
+       "priorite": "number",
+       "projets": [],
+       "regles": "string",
+       "tags": [
+        "string"
+       ]
+      },
+      {
+       "description": "string",
+       "discussion": null,
+       "handlers": [],
+       "id": "string",
+       "libelle": "string",
+       "pipelines": [],
+       "priorite": "number",
+       "projets": [],
+       "regles": "string",
+       "tags": [
+        "string"
+       ]
+      },
+      {
+       "description": "string",
+       "discussion": {
+        "competences": [
+         "string"
+        ],
+        "gabarit": "string",
+        "versNature": "string"
+       },
+       "handlers": [],
+       "id": "string",
+       "libelle": "string",
+       "pipelines": [],
+       "priorite": "number",
+       "projets": [],
+       "regles": "string",
+       "tags": [
+        "string"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "requete": "POST /api/missions/plan",
+   "reponse": {
+    "code": 400,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "[\n  {\n    \"expected\": \"object\",\n    \"code\": \"invalid_type\",\n    \"path\": [],\n    \"message\": \"Invalid input: expected object, received undefined\"\n  }\n]"
+   }
+  },
+  {
+   "requete": "GET /api/projects/marketing/mission",
+   "reponse": {
+    "code": 400,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "pipeline marketing@1 introuvable dans le registre : <BAC>/registre/pipelines/marketing/v1/pipeline.json"
+   }
+  },
+  {
+   "requete": "GET /api/projects/marketing/mission?pipeline=-1",
+   "reponse": {
+    "code": 400,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "index de pipeline invalide"
+   }
+  },
+  {
+   "requete": "POST /api/avenir/objectifs/1.1/priorite",
+   "reponse": {
+    "code": 403,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "origine refusée : cette écriture ne vient pas du cockpit"
+   }
+  },
+  {
+   "requete": "POST /api/avenir/objectifs/1.1/priorite",
+   "reponse": {
+    "code": 400,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "priorité invalide : choisir haute, normale ou basse"
+   }
+  },
+  {
+   "requete": "POST /api/avenir/objectifs/1.1/priorite",
+   "reponse": {
+    "code": 404,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "objectif non attribué"
+   }
+  },
+  {
+   "requete": "POST /api/avenir/objectifs/a%ZZ/priorite",
+   "reponse": {
+    "code": 400,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "identifiant d'objectif invalide"
+   }
+  },
+  {
+   "requete": "POST /api/runs/{run}/reprise",
+   "reponse": {
+    "code": 409,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "[\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"waitId\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  }\n]"
+   }
+  },
+  {
+   "requete": "GET /api/execution",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "autorise": "boolean",
+     "depuis": null,
+     "par": null,
+     "pause": "boolean"
+    }
+   }
+  },
+  {
+   "requete": "POST /api/execution/pause",
+   "reponse": {
+    "code": 403,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "Contrôle réservé à l’opérateur"
+   }
+  },
+  {
+   "requete": "POST /api/runs/00000000-0000-4000-8000-000000000000/annuler",
+   "reponse": {
+    "code": 403,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "Contrôle réservé à l’opérateur"
+   }
+  },
+  {
+   "requete": "POST /api/runs",
+   "reponse": {
+    "code": 403,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "origine refusée : cette écriture ne vient pas du cockpit"
+   }
+  },
+  {
+   "requete": "POST /api/runs",
+   "reponse": {
+    "code": 415,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "type de contenu refusé : application/json attendu"
+   }
+  },
+  {
+   "requete": "POST /api/runs",
+   "reponse": {
+    "code": 400,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   }
+  },
+  {
+   "requete": "POST /api/runs",
+   "reponse": {
+    "code": 400,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "[\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"projectId\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  },\n  {\n    \"expected\": \"number\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"pipelineIndex\"\n    ],\n    \"message\": \"Invalid input: expected number, received undefined\"\n  },\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"configuration\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  },\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"requestId\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  },\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"demande\",\n      \"objectif\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  },\n  {\n    \"expected\": \"array\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"demande\",\n      \"criteres\"\n    ],\n    \"message\": \"Invalid input: expected array, received undefined\"\n  },\n  {\n    \"expected\": \"record\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"demande\",\n      \"spec\"\n    ],\n    \"message\": \"Invalid input: expected record, received undefined\"\n  },\n  {\n    \"expected\": \"array\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"demande\",\n      \"agents\"\n    ],\n    \"message\": \"Invalid input: expected array, received undefined\"\n  }\n]"
+   }
+  },
+  {
+   "requete": "POST /api/runs",
+   "reponse": {
+    "code": 202,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "commande": {
+      "id": "string",
+      "statut": "string"
+     }
+    }
+   }
+  },
+  {
+   "requete": "POST /api/runs",
+   "reponse": {
+    "code": 202,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "commande": {
+      "id": "string",
+      "statut": "string"
+     }
+    }
+   }
+  },
+  {
+   "requete": "GET /api/avenir/objectifs?limite=5",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "attributions": []
+    }
+   }
+  },
+  {
+   "requete": "GET /api/commands/{commande}",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "commande": {
+      "creeeLe": "string",
+      "id": "string",
+      "priseLe": null,
+      "projet": "string",
+      "resultat": null,
+      "run": null,
+      "statut": "string",
+      "termineeLe": null,
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "requete": "GET /api/commands/inconnue",
+   "reponse": {
+    "code": 404,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "commande inconnue"
+   }
+  },
+  {
+   "requete": "GET /api/runs",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "runs": [
+      {
+       "attente": null,
+       "coutEquivalentUsd": "number",
+       "coutReelUsd": "number",
+       "debut": "string",
+       "declencheur": "string",
+       "etapes": {
+        "parStatut": {
+         "succeeded": "number"
+        },
+        "total": "number"
+       },
+       "fin": "string",
+       "id": "string",
+       "livraison": null,
+       "pipeline": "string",
+       "projet": "string",
+       "statut": "string",
+       "vivant": "boolean"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "requete": "GET /api/runs?project=marketing&status=succeeded",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "runs": [
+      {
+       "attente": null,
+       "coutEquivalentUsd": "number",
+       "coutReelUsd": "number",
+       "debut": "string",
+       "declencheur": "string",
+       "etapes": {
+        "parStatut": {
+         "succeeded": "number"
+        },
+        "total": "number"
+       },
+       "fin": "string",
+       "id": "string",
+       "livraison": null,
+       "pipeline": "string",
+       "projet": "string",
+       "statut": "string",
+       "vivant": "boolean"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "requete": "GET /api/runs?status=fini",
+   "reponse": {
+    "code": 400,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "statut de run inconnu : fini"
+   }
+  },
+  {
+   "requete": "GET /api/runs/{run}",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "approbations": [],
+     "attente": null,
+     "coutEquivalentUsd": "number",
+     "coutReelUsd": "number",
+     "debut": "string",
+     "declencheur": "string",
+     "dernierEvenementId": "number",
+     "etapes": [
+      {
+       "agent": null,
+       "checkpoint": null,
+       "coutEquivalentUsd": "number",
+       "debut": "string",
+       "fin": "string",
+       "id": "string",
+       "llm": null,
+       "machine": "string",
+       "noeud": "string",
+       "outcome": null,
+       "outils": [],
+       "session": null,
+       "statut": "string",
+       "tokens": {
+        "entree": "number",
+        "sortie": "number"
+       },
+       "tour": "number",
+       "type": "string"
+      }
+     ],
+     "fin": "string",
+     "id": "string",
+     "livraison": null,
+     "pipeline": "string",
+     "projet": "string",
+     "revues": [],
+     "statut": "string",
+     "vivant": "boolean"
+    }
+   }
+  },
+  {
+   "requete": "GET /api/runs/inconnu",
+   "reponse": {
+    "code": 404,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "run inconnu"
+   }
+  },
+  {
+   "requete": "GET /api/machines",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "machines": [
+      {
+       "depuisSecondes": "number",
+       "dernierHeartbeat": "string",
+       "etat": "string",
+       "machine": "string",
+       "meta": null,
+       "nom": "string"
+      },
+      {
+       "depuisSecondes": "number",
+       "dernierHeartbeat": "string",
+       "etat": "string",
+       "machine": "string",
+       "meta": {
+        "mac": "string"
+       },
+       "nom": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "requete": "GET /api/topology",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "anomalies": [],
+     "categories": [
+      {
+       "id": "string",
+       "nom": "string"
+      }
+     ],
+     "machines": [
+      {
+       "depuisSecondes": "number",
+       "dernierHeartbeat": "string",
+       "etat": "string",
+       "machine": "string",
+       "meta": null,
+       "nom": "string"
+      },
+      {
+       "depuisSecondes": "number",
+       "dernierHeartbeat": "string",
+       "etat": "string",
+       "machine": "string",
+       "meta": {
+        "mac": "string"
+       },
+       "nom": "string"
+      }
+     ],
+     "maitre": {
+      "etat": "string",
+      "nom": "string"
+     },
+     "projets": [
+      {
+       "aFiche": "boolean",
+       "approbationsEnAttente": "number",
+       "categorie": "string",
+       "dernierRun": null,
+       "etat": "string",
+       "homeMachine": "string",
+       "id": "string",
+       "machines": [
+        "string"
+       ],
+       "nom": "string",
+       "pipelines": [
+        "string"
+       ],
+       "url": "string"
+      },
+      {
+       "aFiche": "boolean",
+       "approbationsEnAttente": "number",
+       "categorie": "string",
+       "dernierRun": null,
+       "etat": "string",
+       "homeMachine": "string",
+       "id": "string",
+       "machines": [
+        "string"
+       ],
+       "nom": "string",
+       "pipelines": [
+        "string"
+       ],
+       "url": null
+      },
+      {
+       "aFiche": "boolean",
+       "approbationsEnAttente": "number",
+       "categorie": "string",
+       "dernierRun": {
+        "debut": "string",
+        "id": "string",
+        "statut": "string"
+       },
+       "etat": "string",
+       "homeMachine": "string",
+       "id": "string",
+       "machines": [
+        "string"
+       ],
+       "nom": "string",
+       "pipelines": [
+        "string"
+       ],
+       "url": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "requete": "GET /api/usage",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "coutEquivalentJourUsd": "number",
+     "coutEquivalentMoisUsd": "number",
+     "quota": {
+      "cinqHeures": null,
+      "fournisseurs": {
+       "claude": null,
+       "codex": null
+      },
+      "restantLePlusBas": null,
+      "septJours": null,
+      "statut": "string"
+     },
+     "runsActifs": "number"
+    }
+   }
+  },
+  {
+   "requete": "GET /api/pipelines/resultats",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "depuis": "string",
+     "jours": "number",
+     "versions": [
+      {
+       "annules": "number",
+       "correctionsMoyennes": "number",
+       "coutEquivalentMoyenUsd": "number",
+       "dernierRun": "string",
+       "dureeMedianeMinutes": "number",
+       "echecs": "number",
+       "enCours": "number",
+       "pipeline": "string",
+       "premierRun": "string",
+       "reussis": "number",
+       "runs": "number",
+       "tauxReussite": "number"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "requete": "GET /api/modeles",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "ageSecondes": null,
+     "catalogue": null,
+     "machines": [
+      {
+       "depuisSecondes": "number",
+       "dernierHeartbeat": "string",
+       "etat": "string",
+       "machine": "string",
+       "meta": null,
+       "nom": "string"
+      },
+      {
+       "depuisSecondes": "number",
+       "dernierHeartbeat": "string",
+       "etat": "string",
+       "machine": "string",
+       "meta": {
+        "mac": "string"
+       },
+       "nom": "string"
+      }
+     ],
+     "perime": "boolean",
+     "raison": "string",
+     "viaParMachine": {
+      "nas": [
+       "string"
+      ],
+      "pc": [
+       "string"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "requete": "GET /api/stream?run={run}",
+   "reponse": {
+    "code": 200,
+    "type": "text/event-stream; charset=utf-8",
+    "cache": "no-store",
+    "location": null
+   }
+  },
+  {
+   "requete": "GET /api/equipe",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "agents": [
+      {
+       "budgetMensuelUsd": "number",
+       "competences": {
+        "benchmarks": [
+         {
+          "coutUsd": "number",
+          "max": "number",
+          "mesure": "string",
+          "nom": "string",
+          "score": "number",
+          "source": "string",
+          "unite": "string",
+          "variante": "string"
+         },
+         {
+          "coutUsd": null,
+          "max": "number",
+          "mesure": "string",
+          "nom": "string",
+          "score": "number",
+          "source": "string",
+          "unite": null,
+          "variante": "string"
+         },
+         {
+          "coutUsd": null,
+          "max": "number",
+          "mesure": "string",
+          "nom": "string",
+          "score": "number",
+          "source": "string",
+          "unite": null,
+          "variante": null
+         }
+        ],
+        "modele": "string",
+        "prix": {
+         "entreeUsdParM": "number",
+         "sortieUsdParM": "number"
+        },
+        "releve": "string"
+       },
+       "depuis": null,
+       "enCours": null,
+       "etapesMois": {
+        "reussies": "number",
+        "total": "number"
+       },
+       "famille": "string",
+       "id": "string",
+       "llm": {
+        "model": "string",
+        "via": "string"
+       },
+       "nom": "string",
+       "nomRoster": "string",
+       "occupe": "boolean",
+       "photo": null,
+       "projet": null,
+       "registre": [
+        "string"
+       ],
+       "role": "string",
+       "secours": null,
+       "usage": {
+        "budgetMensuelUsd": "number",
+        "consommeMoisUsd": "number",
+        "jetonsMois": "number",
+        "resteUsd": "number"
+       }
+      },
+      {
+       "budgetMensuelUsd": "number",
+       "competences": {
+        "benchmarks": [
+         {
+          "coutUsd": "number",
+          "max": "number",
+          "mesure": "string",
+          "nom": "string",
+          "score": "number",
+          "source": "string",
+          "unite": "string",
+          "variante": "string"
+         },
+         {
+          "coutUsd": null,
+          "max": "number",
+          "mesure": "string",
+          "nom": "string",
+          "score": "number",
+          "source": "string",
+          "unite": null,
+          "variante": null
+         }
+        ],
+        "modele": "string",
+        "prix": {
+         "entreeUsdParM": "number",
+         "sortieUsdParM": "number"
+        },
+        "releve": "string"
+       },
+       "depuis": null,
+       "enCours": null,
+       "etapesMois": {
+        "reussies": "number",
+        "total": "number"
+       },
+       "famille": "string",
+       "id": "string",
+       "llm": {
+        "model": "string",
+        "via": "string"
+       },
+       "nom": "string",
+       "nomRoster": "string",
+       "occupe": "boolean",
+       "photo": null,
+       "projet": null,
+       "registre": [
+        "string"
+       ],
+       "role": "string",
+       "secours": null,
+       "usage": {
+        "budgetMensuelUsd": "number",
+        "consommeMoisUsd": "number",
+        "jetonsMois": "number",
+        "resteUsd": "number"
+       }
+      },
+      {
+       "budgetMensuelUsd": "number",
+       "competences": {
+        "benchmarks": [
+         {
+          "coutUsd": "number",
+          "max": "number",
+          "mesure": "string",
+          "nom": "string",
+          "score": "number",
+          "source": "string",
+          "unite": "string",
+          "variante": "string"
+         },
+         {
+          "coutUsd": null,
+          "max": "number",
+          "mesure": "string",
+          "nom": "string",
+          "score": "number",
+          "source": "string",
+          "unite": null,
+          "variante": null
+         }
+        ],
+        "modele": "string",
+        "prix": {
+         "entreeUsdParM": "number",
+         "sortieUsdParM": "number"
+        },
+        "releve": "string"
+       },
+       "depuis": null,
+       "enCours": null,
+       "etapesMois": {
+        "reussies": "number",
+        "total": "number"
+       },
+       "famille": "string",
+       "id": "string",
+       "llm": {
+        "model": "string",
+        "via": "string"
+       },
+       "nom": "string",
+       "nomRoster": "string",
+       "occupe": "boolean",
+       "photo": null,
+       "projet": null,
+       "registre": [],
+       "role": "string",
+       "secours": null,
+       "usage": {
+        "budgetMensuelUsd": "number",
+        "consommeMoisUsd": "number",
+        "jetonsMois": "number",
+        "resteUsd": "number"
+       }
+      },
+      {
+       "budgetMensuelUsd": null,
+       "competences": null,
+       "depuis": null,
+       "enCours": null,
+       "etapesMois": {
+        "reussies": "number",
+        "total": "number"
+       },
+       "famille": "string",
+       "id": "string",
+       "llm": {
+        "model": "string",
+        "via": "string"
+       },
+       "nom": "string",
+       "nomRoster": "string",
+       "occupe": "boolean",
+       "photo": null,
+       "projet": null,
+       "registre": [],
+       "role": "string",
+       "secours": null,
+       "usage": {
+        "budgetMensuelUsd": null,
+        "consommeMoisUsd": "number",
+        "jetonsMois": "number",
+        "resteUsd": null
+       }
+      },
+      {
+       "budgetMensuelUsd": null,
+       "competences": {
+        "benchmarks": [
+         {
+          "coutUsd": "number",
+          "max": "number",
+          "mesure": "string",
+          "nom": "string",
+          "score": "number",
+          "source": "string",
+          "unite": "string",
+          "variante": "string"
+         },
+         {
+          "coutUsd": null,
+          "max": "number",
+          "mesure": "string",
+          "nom": "string",
+          "score": "number",
+          "source": "string",
+          "unite": null,
+          "variante": "string"
+         },
+         {
+          "coutUsd": null,
+          "max": "number",
+          "mesure": "string",
+          "nom": "string",
+          "score": "number",
+          "source": "string",
+          "unite": null,
+          "variante": null
+         }
+        ],
+        "modele": "string",
+        "prix": {
+         "entreeUsdParM": "number",
+         "sortieUsdParM": "number"
+        },
+        "releve": "string"
+       },
+       "depuis": null,
+       "enCours": null,
+       "etapesMois": {
+        "reussies": "number",
+        "total": "number"
+       },
+       "famille": "string",
+       "id": "string",
+       "llm": {
+        "model": "string",
+        "via": "string"
+       },
+       "nom": "string",
+       "nomRoster": "string",
+       "occupe": "boolean",
+       "photo": null,
+       "projet": null,
+       "registre": [],
+       "role": "string",
+       "secours": null,
+       "usage": {
+        "budgetMensuelUsd": null,
+        "consommeMoisUsd": "number",
+        "jetonsMois": "number",
+        "resteUsd": null
+       }
+      },
+      {
+       "budgetMensuelUsd": null,
+       "competences": {
+        "benchmarks": [
+         {
+          "coutUsd": "number",
+          "max": "number",
+          "mesure": "string",
+          "nom": "string",
+          "score": "number",
+          "source": "string",
+          "unite": "string",
+          "variante": "string"
+         },
+         {
+          "coutUsd": null,
+          "max": "number",
+          "mesure": "string",
+          "nom": "string",
+          "score": "number",
+          "source": "string",
+          "unite": null,
+          "variante": null
+         }
+        ],
+        "modele": "string",
+        "prix": {
+         "entreeUsdParM": "number",
+         "sortieUsdParM": "number"
+        },
+        "releve": "string"
+       },
+       "depuis": null,
+       "enCours": null,
+       "etapesMois": {
+        "reussies": "number",
+        "total": "number"
+       },
+       "famille": "string",
+       "id": "string",
+       "llm": {
+        "model": "string",
+        "via": "string"
+       },
+       "nom": "string",
+       "nomRoster": "string",
+       "occupe": "boolean",
+       "photo": null,
+       "projet": null,
+       "registre": [
+        "string"
+       ],
+       "role": "string",
+       "secours": null,
+       "usage": {
+        "budgetMensuelUsd": null,
+        "consommeMoisUsd": "number",
+        "jetonsMois": "number",
+        "resteUsd": null
+       }
+      },
+      {
+       "budgetMensuelUsd": null,
+       "competences": {
+        "benchmarks": [
+         {
+          "coutUsd": "number",
+          "max": "number",
+          "mesure": "string",
+          "nom": "string",
+          "score": "number",
+          "source": "string",
+          "unite": "string",
+          "variante": "string"
+         },
+         {
+          "coutUsd": null,
+          "max": "number",
+          "mesure": "string",
+          "nom": "string",
+          "score": "number",
+          "source": "string",
+          "unite": null,
+          "variante": null
+         }
+        ],
+        "modele": "string",
+        "prix": {
+         "entreeUsdParM": "number",
+         "sortieUsdParM": "number"
+        },
+        "releve": "string"
+       },
+       "depuis": null,
+       "enCours": null,
+       "etapesMois": {
+        "reussies": "number",
+        "total": "number"
+       },
+       "famille": "string",
+       "id": "string",
+       "llm": {
+        "model": "string",
+        "via": "string"
+       },
+       "nom": "string",
+       "nomRoster": "string",
+       "occupe": "boolean",
+       "photo": null,
+       "projet": null,
+       "registre": [],
+       "role": "string",
+       "secours": null,
+       "usage": {
+        "budgetMensuelUsd": null,
+        "consommeMoisUsd": "number",
+        "jetonsMois": "number",
+        "resteUsd": null
+       }
+      },
+      {
+       "budgetMensuelUsd": null,
+       "competences": {
+        "benchmarks": [
+         {
+          "coutUsd": null,
+          "max": "number",
+          "mesure": "string",
+          "nom": "string",
+          "score": "number",
+          "source": "string",
+          "unite": null,
+          "variante": "string"
+         }
+        ],
+        "modele": "string",
+        "prix": {
+         "entreeUsdParM": "number",
+         "sortieUsdParM": "number"
+        },
+        "releve": "string"
+       },
+       "depuis": null,
+       "enCours": null,
+       "etapesMois": {
+        "reussies": "number",
+        "total": "number"
+       },
+       "famille": "string",
+       "id": "string",
+       "llm": {
+        "model": "string",
+        "via": "string"
+       },
+       "nom": "string",
+       "nomRoster": "string",
+       "occupe": "boolean",
+       "photo": null,
+       "projet": null,
+       "registre": [],
+       "role": "string",
+       "secours": null,
+       "usage": {
+        "budgetMensuelUsd": null,
+        "consommeMoisUsd": "number",
+        "jetonsMois": "number",
+        "resteUsd": null
+       }
+      }
+     ],
+     "mesure": "boolean",
+     "projets": [
+      "string"
+     ]
+    }
+   }
+  },
+  {
+   "requete": "GET /api/equipe/photos/absente",
+   "reponse": {
+    "code": 404,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "pas de photo"
+   }
+  },
+  {
+   "requete": "POST /api/equipe/profil",
+   "reponse": {
+    "code": 403,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "origine refusée : cette écriture ne vient pas du cockpit"
+   }
+  },
+  {
+   "requete": "POST /api/equipe/profil",
+   "reponse": {
+    "code": 400,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "agent inconnu"
+   }
+  },
+  {
+   "requete": "GET /api/pipelines",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "peutRattacher": "boolean",
+     "pipelines": [
+      {
+       "dernierRun": "string",
+       "id": "string",
+       "nom": null,
+       "perso": "boolean",
+       "projets": [
+        "string"
+       ],
+       "runs": "number",
+       "titreRegistre": null,
+       "versions": []
+      },
+      {
+       "dernierRun": null,
+       "id": "string",
+       "nom": null,
+       "perso": "boolean",
+       "projets": [
+        "string"
+       ],
+       "runs": "number",
+       "titreRegistre": null,
+       "versions": []
+      }
+     ],
+     "projets": [
+      {
+       "id": "string",
+       "nom": "string"
+      }
+     ],
+     "rattachements": []
+    }
+   }
+  },
+  {
+   "requete": "POST /api/pipelines/rattacher",
+   "reponse": {
+    "code": 403,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "seule une identité tailnet autorisée à livrer peut rattacher un pipeline"
+   }
+  },
+  {
+   "requete": "POST /api/pipelines/nom",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "ok": "boolean"
+    }
+   }
+  },
+  {
+   "requete": "POST /api/equipe/affectations",
+   "reponse": {
+    "code": 400,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "aucun agent choisi"
+   }
+  },
+  {
+   "requete": "GET /api/chat",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "agents": [
+      {
+       "id": "string",
+       "modele": "string",
+       "nom": "string"
+      }
+     ],
+     "fils": [],
+     "modele": "string",
+     "usage": {
+      "bloque": "boolean",
+      "coutEquivalentUsd": "number",
+      "depuis": "string",
+      "plafondUsd": "number"
+     }
+    }
+   }
+  },
+  {
+   "requete": "GET /api/chat/inconnu",
+   "reponse": {
+    "code": 404,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "conversation inconnue"
+   }
+  },
+  {
+   "requete": "DELETE /api/chat",
+   "reponse": {
+    "code": 405,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "méthode non prise en charge"
+   }
+  },
+  {
+   "requete": "POST /api/chat",
+   "reponse": {
+    "code": 400,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "question vide"
+   }
+  },
+  {
+   "requete": "GET /api/inconnue",
+   "reponse": {
+    "code": 404,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "route inconnue"
+   }
+  },
+  {
+   "requete": "GET /inconnue",
+   "reponse": {
+    "code": 404,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "route inconnue"
+   }
+  },
+  {
+   "requete": "POST /inconnue",
+   "reponse": {
+    "code": 404,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "route inconnue"
+   }
+  }
+ ],
+ "tailnet": [
+  {
+   "requete": "GET /sante (socket)",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "ok": "boolean"
+    }
+   }
+  },
+  {
+   "requete": "GET /api/runs",
+   "reponse": {
+    "code": 403,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "requête arrivée sous \"cockpit.exemple.ts.net\" sans identité Tailscale : le relais tailscale serve n'est pas en place, ou l'appareil est tagged. Une décision non attribuable est refusée."
+   }
+  },
+  {
+   "requete": "GET /api/runs",
+   "reponse": {
+    "code": 403,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "en-tête d'identité Tailscale reçu hors du socket de tailscale serve : refusé"
+   }
+  },
+  {
+   "requete": "GET /api/runs (socket)",
+   "reponse": {
+    "code": 403,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "requête arrivée sous \"cockpit.exemple.ts.net\" sans identité Tailscale : le relais tailscale serve n'est pas en place, ou l'appareil est tagged. Une décision non attribuable est refusée."
+   }
+  },
+  {
+   "requete": "GET /api/execution (socket)",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "autorise": "boolean",
+     "depuis": null,
+     "par": null,
+     "pause": "boolean"
+    }
+   }
+  },
+  {
+   "requete": "POST /api/execution/pause (socket)",
+   "reponse": {
+    "code": 202,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "id": "string",
+     "statut": "string"
+    }
+   }
+  },
+  {
+   "requete": "POST /api/runs/00000000-0000-4000-8000-000000000000/annuler (socket)",
+   "reponse": {
+    "code": 404,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "Run inconnu"
+   }
+  },
+  {
+   "requete": "GET /api/quota/reserve-claude (socket)",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "attenteJusqua": null,
+     "autorise": "boolean",
+     "configuration": {
+      "active": "boolean",
+      "seuilUtilise": null
+     },
+     "etat": "string",
+     "mesure": null,
+     "modificationEnCours": null
+    }
+   }
+  },
+  {
+   "requete": "POST /api/quota/reserve-claude (socket)",
+   "reponse": {
+    "code": 400,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "[\n  {\n    \"expected\": \"number\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"seuilUtilise\"\n    ],\n    \"message\": \"Invalid input: expected number, received undefined\"\n  }\n]"
+   }
+  },
+  {
+   "requete": "POST /api/livraisons (socket)",
+   "reponse": {
+    "code": 409,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "aucune proposition de livraison : le livreur n'a pas encore publié de proposition"
+   }
+  },
+  {
+   "requete": "POST /api/pull-requests/fusions (socket)",
+   "reponse": {
+    "code": 503,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "relevé des PR trop ancien : le publieur ne tourne pas, ou n'a pas de jeton de fusion"
+   }
+  },
+  {
+   "requete": "POST /api/pipelines/rattacher (socket)",
+   "reponse": {
+    "code": 400,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "erreur": "string"
+    },
+    "erreur": "projet invalide"
+   }
+  },
+  {
+   "requete": "GET /api/pipelines (socket)",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "peutRattacher": "boolean",
+     "pipelines": [
+      {
+       "dernierRun": "string",
+       "id": "string",
+       "nom": null,
+       "perso": "boolean",
+       "projets": [
+        "string"
+       ],
+       "runs": "number",
+       "titreRegistre": null,
+       "versions": []
+      },
+      {
+       "dernierRun": null,
+       "id": "string",
+       "nom": null,
+       "perso": "boolean",
+       "projets": [
+        "string"
+       ],
+       "runs": "number",
+       "titreRegistre": null,
+       "versions": []
+      }
+     ],
+     "projets": [
+      {
+       "id": "string",
+       "nom": "string"
+      }
+     ],
+     "rattachements": []
+    }
+   }
+  },
+  {
+   "requete": "GET /api/approbations (socket)",
+   "reponse": {
+    "code": 200,
+    "type": "application/json; charset=utf-8",
+    "cache": "no-store",
+    "location": null,
+    "forme": {
+     "etat": {
+      "decidables": "number",
+      "dossiers": []
+     },
+     "modules": {
+      "apps": [],
+      "erreur": null
+     },
+     "qui": {
+      "canal": "string",
+      "nom": null,
+      "par": "string"
+     }
+    }
+   }
+  }
+ ]
+}
