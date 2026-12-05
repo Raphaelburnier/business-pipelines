@@ -130,3 +130,12 @@ La revue visuelle de #343 a vérifié les 90 étapes faites, les lots partiellem
 Le rétablissement de la revue publique et le périmètre exact de l’exception autorisée sont documentés dans [DIAGNOSTIC-revue-GitHub-2026-12-04.md](DIAGNOSTIC-revue-GitHub-2026-12-04.md). #336 est fusionnée et la CI de main est redevenue verte. Le correctif de prévol de livraison est suivi dans #344 ; aucune livraison n’est demandée par cette session.
 
 Le second tour visuel sur les données consolidées confirme la lecture intégrale de 3.6, 14.14 et des sept critères de 20.1 sur téléphone (390 × 844), sans débordement horizontal. Le cadreur refuse les 42 tâches sans cadrage. Typecheck et 111 tests front passent sur cette consolidation. Les patches de la tête f6f82a4 ont été contrôlés ligne par ligne dans la réponse GitHub : toutes les lignes ajoutées/supprimées sont présentes, y compris le patch JSON de 96 598 caractères.
+
+
+## Recette après livraison opérateur
+
+1. Comparer les trois SHA annoncés par `GET /api/sante` à ceux de la proposition effectivement livrée ; contrôler la fin de livraison et la santé des composants. Un miroir ancien ne vaut pas la tête GitHub.
+2. Ouvrir le TaskBoard en mode réel, sans `source=maquette`. Vérifier 3.6 (dépôt existant par PR), 3.7/3.8 (handlers versionnés, plan distinct de l’exécution), 5.1/5.2 (propositions à valider), 7.1 (réveil désactivé), 9.3–9.5 et 10.2–10.3 (version par PR et étapes non démarrées), puis 14.8/14.9 et 14.14–14.18 (modèle par tentative, protections existantes et snapshots non activés).
+3. Déplier les descriptions longues sur téléphone. Pour 20.1, lire les sept critères, dont les deux mutations distinctes et la commande reproductible. Vérifier que 21.1 conserve son cadrage récent et que 2.12 attend sa recette après fusion.
+4. Filtrer les étapes faites et retrouver notamment 1.1, 1.2 et 1.4 du lot partiellement archivé ; leurs descriptions et fichiers doivent rester accessibles. Vérifier les dépendances résolues à partir de l’archive.
+5. Vérifier l’absence d’action de lancement pour une tâche sans cadrage ou faite ; ne lancer aucun modèle ni aucune correction pour cette recette de lecture. Consigner les versions réellement servies, les contrôles réussis et tout écart avant de clôturer le suivi.
