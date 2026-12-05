@@ -40,6 +40,7 @@ test("catalogue des objectifs : IDs admissibles, révisions et cohérence avec l
   assert.throws(() => objectifsAvenirs.validerReference({ id: "4.1", revision: 1 }), /non attribuable/i, "l'arrêt d'urgence en cours ne doit pas être attribué une seconde fois");
   assert.throws(() => objectifsAvenirs.validerReference({ id: "21.1", revision: 2 }), /non attribuable/i, "les cartes d'action rapides en cours ne doivent pas être attribuées une seconde fois");
   assert.throws(() => objectifsAvenirs.validerReference({ id: "18.19", revision: 1 }), /non attribuable/i, "le découpage du serveur, clos après recette, ne doit plus être attribué");
+  assert.throws(() => objectifsAvenirs.validerReference({ id: "18.22", revision: 1 }), /non attribuable/i, "l'évaluation de la revue de sécurité, close après recette, ne doit plus être attribuée");
   assert.throws(() => objectifsAvenirs.validerReference({ id: "6.1", revision: 1 }), /non attribuable/i, "la revue GitHub terminée ne doit pas être attribuée une seconde fois");
   assert.throws(() => objectifsAvenirs.validerReference({ id: "C4", revision: 1 }), /non attribuable/i, "le défaut de revue corrigé ne doit plus être attribuable");
   assert.throws(() => objectifsAvenirs.validerReference({ id: "6.3", revision: 1 }), /non attribuable/i, "le correcteur de revue en cours ne doit pas être attribué une seconde fois");
