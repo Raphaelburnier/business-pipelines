@@ -73,7 +73,7 @@
 {
 "id": "5",
 "titre": "Superviseur de boucle et déclencheurs",
-"but": "Des runs lancés et relancés sans clic, sous des bornes globales.",
+"but": "Proposer des corrections à valider, avec déclencheurs durables et bornes globales ; conserver les automatismes déjà approuvés.",
 "prerequis": "Lots 0, 2 et 4 en service",
 "etapes": [
         {"id":"5.4","titre":"Escalade par changement de modèle","detail":"Politique écrite et validée le 7 novembre 2026 (moteur docs/ESCALADE.md) : une étape arrêtée par sa limite de tours, sans fichier modifié ou dont le cycle atteint sa limite est reprise une fois par un modèle plus fort, choisi au lancement et annoncé dans le plan. Une escalade par étape, deux par run, jamais sur quota ou panne. Moteur #114 et #115, cockpit #241 livrés. Recette en production : cycle de correction à sa limite repris sur Codex high puis approbation qui le signale (run 6db03ca6, 11 novembre) ; plan arrêté à 35 tours sur Opus et terminé sur Codex high (run e50e1cdc, 12 novembre). Le typecheck du cockpit exige un worker aligné sur le moteur du NAS : verify vert sur 9cf0a11b après la mise à jour du worker.","fichiers":["AO src/escalade.js","BP src/missions.js","BP src/equipe.js"],"statut":"fait"}
