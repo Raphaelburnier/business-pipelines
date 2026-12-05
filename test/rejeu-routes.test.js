@@ -168,6 +168,14 @@ function forme(v, b) {
   return v === null ? null : typeof v;
 }
 
+// Le livreur ajoute le manifeste au contexte Docker après l'export Git. Les versions
+// correspondent à ce manifeste, tandis que le reste du contrat reste comparé au relevé.
+function versionsAttendues() {
+  const manifeste = fs.readFileSync(path.join(RACINE, ".release"), { encoding: "utf8", flag: "r" });
+  const entrees = [...manifeste.matchAll(/^(cockpit|moteur|registre)=([0-9a-f]{40})$/gm)];
+  return Object.fromEntries(entrees.map(([, depot, sha]) => [depot, sha]));
+}
+
 function envoyer(port, socket, [methode, gabarit, o = {}], b) {
   const chemin = gabarit.replace(/\{(\w+)\}/g, (_, cle) => b.valeurs[cle]);
   const brut = o.brut ?? (o.corps === undefined ? null : JSON.stringify(o.corps));
@@ -186,6 +194,10 @@ function envoyer(port, socket, [methode, gabarit, o = {}], b) {
         const corps = Buffer.concat(morceaux);
         if (/json/.test(reponse.type || "")) {
           const lu = JSON.parse(corps.toString("utf8"));
+          if (methode === "GET" && chemin === "/api/sante") {
+            reponse.versions = lu.versions;
+            delete lu.versions;
+          }
           reponse.forme = forme(lu, b);
           if (typeof lu.erreur === "string") reponse.erreur = normaliser(lu.erreur, b);
         } else if (/text\/plain/.test(reponse.type || "")) reponse.texte = normaliser(corps.toString("utf8"), b);
@@ -201,12 +213,20 @@ function envoyer(port, socket, [methode, gabarit, o = {}], b) {
 
 async function rejouer(liste, port, socket, b) {
   const sortie = [];
-  for (const requete of liste) sortie.push({ requete: `${requete[0]} ${requete[1]}${requete[2]?.socket ? " (socket)" : ""}`, reponse: await envoyer(port, socket, requete, b) });
+  for (const [methode, chemin, options] of liste) {
+    const requete = `${methode} ${chemin}${options?.socket ? " (socket)" : ""}`;
+    const { versions, ...reponse } = await envoyer(port, socket, [methode, chemin, options], b);
+    if (methode === "GET" && chemin === "/api/sante") {
+      assert.deepStrictEqual(versions, b.versions, `${requete} : versions publiées par le manifeste`);
+    }
+    sortie.push({ requete, reponse });
+  }
   return sortie;
 }
 
 test("chaque route répond comme avant le découpage de bin/cockpit.js", async () => {
   const b = bac();
+  if (fs.existsSync(path.join(RACINE, ".release"))) b.versions = versionsAttendues();
   const socket = path.join(b.dir, "cockpit.sock");
   const local = await demarrer(b, 4711, { COCKPIT_OPERATEUR_LOCAL: "test" });
   let releve;
