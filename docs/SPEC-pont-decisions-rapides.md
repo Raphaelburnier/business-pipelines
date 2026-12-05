@@ -13,11 +13,17 @@ l'écran où cette action existe déjà ; aucune ne s'exécute d'elle-même.
 
 ## Contrat
 
-- Le service est celui du dépôt local `harness` (FastAPI, lié à l'interface du tailnet,
-  jamais à internet). Il n'est pas dans un dépôt GitHub : cette page fait référence.
+- Le service est celui du dépôt local `harness` (FastAPI). Il n'est pas dans un dépôt
+  GitHub : cette page fait référence. Il tourne dans la WSL du PC sur `127.0.0.1:8765`.
+  La WSL est en NAT et ne porte pas l'adresse tailnet du PC : c'est `tailscale serve` côté
+  Windows (`--tcp 8765` vers `localhost:8765`) qui le rend joignable sur le tailnet, jamais
+  sur internet. Windows atteint la WSL par `localhost`, vérifié le 5 décembre.
 - Le cockpit le trouve par la variable `HARNESS_URL` (par exemple
-  `http://<nom tailnet du PC>:8765`). Sans elle, la fonction est éteinte et la recherche
-  reste celle d'aujourd'hui.
+  `http://<nom tailnet du PC>:8765`). Sur le NAS, elle s'écrit dans `specs/compose.env` ;
+  `deploy.sh` la lit par motif strict (http ou https, hôte, port, rien d'autre), sans
+  sourcer le fichier, et le compose la transmet au seul service `cockpit`. L'adresse du
+  PC reste sur le NAS, hors du dépôt public. Absente ou hors motif, la variable est vide :
+  la fonction est éteinte et la recherche reste celle d'aujourd'hui.
 - `POST /decide` : corps `{ "text", "question", "min_confidence" }` (`min_confidence` entre
   0 et 1, défaut 0,8), réponse `{ "score", "confidence", "provider", "actionable" }`. Le
   harness répond 503 quand son fournisseur ne répond pas.
@@ -67,7 +73,9 @@ d'action n'est ajoutée.
 1. Service `/decide` et `/killswitch` dans le harness, fournisseur Ollama local (fait,
    testé, local, `main` du harness du 4 décembre).
 2. Étape 21.1 : client serveur, carte sous la recherche des runs, badge, repli, tests ; une
-   PR du cockpit. Recette sur la version livrée, avec `HARNESS_URL` réglée et le harness lié
-   à l'adresse tailnet du PC.
+   PR du cockpit (#341). La livraison du 5 décembre a montré que `HARNESS_URL` n'atteignait
+   pas le conteneur : une seconde PR la branche dans le compose et `deploy.sh`. Recette sur
+   la version livrée, avec `HARNESS_URL` dans `specs/compose.env` et `tailscale serve` actif
+   sur le PC.
 3. Mesure de confusion et seuil de confiance, sur un jeu de recherches dont on connaît la
    bonne carte.

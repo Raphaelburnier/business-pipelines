@@ -127,12 +127,18 @@ borne() {
   return "$resultat"
 }
 # L'interpolation du compose (docs/SECURITE-COMMANDES.md) vient de specs/, que la bascule
-# garde ; un .env à la racine serait effacé par vider_code. Une seule variable, lue par motif
-# et jamais sourcée.
+# garde ; un .env à la racine serait effacé par vider_code. Chaque variable est lue par un
+# motif strict, jamais sourcée.
+# HARNESS_URL (étape 21.1) : adresse du service de décision du harness sur le tailnet,
+# http(s), hôte et port seulement. Absente ou hors motif, elle reste vide et le cockpit garde
+# la fonction éteinte. Vidée d'abord : seule specs/compose.env peut la fixer.
+HARNESS_URL=
 if [ -f "$BUSINESS/specs/compose.env" ]; then
   COCKPIT_IDENTITE_SOCKET_SEULE=$(sed -n 's/^COCKPIT_IDENTITE_SOCKET_SEULE=\([01]\)$/\1/p' "$BUSINESS/specs/compose.env" | tail -n 1)
   export COCKPIT_IDENTITE_SOCKET_SEULE
+  HARNESS_URL=$(sed -n 's/^HARNESS_URL=\(https\{0,1\}:\/\/[A-Za-z0-9][A-Za-z0-9.-]*:[0-9]\{1,5\}\)$/\1/p' "$BUSINESS/specs/compose.env" | tail -n 1)
 fi
+export HARNESS_URL
 
 # Les versions précédentes n'ont ni maître séparé ni relais. Déterminer la liste depuis
 # le code réellement en place couvre la première bascule et son retour arrière.
