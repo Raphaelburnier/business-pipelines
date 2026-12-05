@@ -7,7 +7,7 @@ Résumé : réunir les descriptions des PR #338/#339 et les cadrages de #331 apr
 - Base récente : `c4c8bd28993794e91976d3f7372c4e7114bb421c`, avec #336, #340 et #341 fusionnées.
 - Réécriture : `808d4f5c6165ff3bbf410e1843832f197cc9eb2c` (#338/#339). Le document du 3 décembre est conservé comme photographie historique.
 - Cadrages et archivage : `eaf6db95105b920965bc486fbe0acfcb124cf715` (#331). Son code d’archivage est intégré séparément dans #343, sur les données récentes de main.
-- 18.19 : conserver les nouvelles preuves de fusion et l’attente de recette de main. 21.1 : conserver intégralement le cadrage révision 2 validé depuis, dont le délai de 3 s et les quatre cartes. 2.12 : conserver intégralement l’étape ajoutée par #340. La clôture de 19.2 et les 90 étapes faites restent intactes.
+- 18.19 : conserver les nouvelles preuves de fusion et l’attente de recette de main. 21.1 : conserver intégralement le cadrage révision 2 validé depuis, dont le délai de 3 s et les quatre cartes. 2.12 : conserver le contrat ajouté par #340 ; son ancien blocage CI/revue est levé, sa fusion est référencée et son suivi attend maintenant la livraison et la recette. La clôture de 19.2 et les 90 étapes faites restent intactes.
 - Les 42 étapes sans cadrage le restent : leur description devient précise, mais leur lancement exige toujours un cadrage. Aucun statut, gel ni dépendance n’est retiré.
 - Les onze cadrages actifs issus de #331 gardent leurs critères et consignes concrètes. Les mentions historiques « Autorisé le 29 novembre » ne valent pas une nouvelle autorisation : tout nouveau run doit être explicitement lancé depuis le cockpit. Les preuves ajoutées par #331 restent ci-dessous comme références historiques à confronter aux sources ; elles ne sont ni réétiquetées ni présentées comme validation du contrat consolidé. Toutes les preuves déjà présentes sur main sont conservées.
 - 5.3 passe en révision 3 pour réunir le but du lot 5 confirmé par l’humain et les directives de #331. Les automatismes déjà approuvés restent décrits ; 5.1/5.2 préparent des propositions à valider.
@@ -121,4 +121,10 @@ Les valeurs suivantes sont conservées à leur révision d’origine. Une URL ne
 
 ## Contrôles de conservation
 
-Assemblage avant/après : mêmes identifiants et statuts ; toutes les preuves de main conservées ; étapes 2.12, 18.19 et 21.1 identiques ; historique terminé intact. Le validateur compare les révisions à la base de la PR. Les résultats de CI et de revue de la tête publiée restent à relever avant fusion.
+Assemblage avant/après : mêmes identifiants et statuts ; toutes les preuves de main conservées ; contrats 2.12, 18.19 et 21.1 conservés ; suivi 2.12 actualisé après fusion ; historique terminé intact. Le validateur compare les révisions à la base de la PR. Les résultats de CI et de revue de la tête publiée restent à relever avant fusion.
+
+## Vérifications et préparation de livraison
+
+La revue visuelle de #343 a vérifié les 90 étapes faites, les lots partiellement archivés, les dépendances et l’absence de planification d’une étape faite sur bureau et téléphone. Police de repli pendant cette recette locale ; absence d’erreur JavaScript non certifiée par l’outil. Les diffs de #345 et #346 ont été présents en entier dans l’API GitHub avant les mises à jour de suivi.
+
+Le rétablissement de la revue publique et le périmètre exact de l’exception autorisée sont documentés dans [DIAGNOSTIC-revue-GitHub-2026-12-04.md](DIAGNOSTIC-revue-GitHub-2026-12-04.md). #336 est fusionnée et la CI de main est redevenue verte. Le correctif de prévol de livraison est suivi dans #344 ; aucune livraison n’est demandée par cette session.
