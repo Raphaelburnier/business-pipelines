@@ -158,3 +158,35 @@ test("une création partielle des nouveaux conteneurs permet encore le retour ar
     assert.equal(fs.existsSync(path.join(f.business, "etat/incident-livraison")), false);
   } finally { f.nettoyer(); }
 });
+
+test("HARNESS_URL ne vient que de specs/compose.env, par motif strict", () => {
+  const modele = fs.readFileSync(path.join(__dirname, "../deploy/nas/deploy.sh.modele"), "utf8");
+  const debut = modele.indexOf("HARNESS_URL=\n");
+  const fin = modele.indexOf("export HARNESS_URL\n");
+  assert.ok(debut > 0 && fin > debut, "bloc HARNESS_URL introuvable dans le modèle");
+  const bloc = `${modele.slice(debut, fin)}export HARNESS_URL\nprintf '%s' "$HARNESS_URL"\n`;
+  const os = require("node:os");
+  const lire = (contenu, envHerite = {}) => {
+    const business = fs.mkdtempSync(path.join(os.tmpdir(), "harness-url-"));
+    try {
+      fs.mkdirSync(path.join(business, "specs"));
+      if (contenu !== null) fs.writeFileSync(path.join(business, "specs/compose.env"), contenu);
+      return execFileSync("sh", ["-c", bloc], { env: { PATH: process.env.PATH, BUSINESS: business, ...envHerite }, encoding: "utf8" });
+    } finally { fs.rmSync(business, { recursive: true, force: true }); }
+  };
+  assert.equal(lire(null), "", "sans fichier, la fonction reste éteinte");
+  assert.equal(lire(null, { HARNESS_URL: "http://autre.example:1" }), "", "une valeur héritée de l'environnement est ignorée");
+  assert.equal(lire("COCKPIT_IDENTITE_SOCKET_SEULE=1\nHARNESS_URL=http://pc.exemple.ts.net:8765\n"), "http://pc.exemple.ts.net:8765");
+  assert.equal(lire("HARNESS_URL=https://pc.exemple.ts.net:443\n"), "https://pc.exemple.ts.net:443");
+  assert.equal(lire("HARNESS_URL=http://a.example:1\nHARNESS_URL=http://b.example:2\n"), "http://b.example:2", "la dernière ligne valide l'emporte");
+  for (const piege of [
+    "HARNESS_URL=http://pc.exemple.ts.net:8765/chemin",
+    "HARNESS_URL=http://pc.exemple.ts.net:8765;id",
+    "HARNESS_URL=http://$(id):8765",
+    "HARNESS_URL=\"http://pc.exemple.ts.net:8765\"",
+    "HARNESS_URL=ftp://pc.exemple.ts.net:21",
+    "HARNESS_URL=http://pc.exemple.ts.net",
+    "HARNESS_URL=http://pc.exemple.ts.net:8765 ",
+    " HARNESS_URL=http://pc.exemple.ts.net:8765",
+  ]) assert.equal(lire(`${piege}\n`), "", `valeur refusée : ${piege}`);
+});

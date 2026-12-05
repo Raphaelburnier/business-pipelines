@@ -76,6 +76,9 @@ services:
       - AI_STUDIO_ARCHIVE_ROOT=/data/ai-studio-archive
       - AI_STUDIO_MODELS_ROOT=/data/ai-studio-models
       - AI_STUDIO_MAX_CONCURRENT_JOBS=${AI_STUDIO_MAX_CONCURRENT_JOBS:-2}
+      # Service de décision du harness (21.1). Fixé sur le NAS dans specs/compose.env et
+      # filtré par deploy.sh ; vide, la carte d'action sous la recherche reste éteinte.
+      - HARNESS_URL=${HARNESS_URL:-}
     # Pas d'`env_file` ici, délibérément : le cockpit ne reçoit AUCUNE clé Anthropic.
     # Il sert une page et écrit des décisions, il ne planifie rien. Lui donner de quoi
     # appeler un modèle ferait du processus exposé au tailnet un moyen de dépenser, ce que
