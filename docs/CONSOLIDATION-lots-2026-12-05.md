@@ -139,3 +139,8 @@ Le second tour visuel sur les données consolidées confirme la lecture intégra
 3. Déplier les descriptions longues sur téléphone. Pour 20.1, lire les sept critères, dont les deux mutations distinctes et la commande reproductible. Vérifier que 21.1 conserve son cadrage récent et que 2.12 attend sa recette après fusion.
 4. Filtrer les étapes faites et retrouver notamment 1.1, 1.2 et 1.4 du lot partiellement archivé ; leurs descriptions et fichiers doivent rester accessibles. Vérifier les dépendances résolues à partir de l’archive.
 5. Vérifier l’absence d’action de lancement pour une tâche sans cadrage ou faite ; ne lancer aucun modèle ni aucune correction pour cette recette de lecture. Consigner les versions réellement servies, les contrôles réussis et tout écart avant de clôturer le suivi.
+
+
+## Reprise du 6 décembre
+
+#343, #344 et moteur #142 sont fusionnées. La base récente `7351ac6` contient aussi #348 et #349 : la clôture de 18.19, ses preuves de recette et les attentes récentes de 18.22 et 21.1 sont conservées. La feuille assemblée garde 160 étapes, dont 91 faites après la recette de 18.19. L’ancien blocage CI de 2.12 est retiré, sans clôturer sa recette métier. Les nouvelles descriptions et cadrages attendent leur fusion puis leur propre livraison opérateur.
