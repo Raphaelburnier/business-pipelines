@@ -45,6 +45,7 @@ export function sourceApi(): Source {
     etatExecution: () => lire("/api/execution"),
     pauseExecution: pause => ecrire("/api/execution/pause", { pause }),
     annulerRun: runId => ecrire(`/api/runs/${encodeURIComponent(runId)}/annuler`, {}),
+    decisionsRapides: texte => lire(`/api/decisions-rapides?q=${encodeURIComponent(texte)}`),
     planifierGroupe: (demande) => ecrire('/api/missions/planifier-groupe', demande),
     async deplacerPlan(demande) { await ecrire('/api/missions/deplacer', demande); },
     topologie: () => lire<Topologie>("/api/topology"),
