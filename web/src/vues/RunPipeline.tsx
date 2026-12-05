@@ -648,8 +648,8 @@ function EnTete({ run, connus, catalogue, renomme }: { run: RunDetailleAvecOutil
 type OngletPanneau = "selection" | "run";
 
 /** /run : la liste ; /run/:id : le run, son graphe et son panneau de détail. */
-export function RunPipeline({ runId, aller }: { runId: string | null; aller: (href: string) => void }) {
-  return runId ? <DetailRun key={runId} runId={runId} aller={aller} /> : <ListeRuns aller={aller} />;
+export function RunPipeline({ runId, aller, ouvrirActivite }: { runId: string | null; aller: (href: string) => void; ouvrirActivite?: () => void }) {
+  return runId ? <DetailRun key={runId} runId={runId} aller={aller} /> : <ListeRuns aller={aller} ouvrirActivite={ouvrirActivite} />;
 }
 
 function DetailRun({ runId, aller }: { runId: string; aller: (href: string) => void }) {

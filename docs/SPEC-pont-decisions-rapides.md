@@ -1,45 +1,73 @@
 # Pont entre le cockpit et le service de décision du harness
 
-Statut : Raphaël a validé en session le 2 décembre 2026 le service du harness et la
-préparation de l'étape 21.1. Le code du cockpit attend une place sous le plafond de 18.11 et
-n'est pas écrit.
+Statut : Raphaël a validé le 2 décembre 2026 le service du harness et la préparation de
+l'étape 21.1. Le 4 décembre, il a validé le fournisseur Ollama local, le délai de 3 s, la
+barre de recherche des runs et les quatre cartes ci-dessous. L'étape 21.1 est en
+développement.
 
 ## Objectif
 
-La barre de recherche du cockpit envoie le texte tapé à un service de décision et reçoit,
-en quelques millisecondes, l'action probable à proposer sous forme de carte (redémarrer un
-pod, basculer l'arrêt d'urgence du harness, retour arrière). Aucun modèle génératif
-n'intervient.
+La barre de recherche de la liste des runs envoie le texte tapé au service de décision et
+reçoit, en quelques secondes, l'action probable à proposer sous forme de carte. La carte ouvre
+l'écran où cette action existe déjà ; aucune ne s'exécute d'elle-même.
 
 ## Contrat
 
 - Le service est celui du dépôt local `harness` (FastAPI, lié à l'interface du tailnet,
   jamais à internet). Il n'est pas dans un dépôt GitHub : cette page fait référence.
+- Le cockpit le trouve par la variable `HARNESS_URL` (par exemple
+  `http://<nom tailnet du PC>:8765`). Sans elle, la fonction est éteinte et la recherche
+  reste celle d'aujourd'hui.
 - `POST /decide` : corps `{ "text", "question", "min_confidence" }` (`min_confidence` entre
-  0 et 1, défaut 0,8), réponse `{ "score", "confidence", "provider", "actionable" }`.
+  0 et 1, défaut 0,8), réponse `{ "score", "confidence", "provider", "actionable" }`. Le
+  harness répond 503 quand son fournisseur ne répond pas.
 - `GET /killswitch` : `{ "active": bool }`, lecture seule. Aucune route ne modifie cet
-  état : seul un humain édite `config/kill_switch.json` du harness.
+  état : seul un humain édite `config/kill_switch.json` du harness. Comme le harness, le
+  cockpit ne tient l'arrêt pour levé que sur un `false` explicite.
 - L'arrêt d'urgence du harness est distinct de la pause et de l'annulation de runs du
   cockpit (`SPEC-arret-urgence.md`). Le premier bloque les actions décidées par un score, les
   seconds contrôlent les runs du moteur. Ne pas les fusionner.
-- Le cockpit appelle le service depuis son serveur, jamais depuis le navigateur. Il garde la
-  liste des cartes d'action et leurs questions fixes, envoie une requête par carte
-  candidate et affiche la carte au meilleur score si `actionable` est vrai.
-- Une carte n'exécute rien toute seule : l'action passe par un clic humain, comme les
-  fusions et les livraisons.
+- Le cockpit appelle le service depuis son serveur (`GET /api/decisions-rapides?q=`,
+  `src/decisions-rapides.js`), jamais depuis le navigateur. Il envoie en parallèle
+  `GET /killswitch` et une requête `/decide` par carte, puis propose la carte au meilleur
+  score si sa réponse est `actionable` et son score d'au moins 0,5. Le harness rend
+  `actionable` dès que la confiance passe le seuil, y compris pour un « non » très sûr :
+  d'où le score minimal.
+
+## Cartes
+
+| Carte | Question posée au harness | Écran ouvert |
+| --- | --- | --- |
+| Mettre les démarrages en pause | Does the person want to pause or stop new agent runs from starting? | tiroir Activité, contrôle des démarrages |
+| Voir les runs en échec | Is the person looking for failed or crashed runs? | `/run?statut=echecs` |
+| Trancher les décisions en attente | Does the person want to review pending approvals or decisions? | `/decisions` |
+| Ouvrir les livraisons | Does the person want to deploy, deliver or roll back a release? | `/systeme` |
+
+Le clic ouvre l'écran ; le bouton existant de cet écran reste à cliquer. Aucune route
+d'action n'est ajoutée.
 
 ## Valeurs par défaut et cas limites
 
-- Fournisseur `mock` (clé du fournisseur absente) : le cockpit affiche un badge
-  « simulation » et aucune carte, puisque `actionable` est toujours faux. Le score du mock
-  vient d'un hachage et ne reflète aucun sens.
-- Service injoignable, arrêt actif ou délai de 500 ms dépassé : repli sur la recherche
-  textuelle actuelle, avec un message explicite.
-- L'objectif de plus de 95 % de précision entre cartes ne se mesure qu'avec le vrai
-  fournisseur, dont l'interface n'est pas connue à ce jour. Cette étape ne le mesure pas.
+- Délai : 3 s pour l'ensemble des appels. La liste se filtre tout de suite sur le texte ; la
+  carte arrive ensuite. Mesure du 4 décembre sur le PC (RTX 3060, `gemma3:12b` chargé) :
+  quatre questions en parallèle en 1,3 à 1,5 s, bonne carte en tête sur cinq phrases d'essai.
+  Un chargement à froid du modèle (26 s) dépasse le délai : la première recherche après
+  un déchargement retombe sur le repli.
+- Le front n'interroge le serveur qu'après 400 ms sans frappe et à partir de trois
+  caractères ; le serveur refuse un texte de plus de 500 caractères.
+- Fournisseur `mock` : badge « simulation » et aucune carte, puisque `actionable` est
+  toujours faux. La maquette du front affiche le même état.
+- Service injoignable, en erreur, réponse hors contrat, arrêt actif ou délai dépassé : repli
+  sur la recherche textuelle, avec un message explicite.
+- Les probabilités du modèle ne sont pas calibrées : la mesure de confusion entre cartes
+  (objectif de plus de 95 %) et le réglage du seuil de confiance restent une étape séparée.
 
 ## Ordre de mise en œuvre
 
-1. Service `/decide` et `/killswitch` dans le harness (fait, testé, local).
-2. Étape 21.1 : client serveur, barre de recherche, badge, repli, tests ; une PR du cockpit.
-3. Mesure de confusion et seuil de confiance, quand l'interface du fournisseur sera connue.
+1. Service `/decide` et `/killswitch` dans le harness, fournisseur Ollama local (fait,
+   testé, local, `main` du harness du 4 décembre).
+2. Étape 21.1 : client serveur, carte sous la recherche des runs, badge, repli, tests ; une
+   PR du cockpit. Recette sur la version livrée, avec `HARNESS_URL` réglée et le harness lié
+   à l'adresse tailnet du PC.
+3. Mesure de confusion et seuil de confiance, sur un jeu de recherches dont on connaît la
+   bonne carte.

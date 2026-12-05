@@ -845,12 +845,14 @@ button.ao-puce { cursor: pointer; }
    Quatre tuiles, la file des décisions à côté de la santé, puis les runs en cours. */
 .ao-ensemble { display: flex; width: 100%; max-width: 1400px; flex-direction: column; gap: 16px; margin-inline: auto; }
 .ao-indicateurs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.ao-indicateurs-activite { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ao-indicateur { display: flex; min-width: 0; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--color-trait); border-radius: var(--radius-xl); background: var(--color-surface); color: var(--color-encre); text-decoration: none; }
 .ao-indicateur-lien { transition: border-color .15s, background-color .15s; }
 .ao-indicateur-lien:hover { border-color: var(--color-trait-fort); background: var(--color-carte); }
 .ao-indicateur-tete { display: flex; align-items: center; gap: 6px; font: 500 13px/18px var(--font-sans); color: var(--color-douce); }
 .ao-indicateur-valeur { font: 600 28px/34px var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 .ao-indicateur-detail { overflow: hidden; font-size: 12px; color: var(--color-douce); text-overflow: ellipsis; white-space: nowrap; }
+.ao-indicateurs-quotas .ao-indicateur-detail { white-space: normal; }
 .ao-ensemble-grille { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
 .ao-decision { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--color-trait); }
 .ao-decision:first-child { padding-top: 0; }

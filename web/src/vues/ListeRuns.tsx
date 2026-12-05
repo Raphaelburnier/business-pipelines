@@ -3,6 +3,7 @@
 // depuis un run les retrouve, et l'accueil peut y mener déjà filtré.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bouton } from "../composants/Bouton";
+import { CarteRapide } from "./CarteRapide";
 import { EtatErreur, EtatVide, Squelette } from "../composants/Etats";
 import { Tableau, type Colonne } from "../composants/Tableau";
 import { suivreLien } from "../coquille/Navigation";
@@ -73,7 +74,7 @@ const dureeRun = (r: Run, maintenant: number): number | null => (r.debut ? (r.fi
 const lienRun = (id: string) => `/run/${encodeURIComponent(id)}`;
 const dateLongue = (iso: string) => new Date(iso).toLocaleString("fr-CH", { timeZone: "Europe/Zurich", dateStyle: "medium", timeStyle: "short" });
 
-export function ListeRuns({ aller }: { aller: (href: string) => void }) {
+export function ListeRuns({ aller, ouvrirActivite }: { aller: (href: string) => void; ouvrirActivite?: () => void }) {
   const { donnees: runs, erreur, detail, recharger } = useCharge((s) => s.runs({ limite: RUNS_LUS }), []);
   const { donnees: catalogue } = useCharge((s) => s.pipelines(), []);
   const maintenant = useHorloge(30_000);
@@ -222,6 +223,8 @@ export function ListeRuns({ aller }: { aller: (href: string) => void }) {
           />
         </label>
       </div>
+
+      <CarteRapide texte={filtre.texte} aller={aller} ouvrirActivite={ouvrirActivite} />
 
       {erreur && <EtatErreur titre="Relecture des runs impossible" message={`${erreur} La liste affichée date de la dernière lecture réussie.`} detail={detail} onReessayer={recharger} />}
 
