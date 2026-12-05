@@ -199,10 +199,22 @@ function envoyer(port, socket, [methode, gabarit, o = {}], b) {
   });
 }
 
+// Une release porte `.release` à sa racine (src/livreur.js, bin/livrer.sh) et /api/sante y
+// ajoute alors les versions servies. Le relevé vient d'un checkout sans ce fichier, mais
+// npm test tourne aussi dans l'étage `verification` de l'image, sur la release : la clé y est
+// contrôlée puis retirée. Sans ça, chaque livraison s'arrêtait à la construction.
+const RELEASE = path.join(RACINE, ".release");
+function sansVersionsDeRelease(r) {
+  if (r.requete !== "GET /api/sante" || !r.reponse.forme || !fs.existsSync(RELEASE)) return r;
+  const { versions, ...forme } = r.reponse.forme;
+  assert.deepStrictEqual(versions, { cockpit: "string", moteur: "string", registre: "string" }, "versions de /api/sante lues dans .release");
+  return { ...r, reponse: { ...r.reponse, forme } };
+}
+
 async function rejouer(liste, port, socket, b) {
   const sortie = [];
   for (const requete of liste) sortie.push({ requete: `${requete[0]} ${requete[1]}${requete[2]?.socket ? " (socket)" : ""}`, reponse: await envoyer(port, socket, requete, b) });
-  return sortie;
+  return sortie.map(sansVersionsDeRelease);
 }
 
 test("chaque route répond comme avant le découpage de bin/cockpit.js", async () => {
