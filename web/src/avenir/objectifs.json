@@ -1,10 +1,10 @@
 [
   {"id": "3.6", "revision": 1, "projet": "business-pipelines", "fichiers": ["BP src/rattachements.js"]},
-  {"id": "3.7", "revision": 1, "projet": "business-pipelines", "fichiers": ["BP src/stage-handlers.js", "BP Dockerfile:25-27"]},
+  {"id": "3.7", "revision": 1, "projet": "business-pipelines", "fichiers": ["BP src/stage-handlers.js", "BP Dockerfile:25-31"]},
   {"id": "3.8", "revision": 1, "projet": "agent-orchestrator", "fichiers": ["AO src/graphe.js"]},
   {"id": "5.1", "revision": 1, "projet": "agent-orchestrator", "fichiers": ["AO src/event-store.js"]},
   {"id": "5.2", "revision": 1, "projet": "business-pipelines", "fichiers": ["BP src/missions.js", "AO src/mission.js:18-90"]},
-  {"id": "7.1", "revision": 1, "projet": "business-pipelines", "fichiers": ["BP docker-compose.yaml:117-119"]},
+  {"id": "7.1", "revision": 1, "projet": "business-pipelines", "fichiers": ["BP docker-compose.yaml:137-140", "AO src/wol.js"]},
   {"id": "9.3", "revision": 1, "projet": null, "fichiers": ["BP web/src/vues/Pipelines.tsx", "REG pipelines/"], "raisonSensibilite": "Publier un pipeline modifie les actions que le moteur peut exécuter."},
   {"id": "9.4", "revision": 1, "projet": null, "fichiers": ["BP web/src/vues/Pipelines.tsx", "REG pipelines/<nom>/v<n>/pipeline.json"], "raisonSensibilite": "Modifier le graphe change les étapes exécutables et leurs contrôles."},
   {"id": "9.5", "revision": 1, "projet": null, "fichiers": ["REG schemas/", "AO src/graphe.js", "BP web/src/vues/Pipelines.tsx"], "raisonSensibilite": "Changer les secours modifie les agents autorisés à exécuter une étape."},
