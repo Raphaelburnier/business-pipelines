@@ -25,6 +25,15 @@ services:
     # NAS s'éteint, ce qui compte comme un arrêt manuel. Après le redémarrage du 2026-09-23,
     # aucun n'est revenu seul.
     restart: always
+    # Droits minimaux (18.13, relevé du 2026-12-07 : docs/RELEVE-NAS-2026-12-07.md). Root
+    # écrit dans des dossiers montés qui appartiennent au compte du NAS (uid 1026) : il garde
+    # DAC_OVERRIDE et FOWNER, et perd les douze autres capacités par défaut. Pas d'utilisateur
+    # non root ici : run-cockpit appartient à root (700) et porte le socket du relais.
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    # Pointe relevée : 710 Mo.
+    mem_limit: 2g
     # Réseau de confiance séparé de celui du runner. Le socket Unix atteste le relais ;
     # aucun port du cockpit n'est publié sur l'hôte.
     networks:
@@ -102,6 +111,17 @@ services:
     # aucun n'est revenu seul.
     restart: always
     command: ["node", "bin/commande-runner.js"]
+    # Droits minimaux (18.13). Le runner reste root pour lancer les agents sous l'uid 1100 :
+    # SETUID et SETGID (spawn avec uid et gid), CHOWN et FOWNER (workspace confié à l'agent,
+    # src/identite-agent.js), DAC_OVERRIDE (dépôts et dossiers du compte du NAS), KILL
+    # (arrêt des groupes de processus de l'agent). Les huit autres capacités sont retirées.
+    # no-new-privileges laisse passer setuid/setgid d'un processus root, pas les binaires
+    # setuid : l'image n'en contient aucun.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, KILL]
+    security_opt: ["no-new-privileges:true"]
+    # Pointe relevée hors run : 512 Mo. Les agents Claude du NAS tournent ici.
+    mem_limit: 4g
     volumes:
       - ./etat:/app/etat
       # Qui peut relancer une CI ou écrire sur une PR : les conseillers de « Demander »
@@ -187,6 +207,13 @@ services:
       retries: 3
     restart: always
     command: ["node", "bin/maitre-permanent.js"]
+    # Droits minimaux (18.13). NET_BIND_SERVICE : le port du maître (ORCH_MAITRE_PORT de
+    # deploiement.env) est sous 1024. DAC_OVERRIDE : etat/ appartient au compte du NAS.
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE, NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    # Pointe relevée : 170 Mo.
+    mem_limit: 512m
     volumes:
       - ./etat:/app/etat
       - ./specs/workers.json:/app/specs/workers.json:ro
@@ -222,6 +249,8 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    # Pointe relevée : 135 Mo (18.13).
+    mem_limit: 256m
     depends_on:
       - cockpit
 
@@ -241,6 +270,13 @@ services:
       retries: 3
     restart: always
     command: ["node", "bin/publieur.js"]
+    # Droits minimaux (18.13). DAC_OVERRIDE et FOWNER : les miroirs et dépôts de /git
+    # appartiennent au compte du NAS, /git lui-même est en 555.
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    # Pointe relevée : 217 Mo.
+    mem_limit: 512m
     volumes:
       - ./projects:/app/projects:ro
       - ./etat:/app/etat
@@ -274,6 +310,8 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    # Pointe relevée : 133 Mo (18.13).
+    mem_limit: 256m
     stop_grace_period: 30s
     volumes:
       - ./etat:/app/source:ro
@@ -321,6 +359,12 @@ services:
       start_period: 45s
       retries: 3
     restart: always
+    # 18.13 : no-new-privileges et limite mémoire seulement. Ses capacités restent celles par
+    # défaut : un livreur cassé ne pourrait plus livrer le retour arrière. Ces réglages ne
+    # s'appliquent qu'à `bin/livrer.sh --livreur`, puisque deploy.sh ne le recrée pas.
+    security_opt: ["no-new-privileges:true"]
+    # Pointe relevée : 210 Mo ; la construction des images se fait dans le démon Docker.
+    mem_limit: 512m
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       # Mêmes chemins que sur l'hôte : deploy.sh et `docker compose` y résolvent les chemins
@@ -352,6 +396,12 @@ services:
       retries: 3
     restart: always
     command: ["node", "/agent-orchestrator/bin/orch-whois-proxy.js"]
+    # Droits minimaux (18.13) : aucune capacité. Le socket tailscaled appartient à root et
+    # le port 4651 est au-dessus de 1024.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Pointe relevée : 132 Mo.
+    mem_limit: 256m
     volumes:
       - /var/packages/Tailscale/target/bin/tailscale:/usr/local/bin/tailscale:ro
       - /var/packages/Tailscale/var/tailscaled.sock:/var/run/tailscale/tailscaled.sock
@@ -375,6 +425,12 @@ services:
     logging: *journaux
     profiles: ["manuel"]
     command: ["node", "orchestrator.js", "marketing", "./specs/marketing.json"]
+    # Droits minimaux (18.13), comme le publieur. Reste root : il écrit etat/events.sqlite,
+    # créé par des services root, et le relevé ne donne pas le propriétaire de ce fichier.
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
     volumes:
       # Le plan gelé et la boîte d'attente s'écrivent ici, là où le cockpit les lit. Sans ce
       # montage, le tour déposerait sa demande dans le conteneur et le cockpit ne verrait rien.
