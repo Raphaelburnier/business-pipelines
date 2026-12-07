@@ -9,6 +9,7 @@
     "maquette": "vite --open '/app/?source=maquette'",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "test:e2e": "npm --prefix e2e test --",
     "build": "tsc -p tsconfig.json && vite build",
     "preview": "vite preview"
   },
