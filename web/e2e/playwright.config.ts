@@ -1,17 +1,19 @@
 import { defineConfig, devices } from "@playwright/test";
+import { fileURLToPath } from "node:url";
 
 const adresse = "http://127.0.0.1:4175";
+const dansWeb = (chemin: string) => fileURLToPath(new URL(`../${chemin}`, import.meta.url));
 const mutation = process.env.MUTATION_MAQUETTE || "aucune";
 if (!["aucune", "navigation", "soumission"].includes(mutation)) {
   throw new Error(`Mutation maquette inconnue : ${mutation}`);
 }
 
 export default defineConfig({
-  testDir: "./e2e",
+  testDir: ".",
   workers: 2,
   retries: 0,
-  reporter: [["list"], ["html", { open: "never", outputFolder: `playwright-report/${mutation}` }]],
-  outputDir: `test-results/${mutation}`,
+  reporter: [["list"], ["html", { open: "never", outputFolder: dansWeb(`playwright-report/${mutation}`) }]],
+  outputDir: dansWeb(`test-results/${mutation}`),
   use: {
     baseURL: adresse,
     serviceWorkers: "block",
@@ -22,7 +24,8 @@ export default defineConfig({
     { name: "chromium-mobile", use: { ...devices["Pixel 7"] } },
   ],
   webServer: {
-    command: "vite --config e2e/vite.config.ts --host 127.0.0.1 --port 4175 --strictPort",
+    command: "npm run dev -- --config e2e/vite.config.ts --host 127.0.0.1 --port 4175 --strictPort",
+    cwd: dansWeb(""),
     url: adresse,
     env: { VITE_SOURCE: "maquette", MUTATION_MAQUETTE: mutation === "aucune" ? "" : mutation },
   },

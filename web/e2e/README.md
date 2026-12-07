@@ -9,7 +9,8 @@ Depuis la racine du dépôt, avec Node.js 22 et les dépendances système de Chr
 ```sh
 cd web
 npm ci
-npx playwright install --only-shell chromium
+npm ci --prefix e2e
+(cd e2e && npx playwright install --only-shell chromium)
 npm run test:e2e
 ```
 
@@ -30,4 +31,4 @@ npm run test:e2e
 | Navigation | Le clic conserve `/pipelines/marketing` au lieu d’ouvrir `/pipelines/saas-build`. |
 | Soumission | La source reçoit deux fois le message alors que le test attend un envoi unique. |
 
-Vite applique chaque mutation en mémoire au démarrage du serveur de test. La dernière commande relance les six tests sur le code normal. Playwright garde les rapports dans `playwright-report/<mode>/` et les traces des échecs dans `test-results/<mode>/`. Depuis `web/`, ouvrir le rapport avec `npx playwright show-report playwright-report/navigation` ou passer le chemin d’un `trace.zip` à `npx playwright show-trace`.
+Vite applique chaque mutation en mémoire au démarrage du serveur de test. La dernière commande relance les six tests sur le code normal. Dans `web/`, Playwright garde les rapports dans `playwright-report/<mode>/` et les traces des échecs dans `test-results/<mode>/`. Depuis `web/e2e/`, ouvrir le rapport avec `npx playwright show-report ../playwright-report/navigation` ou passer le chemin d’un `trace.zip` à `npx playwright show-trace`.
