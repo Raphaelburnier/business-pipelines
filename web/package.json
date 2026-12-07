@@ -9,6 +9,7 @@
     "maquette": "vite --open '/app/?source=maquette'",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "build": "tsc -p tsconfig.json && vite build",
     "preview": "vite preview"
   },
@@ -22,6 +23,7 @@
     "react-dom": "19.2.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "4.1.18",
     "@types/node": "22.19.1",
     "@types/react": "19.2.7",

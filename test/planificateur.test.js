@@ -39,6 +39,7 @@ test("catalogue des objectifs : IDs admissibles, révisions et cohérence avec l
   assert.throws(() => objectifsAvenirs.validerReference({ id: "10.4", revision: 1 }), /non attribuable/i, "l'arrêt depuis En cours, en cours de run, ne doit pas être attribué une seconde fois");
   assert.throws(() => objectifsAvenirs.validerReference({ id: "4.1", revision: 1 }), /non attribuable/i, "l'arrêt d'urgence en cours ne doit pas être attribué une seconde fois");
   assert.throws(() => objectifsAvenirs.validerReference({ id: "21.1", revision: 2 }), /non attribuable/i, "les cartes d'action rapides en cours ne doivent pas être attribuées une seconde fois");
+  assert.throws(() => objectifsAvenirs.validerReference({ id: "20.1", revision: 3 }), /non attribuable/i, "les tests navigateur en cours ne doivent pas être attribués une seconde fois");
   assert.throws(() => objectifsAvenirs.validerReference({ id: "18.19", revision: 1 }), /non attribuable/i, "le découpage du serveur, clos après recette, ne doit plus être attribué");
   assert.throws(() => objectifsAvenirs.validerReference({ id: "18.22", revision: 1 }), /non attribuable/i, "l'évaluation de la revue de sécurité, close après recette, ne doit plus être attribuée");
   assert.throws(() => objectifsAvenirs.validerReference({ id: "2.12", revision: 1 }), /non attribuable/i, "les quotas de l'accueil, clos après recette sur bureau et téléphone, ne doivent plus être attribués");
