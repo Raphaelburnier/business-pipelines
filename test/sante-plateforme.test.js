@@ -190,6 +190,12 @@ test("le compose borne les journaux sans ouvrir de montage Docker aux agents", (
   assert.equal(s.runner.volumes.some(v => v.includes("docker.sock")), false);
   assert.equal(s.cockpit.volumes.some(v => v.includes("docker.sock")), false);
   assert.deepEqual(s["cockpit-relais"].cap_drop, ["ALL"]);
+  // Le battement refait chmod sur etat/sante, propriété du compte du NAS : sans FOWNER, le
+  // signal n'est plus écrit et le service reste unhealthy (maître, livraison du 10 décembre).
+  for (const id of ["runner", "maitre", "publieur", "livreur"]) {
+    if (!(s[id].cap_drop || []).includes("ALL")) continue;
+    for (const cap of ["DAC_OVERRIDE", "FOWNER"]) assert.ok((s[id].cap_add || []).includes(cap), `${id} : ${cap}`);
+  }
 });
 
 test("les sondes de processus restent locales et refusent un signal absent", async () => {
