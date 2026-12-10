@@ -98,7 +98,7 @@ export function livraisonMaquette(maintenant: () => number) {
         peutLivrer: true,
       };
     },
-    async livrer(cible: VersionsLivraison) {
+    async livrer(cible: VersionsLivraison & { modele?: string }) {
       if (clic !== null && (maintenant() - clic) / 1000 < FIN) throw new Error("une livraison est déjà en cours");
       if (cible.cockpit !== DISPONIBLE.cockpit) throw new Error("la proposition a changé depuis l'affichage : recharger avant de livrer");
       clic = maintenant();

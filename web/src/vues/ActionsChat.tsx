@@ -47,7 +47,7 @@ function CarteLivraison({ action, aller }: { action: Action<"livraison">; aller:
   const [erreur, setErreur] = useState<string | null>(null);
   const d = etat.donnees;
   const disponible = d?.proposition?.disponible ?? null;
-  const bloque = !d ? "lecture de la livraison…" : d.enCours ? "une livraison est déjà en cours" : !disponible ? (d.erreur ?? "la production est déjà à jour") : !d.peutLivrer ? "ton identité n'est pas autorisée à livrer depuis cet appareil" : null;
+  const bloque = !d ? "lecture de la livraison…" : d.enCours ? "une livraison est déjà en cours" : !disponible ? (d.erreur ?? "la production est déjà à jour") : !d.peutLivrer ? "ton identité n'est pas autorisée à livrer depuis cet appareil" : d.proposition?.modele && !d.proposition.modele.approuve ? "le modèle protégé change (docker-compose.yaml ou deploy/nas) : relis son diff et approuve-le depuis Décisions" : null;
 
   async function livrer() {
     if (!confirmer) return;

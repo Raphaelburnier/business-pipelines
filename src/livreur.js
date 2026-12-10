@@ -20,6 +20,9 @@ const modeles = require("./modeles-livraison");
 const KIND = "livraison.start";
 const DEPOTS = /** @type {const} */ (["cockpit", "moteur", "registre"]);
 const SHA = /^[0-9a-f]{40}$/;
+const EMPREINTE = /^[0-9a-f]{64}$/;
+// Le diff du modèle affiché dans le cockpit : assez pour lire un compose, borné pour etat/.
+const DIFF_MAX = 60_000;
 // Où chaque dépôt se pose dans l'archive, comme bin/livrer.sh.
 const EMPLACEMENTS = { cockpit: ".", moteur: ".moteur", registre: "agent-registry" };
 // Ce que l'hôte exécute en root pendant la bascule : deploy.sh, et le compose que docker lance
@@ -90,12 +93,34 @@ function commitsEntre(git, depot, avant, apres, limite = 50) {
 }
 
 /**
+ * Ce que Raphaël doit voir avant d'approuver le modèle protégé au clic : les fichiers de
+ * `FIGES` qui changent entre la production et `tete`, leur diff, l'empreinte que la commande
+ * devra porter. null quand rien de protégé ne change. Une empreinte incalculable (modèle
+ * incomplet) rend `empreinte: null` : le cockpit n'a alors rien à approuver.
+ */
+function etatModele({ git, depot, enProduction, tete, modelesFichier }) {
+  if (!enProduction) return null;
+  const fichiers = texte(git(["--git-dir", depot, "diff", "--name-only", enProduction, tete, "--", ...FIGES])).split("\n").filter(Boolean);
+  if (!fichiers.length) return null;
+  const brut = texte(git(["--git-dir", depot, "diff", "--no-color", "--no-ext-diff", enProduction, tete, "--", ...FIGES]));
+  const tronque = brut.length > DIFF_MAX;
+  const vue = { empreinte: null, fichiers, approuve: false, revoque: false, diff: tronque ? brut.slice(0, DIFF_MAX) : brut, tronque, erreur: null };
+  try {
+    const { empreinte } = modeles.empreinte({ git, depot, sha: tete });
+    const registre = modeles.lire(modelesFichier);
+    return { ...vue, empreinte, approuve: Boolean(registre.modeles[empreinte]), revoque: registre.revoques.includes(empreinte) };
+  } catch (err) {
+    return { ...vue, erreur: String(err.message).split("\n")[0] };
+  }
+}
+
+/**
  * Ce qui tourne, ce qui peut partir, et les commits entre les deux. `disponible` vaut null
  * quand la production est à jour. Le cockpit affiche ce résultat, il ne le calcule jamais :
  * il n'a pas accès aux miroirs.
- * @param {{ git: Function, miroirs: Record<string, string>, release: Record<string, string>|null, maintenant?: Date }} entree
+ * @param {{ git: Function, miroirs: Record<string, string>, release: Record<string, string>|null, modelesFichier?: string, maintenant?: Date }} entree
  */
-function proposition({ git, miroirs, release, maintenant = new Date() }) {
+function proposition({ git, miroirs, release, modelesFichier, maintenant = new Date() }) {
   const enProduction = {};
   const tetes = {};
   const commits = {};
@@ -110,18 +135,24 @@ function proposition({ git, miroirs, release, maintenant = new Date() }) {
     commits[d] = prod ? commitsEntre(git, miroirs[d], prod, tete) : [];
   }
   const aJour = DEPOTS.every((d) => enProduction[d] === tetes[d]);
-  return { enProduction, disponible: aJour ? null : tetes, commits, calculeeLe: maintenant.toISOString() };
+  const prodCockpit = release && release.cockpit ? resoudre(git, miroirs.cockpit, release.cockpit) : null;
+  const modele = aJour ? null : etatModele({ git, depot: miroirs.cockpit, enProduction: prodCockpit, tete: tetes.cockpit, modelesFichier });
+  return { enProduction, disponible: aJour ? null : tetes, commits, calculeeLe: maintenant.toISOString(), modele };
 }
 
 /**
  * Tout ce qui doit être vrai avant de préparer quoi que ce soit. Le cockpit a déjà contrôlé
  * l'identité : le livreur recontrôle, parce que c'est lui qui tient le pouvoir.
+ * `payload.modele` : l'empreinte du modèle protégé que Raphaël a vue et approuvée au clic.
+ * Elle n'est retenue que si elle est exactement celle du commit livré ; le résultat porte
+ * alors `approuverModele`, que l'appelant inscrit au registre avant de préparer.
  */
 function verifierDemande({ git, miroirs, payload, par, canal, autorises, release, modelesFichier }) {
   if (canal !== "tailnet") {
     throw new Refus(`identité non prouvée (canal « ${canal || "inconnu"} ») : une livraison exige le tailnet`);
   }
   if (!autorises.has(String(par || ""))) throw new Refus(`« ${par} » n'est pas autorisé à livrer (specs/livraison.json)`);
+  if (payload && payload.modele !== undefined && !EMPREINTE.test(String(payload.modele))) throw new Refus("modèle : empreinte SHA-256 complète attendue");
   for (const d of DEPOTS) {
     const sha = payload && payload[d];
     if (!SHA.test(String(sha || ""))) throw new Refus(`${d} : SHA complet attendu`);
@@ -142,7 +173,12 @@ function verifierDemande({ git, miroirs, payload, par, canal, autorises, release
   if (changes) {
     const autorisation = modelesFichier && modeles.autorisation({ git, depot: miroirs.cockpit, sha: payload.cockpit, fichier: modelesFichier });
     if (autorisation) return { modeleDe: autorisation.approbation.cockpit };
-    throw new Refus(`${changes.split("\n").join(", ")} change : livrer à la main avec bin/livrer.sh ou approuver cette version avec bin/modele-livraison.js`);
+    if (payload.modele) {
+      const { empreinte } = modeles.empreinte({ git, depot: miroirs.cockpit, sha: payload.cockpit });
+      if (payload.modele !== empreinte) throw new Refus("le modèle a changé depuis l'affichage : recharger le cockpit et relire le diff avant d'approuver");
+      return { modeleDe: payload.cockpit, approuverModele: empreinte };
+    }
+    throw new Refus(`${changes.split("\n").join(", ")} change : approuver le modèle depuis le cockpit (« Approuver le modèle et livrer »), avec bin/modele-livraison.js, ou livrer à la main avec bin/livrer.sh`);
   }
   return { modeleDe: enProduction };
 }

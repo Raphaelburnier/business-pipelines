@@ -22,6 +22,31 @@ des pannes simulées, puis la première activation manuelle du livreur mis à jo
 - Les délais proviennent d'un JSON protégé sous `specs/`, relu par livraison, avec valeurs
   positives et plafonds. Aucune configuration provenant d'une mission ou d'un modèle.
 
+## Approbation depuis le cockpit (décision du 10 décembre 2026)
+
+Raphaël a demandé que le clic de livraison suffise, sans commande sur le NAS. Le clic
+n'approuve que ce qu'il montre :
+
+- Le livreur ajoute `modele` à la proposition (`etat/livraison.json`) quand `deploy/nas/` ou
+  `docker-compose.yaml` change entre la production et la version disponible : fichiers,
+  diff borné à 60 000 caractères, empreinte, `approuve`, `revoque`, `erreur`.
+- Modèle non approuvé : la carte Livraison de Décisions affiche le diff, et le bouton devient
+  « Approuver le modèle et livrer ». La commande `livraison.start` porte alors `modele`,
+  l'empreinte affichée (schéma strict du moteur, champ facultatif).
+- Le cockpit refuse le clic sans cette empreinte, ou avec une autre. Le livreur la recalcule
+  sur le SHA livré, refuse si elle diffère, puis l'inscrit au registre comme la commande
+  opérateur (`par` : identité tailnet, « cockpit », identifiant de la livraison) et émet
+  `livraison.modele`. L'approbation reste valable si la livraison échoue ensuite.
+- Une empreinte révoquée ou incalculable ne s'approuve pas depuis le cockpit : commande
+  opérateur ou `bin/livrer.sh`. La carte du chat ne livre pas un modèle non approuvé ; elle
+  renvoie vers Décisions.
+- Limite connue : le clic prouve le compte tailnet autorisé, pas une présence humaine. Un
+  processus du PC de Raphaël qui écrirait sur `POST /api/livraisons` avec l'origine du cockpit
+  pourrait aussi approuver. La garde reste la règle « Livraisons : jamais faites par un agent ».
+- Mise en service : livrer moteur et cockpit ensemble, puis `bin/livrer.sh --livreur` sur le
+  NAS, puisque le livreur ne se reconstruit pas lui-même. Avant cela, l'ancien livreur ignore
+  `modele` et refuse comme aujourd'hui.
+
 ## Correction et garanties
 
 La variable `rollback_code` non définie peut interrompre l'écriture de l'incident avec
@@ -54,7 +79,7 @@ Après fusion et première livraison manuelle du code, recréer le livreur avec
 `bin/livrer.sh --livreur` : cette commande construit depuis le code déjà installé sur le NAS,
 elle ne copie pas les changements du poste. Le livreur ne se reconstruit pas lui-même.
 
-Depuis le NAS, inspecter puis approuver le **SHA Git complet d'un commit fusionné** :
+Depuis le NAS (ou depuis le cockpit, section précédente), inspecter puis approuver le **SHA Git complet d'un commit fusionné** :
 
 ```sh
 sudo docker exec business_livreur node bin/modele-livraison.js inspecter --sha <SHA_COMPLET>

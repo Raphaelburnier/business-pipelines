@@ -48,6 +48,7 @@ export type ActionChat = z.infer<typeof chat.action>;
 export type VersionsLivraison = z.infer<typeof livraison.versions>;
 export type CommitLivraison = z.infer<typeof livraison.commit>;
 export type PropositionLivraison = z.infer<typeof livraison.proposition>;
+export type ModeleLivraison = z.infer<typeof livraison.modele>;
 export type EtapeLivraison = z.infer<typeof livraison.etape>;
 export type Livraison = z.infer<typeof livraison.livraison>;
 export type ReponseLivraison = z.infer<typeof livraison.reponse>;

@@ -141,6 +141,17 @@ function demander({ store, demande, propositionFichier, autorisesFichier, qui, c
     }
     cible[d] = demande[d];
   }
+  // Le modèle protégé change et n'est pas encore approuvé : le clic ne vaut approbation que
+  // s'il porte l'empreinte du diff affiché. Le livreur la recalcule de toute façon.
+  const modele = proposition.modele;
+  if (modele && !modele.approuve) {
+    if (modele.revoque) throw new RefusLivraison(409, "modèle de livraison révoqué : seule la commande opérateur sur le NAS peut l'approuver de nouveau");
+    if (!modele.empreinte) throw new RefusLivraison(409, `modèle de livraison non approuvable : ${modele.erreur || "empreinte inconnue"}`);
+    if (demande.modele !== modele.empreinte) {
+      throw new RefusLivraison(409, `${modele.fichiers.join(", ")} change : relire le diff et approuver le modèle avant de livrer`);
+    }
+    cible.modele = modele.empreinte;
+  }
   const ouvertes = store.db
     .prepare("SELECT COUNT(*) AS n FROM commands WHERE kind = ? AND status IN ('pending', 'taken')")
     .get(KIND);
