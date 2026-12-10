@@ -209,8 +209,9 @@ services:
     command: ["node", "bin/maitre-permanent.js"]
     # Droits minimaux (18.13). NET_BIND_SERVICE : le port du maître (ORCH_MAITRE_PORT de
     # deploiement.env) est sous 1024. DAC_OVERRIDE : etat/ appartient au compte du NAS.
+    # FOWNER : le signal de santé refait chmod 700 sur etat/sante, qui appartient à ce compte.
     cap_drop: [ALL]
-    cap_add: [DAC_OVERRIDE, NET_BIND_SERVICE]
+    cap_add: [DAC_OVERRIDE, FOWNER, NET_BIND_SERVICE]
     security_opt: ["no-new-privileges:true"]
     # Pointe relevée : 170 Mo.
     mem_limit: 512m
