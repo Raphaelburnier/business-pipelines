@@ -1,0 +1,9 @@
+{
+  "domaines": [
+    { "domaine": "api.anthropic.com", "raison": "Appels au modèle des agents Claude du NAS et du conseiller Claude de « Demander »." },
+    { "domaine": "chatgpt.com", "raison": "Appels au modèle des agents Codex (relecteur finance) et du conseiller Codex, connexion ChatGPT." },
+    { "domaine": "auth.openai.com", "raison": "Renouvellement du jeton de la connexion ChatGPT utilisée par Codex." },
+    { "domaine": "api.worldbank.org", "raison": "Indicateurs macroéconomiques lus par le script finance-snapshot (collecte finance)." },
+    { "domaine": "eodhd.com", "raison": "Cours de clôture lus par le script finance-snapshot (collecte finance)." }
+  ]
+}

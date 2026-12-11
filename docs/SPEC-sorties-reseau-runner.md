@@ -2,10 +2,10 @@
 
 Résumé : le runner du NAS sort aujourd'hui librement vers internet ; le relevé du 7 décembre
 montre une chaîne `DOCKER-USER` vide. Cette spec le fait sortir seulement par un proxy à liste
-blanche, versionnée dans le dépôt avec une raison par domaine. Le réseau `execution` devient
-interne ; un conteneur `sortie-runner` (tinyproxy) est le seul à toucher les deux réseaux. Aucune
-règle du pare-feu DSM n'est ajoutée. Prochaine étape : validation de ce schéma par Raphaël, puis
-PR du compose et du proxy, fusion et livraison par lui.
+blanche, versionnée dans le dépôt avec une raison par domaine. Le runner passe sur un réseau
+interne ; un conteneur `sortie-runner` est le seul à toucher ce réseau et l'extérieur. Aucune
+règle du pare-feu DSM n'est ajoutée. Schéma validé par Raphaël le 11 décembre ; fusion et
+livraison par lui.
 
 ## Constat
 
@@ -43,16 +43,19 @@ journalisés ; la recette dira s'ils gênent.
 ## Schéma
 
 ```
-runner ──(execution, interne)──> sortie-runner ──(sortie, bridge)──> internet
+runner ──(execution-interne)──> sortie-runner ──(sortie, bridge)──> internet
                                        └──────────────────────────> maître (hôte)
 ```
 
-- `networks.execution` reçoit `internal: true` : plus de route par défaut depuis le runner.
+- Nouveau réseau `execution-interne` (`internal: true`), qui remplace `execution` pour le
+  runner : plus de route par défaut. Un nouveau nom plutôt que `internal` posé sur
+  `execution` : un retour arrière vers l'ancien compose recrée `execution` tel qu'il était,
+  sans conflit de configuration réseau.
 - Nouveau réseau `sortie` (bridge), où seul `sortie-runner` est branché.
-- Service `sortie-runner` : image construite depuis `deploy/nas/sortie-runner/` (Alpine et
-  tinyproxy en versions épinglées), utilisateur non root, `cap_drop: [ALL]`,
-  `no-new-privileges`, système de fichiers en lecture seule, limite mémoire de 64 Mo,
-  healthcheck.
+- Service `sortie-runner` : même image que les autres services, commande
+  `node bin/sortie-runner.js` (`src/sortie-runner.js`), uid 1100, `cap_drop: [ALL]`,
+  `no-new-privileges`, système de fichiers en lecture seule, 128 Mo, healthcheck, ni
+  `env_file` ni montage.
 - Runner : `HTTP_PROXY` et `HTTPS_PROXY` vers `http://sortie-runner:8888`,
   `NO_PROXY=localhost,127.0.0.1`, `NODE_USE_ENV_PROXY=1` pour le `fetch` de Node,
   `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `depends_on: sortie-runner`.
@@ -65,22 +68,30 @@ Fichier versionné `deploy/nas/sorties-runner.json` :
 { "domaines": [ { "domaine": "api.anthropic.com", "raison": "appels au modèle des agents Claude" } ] }
 ```
 
-Au démarrage, le proxy le traduit en filtre tinyproxy : une expression ancrée par domaine
-(`^api\.anthropic\.com$`, sans sous-domaines implicites), `FilterDefaultDeny Yes`, CONNECT
-limité au port 443 et au port du maître. Un domaine sans raison fait échouer le démarrage. Un
-test du dépôt vérifie le format, l'absence de joker et l'unicité.
+Le proxy compare le nom exact (sans sous-domaines implicites) et n'ouvre que des tunnels
+CONNECT : vers un domaine de la liste sur le port 443, ou vers le maître. Une requête HTTP en
+clair est refusée. Un domaine invalide, en double ou sans raison fait échouer le démarrage ;
+`test/sortie-runner.test.js` vérifie la liste livrée.
+
+Pourquoi un proxy Node plutôt que tinyproxy, envisagé d'abord : `deploy.sh` construit une seule
+image et la retague pour chaque service. Une image tinyproxy aurait demandé une seconde
+construction sur le NAS, avec un `apk` depuis internet, et sa propre restauration. Le proxy
+Node réutilise l'image testée par la CI, avec les mêmes tests que le reste du dépôt.
 
 Le maître : `fetch` de Node 22 avec `NODE_USE_ENV_PROXY=1` ouvre un tunnel CONNECT même pour une
 URL `http://` (vérifié le 11 décembre avec Node 22.24). Le proxy autorise donc un CONNECT vers
-`ORCH_MAITRE_HOTE:ORCH_MAITRE_PORT`. Ces deux valeurs restent hors du dépôt public : le proxy
-les lit dans `specs/sortie-runner.env`, un fichier sans secret de deux lignes créé par
-l'opérateur. `deploiement.env`, qui contient des jetons, n'est pas monté dans le proxy.
+`ORCH_MAITRE_HOTE:ORCH_MAITRE_PORT`. Ces deux valeurs restent hors du dépôt public :
+`deploy.sh` les extrait de `deploiement.env` par motif strict, sans le sourcer, et les passe au
+compose dans `ORCH_SORTIE_MAITRE`. `deploiement.env`, qui contient des jetons, n'est pas monté
+dans le proxy. Une valeur absente laisse le runner sans maître : la santé de la bascule échoue
+et la version précédente revient.
 
 ## Journalisation
 
-tinyproxy écrit chaque refus (`Proxying refused on filtered domain`) sur sa sortie, que le
-pilote de journaux commun du compose conserve. `docker logs business_sortie_runner` suffit à
-la recette ; une alerte du cockpit sur ces refus reste hors périmètre.
+Le proxy écrit chaque refus en JSON (`{"event":"sortie.refus","cible":…,"raison":…}`) sur sa
+sortie, que le pilote de journaux commun du compose conserve. `docker logs
+business_sortie_runner` suffit à la recette. Une alerte du cockpit sur ces refus, et la place
+du proxy dans la santé de la plateforme, restent hors périmètre.
 
 ## Recette, après livraison par Raphaël
 
@@ -94,8 +105,9 @@ la recette ; une alerte du cockpit sur ces refus reste hors périmètre.
 
 ## Retour arrière
 
-Retirer `internal: true` et les variables de proxy du runner rend la sortie directe sans
-toucher au reste. Le service `sortie-runner` peut rester en place.
+Livrer la version précédente : `deploy.sh` retire `business_sortie_runner` et l'ancien compose
+remet le runner sur `execution`. Les réseaux `execution-interne` et `sortie` restent, sans
+conteneur.
 
 ## Hors périmètre
 

@@ -62,7 +62,7 @@ test("le compose sépare le code d'agent des chemins d'identité et n'expose pas
   const { createRequire } = require("node:module");
   const { parse } = createRequire(require.resolve("agent-orchestrator"))("yaml");
   const s = parse(fs.readFileSync(path.join(__dirname, "../docker-compose.yaml"), "utf8")).services;
-  assert.equal(s.runner.network_mode, undefined); assert.deepEqual(s.runner.networks, ["execution"]);
+  assert.equal(s.runner.network_mode, undefined); assert.deepEqual(s.runner.networks, ["execution-interne"]);
   assert.equal(s.runner.ports, undefined); assert.equal(s.cockpit.ports, undefined);
   assert.ok(!s.runner.volumes.some(v => /run-cockpit|tailscaled\.sock|docker\.sock|workers\.json/.test(v)));
   assert.ok(s.runner.environment.includes("ORCH_MAITRE_EXTERNE=1"));
