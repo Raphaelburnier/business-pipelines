@@ -31,6 +31,12 @@ Deux sondes, exécutées depuis le dossier de l'application installée du worker
 
 Ces sondes utilisent le code exact du worker, pas un run lancé depuis le cockpit.
 
+## Décision
+
+La directive de la révision 2 demandait une recette lancée depuis le cockpit. Le 11 décembre,
+Raphaël a retenu ces sondes comme recette de 18.4. Le cadrage passe en révision 3 pour
+l'inscrire, et la fiche est close sur cette révision.
+
 ## Résultats avec modèle
 
 | Contrôle | Claude | Codex |
