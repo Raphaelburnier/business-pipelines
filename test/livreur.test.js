@@ -252,6 +252,26 @@ test("le cockpit approuve un modèle au clic, seulement pour l'empreinte exacte 
   assert.match(proposer().modele.erreur, /incomplet/);
 });
 
+test("un diff du modèle trop long pour être affiché en entier ne s'approuve pas au clic", () => {
+  const m = monter();
+  const fichier = path.join(m.racine, "specs/livraison-modeles.json");
+  const release = { cockpit: m.cockpit.v1, moteur: m.moteur.v2, registre: m.registre.v2 };
+  const services = Array.from({ length: 2500 }, (_, i) => `  s${i}: {image: alpine, cap_add: [SYS_ADMIN]}`).join("\n");
+  const long = commiterSurMain(m, "business-pipelines", { "docker-compose.yaml": `services:\n${services}\n` });
+  const p = livreur.proposition({ git, miroirs: m.miroirs, release, modelesFichier: fichier });
+  assert.strictEqual(p.modele.tronque, true);
+  assert.strictEqual(p.modele.empreinte, null);
+  assert.strictEqual(p.modele.diff.length, 60000);
+  assert.match(p.modele.erreur, /au-delà des 60000/);
+  // Même avec l'empreinte exacte, forgée hors du cockpit, le livreur recompte et refuse.
+  const { empreinte } = modeles.empreinte({ git, depot: m.cockpit.nu, sha: long });
+  const demande = { git, miroirs: m.miroirs, payload: { ...tetes(m), cockpit: long, modele: empreinte }, par: "raphael@example.com", canal: "tailnet", autorises, release, modelesFichier: fichier };
+  assert.throws(() => livreur.verifierDemande(demande), (err) => err instanceof livreur.Refus && /au-delà des 60000/.test(err.message));
+  // La commande opérateur reste le chemin : une fois inscrite, la livraison part sans empreinte.
+  modeles.approuver({ git, depot: m.cockpit.nu, sha: long, fichier, par: "raphael" });
+  assert.deepStrictEqual(livreur.verifierDemande({ ...demande, payload: { ...tetes(m), cockpit: long } }), { modeleDe: long });
+});
+
 test("la release est l'export exact des trois SHA, avec un deploy.sh qui vérifie la bonne empreinte", () => {
   const m = monter();
   const releasesDir = path.join(m.racine, "releases");

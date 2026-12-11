@@ -146,7 +146,7 @@ function demander({ store, demande, propositionFichier, autorisesFichier, qui, c
   const modele = proposition.modele;
   if (modele && !modele.approuve) {
     if (modele.revoque) throw new RefusLivraison(409, "modèle de livraison révoqué : seule la commande opérateur sur le NAS peut l'approuver de nouveau");
-    if (!modele.empreinte) throw new RefusLivraison(409, `modèle de livraison non approuvable : ${modele.erreur || "empreinte inconnue"}`);
+    if (!modele.empreinte || modele.tronque) throw new RefusLivraison(409, `modèle de livraison non approuvable : ${modele.erreur || "diff tronqué ou empreinte inconnue"}`);
     if (demande.modele !== modele.empreinte) {
       throw new RefusLivraison(409, `${modele.fichiers.join(", ")} change : relire le diff et approuver le modèle avant de livrer`);
     }

@@ -108,6 +108,7 @@ test("un modèle protégé non approuvé ne part qu'avec l'empreinte du diff aff
 
   refuse(() => demander(bac({ modele: { ...modele, revoque: true } }), { ...DISPONIBLE, modele: EMPREINTE }), 409, /révoqué/);
   refuse(() => demander(bac({ modele: { ...modele, empreinte: null, erreur: "modèle incomplet" } })), 409, /non approuvable : modèle incomplet/);
+  refuse(() => demander(bac({ modele: { ...modele, tronque: true } }), { ...DISPONIBLE, modele: EMPREINTE }), 409, /non approuvable/);
   // Déjà approuvé : le clic n'approuve rien, et une empreinte envoyée en trop n'est pas transmise.
   assert.deepStrictEqual(demander(bac({ modele: { ...modele, approuve: true } }), { ...DISPONIBLE, modele: EMPREINTE }).payload, DISPONIBLE);
   // Livreur d'avant : pas de champ modele, la livraison part comme avant.

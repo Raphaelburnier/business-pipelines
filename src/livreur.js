@@ -22,7 +22,9 @@ const DEPOTS = /** @type {const} */ (["cockpit", "moteur", "registre"]);
 const SHA = /^[0-9a-f]{40}$/;
 const EMPREINTE = /^[0-9a-f]{64}$/;
 // Le diff du modèle affiché dans le cockpit : assez pour lire un compose, borné pour etat/.
+// Au-delà, le clic n'approuverait pas ce qu'il montre : l'approbation passe par la commande NAS.
 const DIFF_MAX = 60_000;
+const TROP_LONG = (n) => `diff du modèle de ${n} caractères, au-delà des ${DIFF_MAX} que le cockpit affiche : inspecter et approuver avec bin/modele-livraison.js sur le NAS`;
 // Où chaque dépôt se pose dans l'archive, comme bin/livrer.sh.
 const EMPLACEMENTS = { cockpit: ".", moteur: ".moteur", registre: "agent-registry" };
 // Ce que l'hôte exécute en root pendant la bascule : deploy.sh, et le compose que docker lance
@@ -108,7 +110,10 @@ function etatModele({ git, depot, enProduction, tete, modelesFichier }) {
   try {
     const { empreinte } = modeles.empreinte({ git, depot, sha: tete });
     const registre = modeles.lire(modelesFichier);
-    return { ...vue, empreinte, approuve: Boolean(registre.modeles[empreinte]), revoque: registre.revoques.includes(empreinte) };
+    const etat = { approuve: Boolean(registre.modeles[empreinte]), revoque: registre.revoques.includes(empreinte) };
+    // Tronqué : pas d'empreinte à porter, donc rien d'approuvable au clic.
+    if (tronque) return { ...vue, ...etat, erreur: TROP_LONG(brut.length) };
+    return { ...vue, ...etat, empreinte };
   } catch (err) {
     return { ...vue, erreur: String(err.message).split("\n")[0] };
   }
@@ -176,6 +181,8 @@ function verifierDemande({ git, miroirs, payload, par, canal, autorises, release
     if (payload.modele) {
       const { empreinte } = modeles.empreinte({ git, depot: miroirs.cockpit, sha: payload.cockpit });
       if (payload.modele !== empreinte) throw new Refus("le modèle a changé depuis l'affichage : recharger le cockpit et relire le diff avant d'approuver");
+      const taille = git(["--git-dir", miroirs.cockpit, "diff", "--no-color", "--no-ext-diff", enProduction, payload.cockpit, "--", ...FIGES]).toString("utf-8").trim().length;
+      if (taille > DIFF_MAX) throw new Refus(TROP_LONG(taille));
       return { modeleDe: payload.cockpit, approuverModele: empreinte };
     }
     throw new Refus(`${changes.split("\n").join(", ")} change : approuver le modèle depuis le cockpit (« Approuver le modèle et livrer »), avec bin/modele-livraison.js, ou livrer à la main avec bin/livrer.sh`);

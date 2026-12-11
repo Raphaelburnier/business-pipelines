@@ -37,8 +37,9 @@ n'approuve que ce qu'il montre :
   sur le SHA livré, refuse si elle diffère, puis l'inscrit au registre comme la commande
   opérateur (`par` : identité tailnet, « cockpit », identifiant de la livraison) et émet
   `livraison.modele`. L'approbation reste valable si la livraison échoue ensuite.
-- Une empreinte révoquée ou incalculable ne s'approuve pas depuis le cockpit : commande
-  opérateur ou `bin/livrer.sh`. La carte du chat ne livre pas un modèle non approuvé ; elle
+- Une empreinte révoquée ou incalculable, ou un diff qui dépasse 60 000 caractères (tronqué
+  à l'affichage), ne s'approuve pas depuis le cockpit : commande opérateur ou `bin/livrer.sh`.
+  Le clic n'approuve jamais une partie du diff qu'il n'a pas montrée ; le livreur recompte. La carte du chat ne livre pas un modèle non approuvé ; elle
   renvoie vers Décisions.
 - Limite connue : le clic prouve le compte tailnet autorisé, pas une présence humaine. Un
   processus du PC de Raphaël qui écrirait sur `POST /api/livraisons` avec l'origine du cockpit

@@ -151,7 +151,7 @@ function ContenuLivraison({ prs }: { prs: PrLivree[] }) {
  * droits des conteneurs sur le NAS. Le diff est montré avant le clic qui l'approuve.
  */
 function ModeleProtege({ modele }: { modele: ModeleLivraison }) {
-  const approuvable = Boolean(modele.empreinte) && !modele.revoque;
+  const approuvable = Boolean(modele.empreinte) && !modele.revoque && !modele.tronque;
   return (
     <div className="flex flex-col gap-1.5 text-[13px]" role="note">
       <p className="flex items-start gap-1.5 text-alerte">
@@ -163,7 +163,7 @@ function ModeleProtege({ modele }: { modele: ModeleLivraison }) {
             ? "Livrer approuve ce diff ; l'approbation reste valable tant que ces fichiers ne changent plus."
             : modele.revoque
               ? "Ce modèle a été révoqué : seule la commande opérateur sur le NAS peut l'approuver de nouveau."
-              : `Empreinte incalculable (${modele.erreur ?? "raison inconnue"}) : livrer à la main avec bin/livrer.sh.`}
+              : `Non approuvable depuis le cockpit : ${modele.erreur ?? "empreinte incalculable"}.`}
         </span>
       </p>
       <details open={modele.diff.length < 6000}>
@@ -197,7 +197,7 @@ function CorpsLivraison({ aDecider, regle }: { aDecider: ADecider; regle: () => 
   const commits = DEPOTS.reduce((n, d) => n + propo.commits[d.cle].length, 0);
   const prs = prsDeLaLivraison(aDecider.prs.donnees, DEPOTS.flatMap((d) => propo.commits[d.cle]));
   const modele = modeleAApprouver(propo);
-  const bloqueParModele = Boolean(modele && (!modele.empreinte || modele.revoque));
+  const bloqueParModele = Boolean(modele && (!modele.empreinte || modele.revoque || modele.tronque));
 
   async function livrer() {
     if (!cible) throw new Error("Les versions à livrer ne sont plus figées. Annule, puis relance « Livrer ».");
