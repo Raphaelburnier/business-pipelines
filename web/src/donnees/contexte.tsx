@@ -74,24 +74,63 @@ export function useCharge<T>(charger: (source: Source) => Promise<T>, cles: Read
   const [donnees, setDonnees] = useState<T | null>(null);
   const [erreur, setErreur] = useState<ErreurLisible | null>(null);
   const [essai, setEssai] = useState(0);
+  const [relance, setRelance] = useState(0);
   const numero = useRef(0);
+  const enVol = useRef(false);
+  const aRelire = useRef(false);
+  const echecs = useRef(0);
+  const prochainEssai = useRef(0);
   const lancer = useCallback(() => charger(source), [source, ...cles]);
+  const dernierLancer = useRef<typeof lancer | null>(null);
 
+  // Un flux qui rejoue son historique émet des centaines d'événements par seconde. Relancer
+  // une lecture à chacun, sans attendre la précédente ni ralentir après un échec, empilait les
+  // requêtes plus vite que le serveur ne répondait : le navigateur saturait ses connexions et
+  // toutes échouaient en boucle (« Failed to fetch »). Une seule lecture à la fois par vue,
+  // les événements arrivés pendant ce temps donnent une relecture, et un échec espace les
+  // relectures automatiques (1 s, 2 s, 4 s… 30 s) sans que les événements suivants repoussent
+  // l'échéance. Un changement de clé ou « Réessayer » lit tout de suite.
   useEffect(() => {
-    const moi = ++numero.current;
-    lancer()
-      .then((d) => {
-        if (moi !== numero.current) return;
-        setDonnees(d);
-        setErreur(null);
-      })
-      .catch((err: unknown) => {
-        if (moi === numero.current) setErreur(lireErreur(err));
-      });
-  }, [lancer, versionLissee, essai]);
+    const nouvelleCle = dernierLancer.current !== lancer;
+    dernierLancer.current = lancer;
+    if (nouvelleCle) {
+      echecs.current = 0;
+      prochainEssai.current = 0;
+    } else if (enVol.current) {
+      aRelire.current = true;
+      return;
+    }
+    const t = setTimeout(() => {
+      const moi = ++numero.current;
+      enVol.current = true;
+      lancer()
+        .then((d) => {
+          echecs.current = 0;
+          prochainEssai.current = 0;
+          if (moi !== numero.current) return;
+          setDonnees(d);
+          setErreur(null);
+        })
+        .catch((err: unknown) => {
+          echecs.current += 1;
+          prochainEssai.current = Date.now() + Math.min(30_000, 1_000 * 2 ** (echecs.current - 1));
+          if (moi === numero.current) setErreur(lireErreur(err));
+        })
+        .finally(() => {
+          if (moi !== numero.current) return;
+          enVol.current = false;
+          if (aRelire.current) {
+            aRelire.current = false;
+            setRelance((n) => n + 1);
+          }
+        });
+    }, Math.max(0, prochainEssai.current - Date.now()));
+    return () => clearTimeout(t);
+  }, [lancer, versionLissee, essai, relance]);
 
   // Effacer l'erreur rend le squelette pendant la relecture : le clic se voit tout de suite.
   const recharger = useCallback(() => {
+    prochainEssai.current = 0;
     setErreur(null);
     setEssai((n) => n + 1);
   }, []);
