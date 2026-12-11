@@ -22,7 +22,7 @@ const NOMS: Record<AgentChat, string> = { cockpit: "Cockpit", claude: "Claude", 
 
 const EXEMPLES: Record<AgentChat, string[]> = {
   cockpit: ["Pourquoi le dernier run a échoué ?", "Qu'est-ce qui coûte le plus ce mois-ci ?", "Le PC est-il disponible pour lancer une tâche ?"],
-  claude: ["Que devrais-je prioriser cette semaine d'après mes notes ?", "Écris la mission pour la prochaine étape de steam-tierlist", "Y a-t-il une livraison prête ?"],
+  claude: ["Que devrais-je prioriser cette semaine d'après mes notes ?", "Écris la mission pour la prochaine étape du cockpit", "Y a-t-il une livraison prête ?"],
   codex: ["Critique l'architecture du cockpit d'après mes notes", "Explique-moi le protocole MCP simplement", "Quelles PR peuvent être fusionnées ?"],
 };
 

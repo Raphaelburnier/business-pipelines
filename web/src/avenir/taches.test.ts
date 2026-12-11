@@ -85,9 +85,9 @@ describe("tâches de la page À venir", () => {
   });
 
   it("propose le système puis chaque projet connu ou porteur de tâches", () => {
-    const taches = construireTaches(lots, defauts, [objectif({ projectId: "steam-tierlist" })]);
+    const taches = construireTaches(lots, defauts, [objectif({ projectId: "projet-exemple" })]);
     expect(projetsDisponibles(taches, [{ id: "finance", nom: "Finance" }])).toEqual([
-      { id: SYSTEME, nom: "Système" }, { id: "finance", nom: "Finance" }, { id: "steam-tierlist", nom: "steam-tierlist" },
+      { id: SYSTEME, nom: "Système" }, { id: "finance", nom: "Finance" }, { id: "projet-exemple", nom: "projet-exemple" },
     ]);
   });
 });

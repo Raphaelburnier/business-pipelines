@@ -44,8 +44,8 @@ const BASES: Array<Base & { competences: Competences | null }> = [
 
 export function equipeMaquette(maintenant: () => number) {
   const affectations = new Map<string, { projet: string; depuis: string }>([
-    ["margaux", { projet: "steam-tierlist", depuis: new Date(maintenant() - 3 * 86_400_000).toISOString() }],
-    ["lea", { projet: "steam-tierlist", depuis: new Date(maintenant() - 3 * 86_400_000).toISOString() }],
+    ["margaux", { projet: "projet-exemple", depuis: new Date(maintenant() - 3 * 86_400_000).toISOString() }],
+    ["lea", { projet: "projet-exemple", depuis: new Date(maintenant() - 3 * 86_400_000).toISOString() }],
   ]);
   const profils = new Map<string, { nom?: string; photo?: string; secours?: string }>([["camille", { secours: "elise" }]]);
 
@@ -74,7 +74,7 @@ export function equipeMaquette(maintenant: () => number) {
           },
         };
       });
-      return { agents, projets: ["marketing", "steam-tierlist"], mesure: true };
+      return { agents, projets: ["marketing", "projet-exemple"], mesure: true };
     },
     async affecter(ids: string[], projet: string | null): Promise<void> {
       for (const id of ids) {

@@ -334,10 +334,10 @@ test("la rétention garde les cinq plus récentes et ne touche à rien d'autre",
     fs.mkdirSync(d);
     fs.utimesSync(d, 1000 + i, 1000 + i);
   }
-  fs.writeFileSync(path.join(dossier, "steam-910d827.tar.gz"), "x");
+  fs.writeFileSync(path.join(dossier, "exemple-910d827.tar.gz"), "x");
   const supprimes = livreur.retention({ dossier, retenir: (nom) => /^cockpit-/.test(nom), garder: 5 });
   assert.deepStrictEqual(supprimes.sort(), ["cockpit-20260920", "cockpit-20260921"]);
-  assert.ok(fs.existsSync(path.join(dossier, "steam-910d827.tar.gz")));
+  assert.ok(fs.existsSync(path.join(dossier, "exemple-910d827.tar.gz")));
   assert.strictEqual(fs.readdirSync(dossier).length, 6);
 });
 

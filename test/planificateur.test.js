@@ -53,7 +53,7 @@ test("catalogue des objectifs : IDs admissibles, révisions et cohérence avec l
   assert.throws(() => objectifsAvenirs.validerReference({ id: "5.4", revision: 1 }), /non attribuable/i, "l'escalade par changement de modèle terminée ne doit pas être attribuée une seconde fois");
   assert.throws(() => objectifsAvenirs.validerReference({ id: catalogueObjectifs[0].id, revision: 2 }), /révision/i);
   assert.throws(() => objectifsAvenirs.validerReference({ id: catalogueObjectifs[0].id, revision: "1" }), /référence/i);
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "3.7", revision: 1 }, "steam-tierlist"), /se traite dans business-pipelines/);
+  assert.throws(() => objectifsAvenirs.validerReference({ id: "3.7", revision: 1 }, "agent-registry"), /se traite dans business-pipelines/);
 });
 
 const {fixture,ROSTER,YANIS,claudeSonnet,claudeOpus,codex}=require('./fixtures/planificateur');
