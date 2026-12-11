@@ -51,7 +51,7 @@ function monter() {
   checkpoints.livrer({
     dir: travail,
     runId,
-    projetId: "steam-tierlist",
+    projetId: "projet-exemple",
     fichiers: ["improvement-plan.json", "applied.json", "verdict.json"],
   });
   return { racine, nas, github, travail, runId };
@@ -74,19 +74,19 @@ test("une branche agent/ est publiée avec sa PR, une seule fois", async () => {
   const { api, appels } = fausseApi();
   const git = publieur.gitAvec({ jeton: null });
   const etat = {};
-  const projet = { id: "steam-tierlist", repo: nas, github: "Raphaelburnier/steam_tierList" };
+  const projet = { id: "projet-exemple", repo: nas, github: "Raphaelburnier/projet_exemple" };
 
   const { publiees } = await publieur.publierProjet({ projet, git, api, urlDepot: github, etat });
-  assert.deepStrictEqual(publiees.map((p) => [p.branche, p.pr]), [["agent/steam-tierlist-c560f64f", 7]]);
-  assert.strictEqual(gd(github, "show", "agent/steam-tierlist-c560f64f:app.txt"), "v2");
+  assert.deepStrictEqual(publiees.map((p) => [p.branche, p.pr]), [["agent/projet-exemple-c560f64f", 7]]);
+  assert.strictEqual(gd(github, "show", "agent/projet-exemple-c560f64f:app.txt"), "v2");
   const creation = appels.find((a) => a.methode === "POST");
-  assert.strictEqual(creation.corps.head, "agent/steam-tierlist-c560f64f");
+  assert.strictEqual(creation.corps.head, "agent/projet-exemple-c560f64f");
   assert.strictEqual(creation.corps.base, "main");
-  assert.match(creation.corps.title, /^agent\(steam-tierlist\): Chercher dans le catalogue/);
+  assert.match(creation.corps.title, /^agent\(projet-exemple\): Chercher dans le catalogue/);
   assert.match(creation.corps.body, /SearchBar interroge le catalogue/);
   assert.match(creation.corps.body, /Verdict du pipeline : PASS/);
   assert.doesNotMatch(creation.corps.body, /Verdict du pipeline : inconnu/);
-  assert.strictEqual(gd(github, "ls-tree", "-r", "--name-only", "agent/steam-tierlist-c560f64f"), "app.txt");
+  assert.strictEqual(gd(github, "ls-tree", "-r", "--name-only", "agent/projet-exemple-c560f64f"), "app.txt");
 
   // Deuxième passage : rien de nouveau, rien de republié.
   const second = await publieur.publierProjet({ projet, git, api, urlDepot: github, etat });

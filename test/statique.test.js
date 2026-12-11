@@ -51,7 +51,7 @@ test("une route du front rend l'index, un fichier manquant reste manquant", () =
 test("le même serveur sait monter le front à la racine", () => {
   const { racine } = bac();
   assert.ok(statique.ressource({ racine, prefixe: "/", url: "/" }));
-  assert.ok(statique.ressource({ racine, prefixe: "/", url: "/projects/steam-tierlist" }));
+  assert.ok(statique.ressource({ racine, prefixe: "/", url: "/projects/agent-registry" }));
   const asset = statique.ressource({ racine, prefixe: "/", url: "/assets/index-abc123.js" });
   assert.strictEqual(asset.type, "text/javascript; charset=utf-8");
   assert.strictEqual(

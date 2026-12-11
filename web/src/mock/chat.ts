@@ -7,7 +7,7 @@ const REPONSES: Record<AgentChat, string> = {
     "Le dernier run de TCG generator a échoué à l'étape verify : 3 tests sur 41 ne passent pas (run-echec, étape verify). " +
     "Les deux autres runs du jour ont réussi. Tu peux relancer depuis verify une fois les tests corrigés.",
   claude:
-    "D'après _context/projects/steam-tierlist/etat-steam-tierlist.md, le tri par note manque encore. " +
+    "D'après _context/projects/projet-exemple/etat-projet-exemple.md, le tri par note manque encore. " +
     "Je te propose une mission courte, vérifiée par le planificateur : un agent de dev, les tests du projet, puis une revue indépendante.",
   codex:
     "Ta note notes/architecture-cockpit.md sépare bien lecture et écriture. Le point faible est ailleurs : " +
@@ -20,7 +20,7 @@ const MISSION: ActionChat = {
   titre: "Tri par note dans la tier list",
   raison: "Demandé dans la conversation ; le planificateur l'accepte sans blocage.",
   spec: {
-    projectId: "steam-tierlist",
+    projectId: "projet-exemple",
     objectif: "Ajouter un tri par note décroissante à la tier list.",
     criteres: ["Le tri par note est disponible depuis l'en-tête", "Les tests du projet passent"],
     directives: "",

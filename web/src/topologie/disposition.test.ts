@@ -13,7 +13,7 @@ describe("disposition du graphe du cockpit", () => {
     const { noeuds, largeur, hauteur } = disposer(topo());
     expect(noeuds.filter((n) => n.type === "machine").map((n) => n.roleMachine).sort()).toEqual(["nas", "pc"]);
     expect(noeuds.filter((n) => n.type === "orchestrateur")).toHaveLength(1);
-    expect(noeuds.filter((n) => n.type === "projet").map((n) => n.projet?.id)).toEqual(["marketing", "steam-tierlist"]);
+    expect(noeuds.filter((n) => n.type === "projet").map((n) => n.projet?.id)).toEqual(["marketing", "projet-exemple"]);
     expect(largeur).toBeGreaterThan(0);
     expect(hauteur).toBeGreaterThan(0);
   });

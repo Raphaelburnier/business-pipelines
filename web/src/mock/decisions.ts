@@ -126,7 +126,7 @@ function dossiersRuns(): DossierApprobation[] {
       approbationId: "5b1e0c2a-6f3d-4b8e-9a71-2c4d5e6f7a80",
       nodeId: "budget-1",
       reason: "budget",
-      projet: "steam-tierlist",
+      projet: "projet-exemple",
       rapport: {
         question: "Accorder une rallonge de budget à ce run ?",
         resume: "plafond de 3 USD atteint après l'étape de tests",

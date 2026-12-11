@@ -1121,23 +1121,6 @@
        "pipelines": [
         "string"
        ],
-       "url": "string"
-      },
-      {
-       "aFiche": "boolean",
-       "approbationsEnAttente": "number",
-       "categorie": "string",
-       "dernierRun": null,
-       "etat": "string",
-       "homeMachine": "string",
-       "id": "string",
-       "machines": [
-        "string"
-       ],
-       "nom": "string",
-       "pipelines": [
-        "string"
-       ],
        "url": null
       },
       {

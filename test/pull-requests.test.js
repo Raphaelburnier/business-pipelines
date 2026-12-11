@@ -163,14 +163,14 @@ test("pas de fusion pour une identité non autorisée, un relevé périmé ou un
 test("les dépôts surveillés : la liste explicite, sinon système et projets", () => {
   assert.deepStrictEqual(pullRequests.depotsSurveilles({ texte: "a/b, c/d, pas-un-depot" }), ["a/b", "c/d"]);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "projets-"));
-  fs.mkdirSync(path.join(dir, "steam"));
-  fs.writeFileSync(path.join(dir, "steam", "project.json"), JSON.stringify({ github: "Raphaelburnier/steam_tierList" }));
-  assert.deepStrictEqual(pullRequests.depotsSurveilles({ miroirs: [{ github: DEPOT }], projetsDir: dir }), [DEPOT, "Raphaelburnier/steam_tierList"]);
+  fs.mkdirSync(path.join(dir, "exemple"));
+  fs.writeFileSync(path.join(dir, "exemple", "project.json"), JSON.stringify({ github: "Raphaelburnier/projet_exemple" }));
+  assert.deepStrictEqual(pullRequests.depotsSurveilles({ miroirs: [{ github: DEPOT }], projetsDir: dir }), [DEPOT, "Raphaelburnier/projet_exemple"]);
 });
 
 test("le publieur n'agit que sur un dépôt surveillé, quelle que soit la casse (F8)", () => {
-  const depots = ["Raphaelburnier/business-pipelines", "Raphaelburnier/steam_tierList"];
-  assert.strictEqual(pullRequests.depotSurveille(depots, "raphaelburnier/STEAM_TIERLIST"), "Raphaelburnier/steam_tierList");
+  const depots = ["Raphaelburnier/business-pipelines", "Raphaelburnier/projet_exemple"];
+  assert.strictEqual(pullRequests.depotSurveille(depots, "raphaelburnier/PROJET_EXEMPLE"), "Raphaelburnier/projet_exemple");
   for (const autre of ["Raphaelburnier/autre", "", null, "Raphaelburnier/business-pipelines/../x"]) {
     assert.strictEqual(pullRequests.depotSurveille(depots, autre), null);
   }
