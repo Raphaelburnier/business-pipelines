@@ -17,9 +17,10 @@ function demander(options) {
     req.on("error", err => { clearTimeout(timer); reject(err); });
   });
 }
-function connecterSocket(fichier) {
+// Un chemin de socket Unix, ou { host, port } pour un port TCP.
+function connecterSocket(cible) {
   return new Promise((resolve, reject) => {
-    const s = net.connect(fichier);
+    const s = net.connect(cible);
     s.setTimeout(1000, () => s.destroy(new Error("DELAI_DEPASSE")));
     s.on("connect", () => { s.end(); resolve(); }); s.on("error", reject);
   });
@@ -39,6 +40,10 @@ async function verifier(service, env = process.env) {
     r = await demander({ host: env.ORCH_WHOIS_PROXY_HOTE || "127.0.0.1", port: Number(env.ORCH_WHOIS_PROXY_PORT || 4651), path: "/whois?adresse=127.0.0.1&port=0" });
     if (r.status === 404 && r.corps?.nom === null) return;
     throw new Error("WHOIS_INDISPONIBLE");
+  } else if (service === "sortie") {
+    // Proxy de sortie du runner (18.12) : il n'a pas de route /sante, un port qui accepte suffit.
+    await connecterSocket({ host: "127.0.0.1", port: Number(env.SORTIE_PORT || 8888) });
+    return;
   } else throw new Error("SERVICE_INCONNU");
   if (r.status !== 200 || r.corps?.ok !== true) throw new Error("SERVICE_INDISPONIBLE");
 }

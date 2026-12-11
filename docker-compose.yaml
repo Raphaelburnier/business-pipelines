@@ -181,13 +181,57 @@ services:
       - GIT_CONFIG_VALUE_3=/git/agent-registry.git
       - GIT_CONFIG_KEY_4=safe.directory
       - GIT_CONFIG_VALUE_4=/git/agent-secrets.git
+      # Sorties (18.12, docs/SPEC-sorties-reseau-runner.md) : le réseau du runner est interne,
+      # sa seule route est le proxy sortie-runner. Les deux casses servent : git et curl lisent
+      # les minuscules. NODE_USE_ENV_PROXY fait passer le fetch de Node (maître, collecte
+      # finance) par ce proxy, y compris en http://, par un tunnel CONNECT.
+      - HTTP_PROXY=http://sortie-runner:8888
+      - HTTPS_PROXY=http://sortie-runner:8888
+      - http_proxy=http://sortie-runner:8888
+      - https_proxy=http://sortie-runner:8888
+      - NO_PROXY=localhost,127.0.0.1
+      - no_proxy=localhost,127.0.0.1
+      - NODE_USE_ENV_PROXY=1
+      # Télémétrie et rapports d'erreur de Claude Code : hors liste, coupés à la source.
+      - CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
     env_file:
       - ./specs/deploiement.env
-    # Les agents n'ont ni la boucle locale du NAS, ni le réseau du cockpit.
+    # Les agents n'ont ni la boucle locale du NAS, ni le réseau du cockpit, ni de route vers
+    # internet : execution-interne n'a pas de passerelle.
     networks:
-      - execution
+      - execution-interne
     depends_on:
       - maitre
+      - sortie-runner
+
+  # Seule route du runner vers l'extérieur (18.12) : tunnels CONNECT vers les domaines de
+  # deploy/nas/sorties-runner.json sur le port 443, et vers le maître. Chaque refus est
+  # journalisé (`docker logs business_sortie_runner`, événement sortie.refus). Même image que
+  # les autres services ; ne reçoit ni deploiement.env ni aucun montage.
+  sortie-runner:
+    build: .
+    container_name: business_sortie_runner
+    logging: *journaux
+    healthcheck:
+      test: ["CMD", "node", "--no-warnings", "bin/verifier-sante.js", "sortie"]
+      interval: 20s
+      timeout: 4s
+      start_period: 20s
+      retries: 3
+    restart: always
+    command: ["node", "bin/sortie-runner.js"]
+    user: "1100:1100"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    environment:
+      - NODE_ENV=production
+      # hôte:port du maître, extrait de deploiement.env par deploy.sh (motif strict).
+      - ORCH_SORTIE_MAITRE=${ORCH_SORTIE_MAITRE:-}
+    networks:
+      - execution-interne
+      - sortie
 
   # Le maître garde l'adresse réelle du worker : sur DSM, une publication Docker bridge
   # la remplace par l'adresse de passerelle. Ce service ne lance aucun agent ; il reprend
@@ -454,5 +498,11 @@ networks:
     driver: bridge
   business:
     driver: bridge
-  execution:
+  # 18.12 : réseau du runner, sans route vers l'extérieur. Il remplace execution sous un
+  # nouveau nom : un retour arrière recrée execution tel qu'il était, sans conflit.
+  execution-interne:
+    driver: bridge
+    internal: true
+  # Seul sortie-runner y est branché.
+  sortie:
     driver: bridge

@@ -9,7 +9,7 @@ try {
   }
   recupererMaintenance({ fichier: process.env.ORCH_EVENT_STORE || "/app/etat/events.sqlite", commandeId: args[1], basculeTerminee: true,
     verifierServices() {
-      for (const service of ["cockpit", "runner", "maitre", "cockpit_relais", "publieur", "livreur", "tailscale_whois", "alerteur"]) {
+      for (const service of ["cockpit", "runner", "maitre", "cockpit_relais", "publieur", "livreur", "tailscale_whois", "alerteur", "sortie_runner"]) {
         const etat = execFileSync("/usr/bin/docker", ["inspect", `business_${service}`, "--format", "{{.State.Running}} {{if .State.Health}}{{.State.Health.Status}}{{end}}"], { encoding: "utf8", timeout: 3000, stdio: ["ignore", "pipe", "ignore"] }).trim();
         if (etat !== "true healthy") throw new Error("Tous les services doivent être en marche et sains avant la récupération");
       }

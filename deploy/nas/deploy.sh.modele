@@ -139,18 +139,29 @@ if [ -f "$BUSINESS/specs/compose.env" ]; then
   HARNESS_URL=$(sed -n 's/^HARNESS_URL=\(https\{0,1\}:\/\/[A-Za-z0-9][A-Za-z0-9.-]*:[0-9]\{1,5\}\)$/\1/p' "$BUSINESS/specs/compose.env" | tail -n 1)
 fi
 export HARNESS_URL
+# ORCH_SORTIE_MAITRE (18.12) : le proxy de sortie du runner laisse passer le maître. Son
+# adresse vit dans deploiement.env, qui porte aussi des jetons et n'est donc pas monté dans le
+# proxy : seules ces deux clés en sont extraites, par motif strict, jamais sourcées. Absentes
+# ou hors motif, la variable reste vide et la santé du runner fait restaurer la version d'avant.
+ORCH_SORTIE_MAITRE=
+if [ -f "$ENV" ]; then
+  hote_maitre=$(sed -n 's/^ORCH_MAITRE_HOTE="\{0,1\}\([A-Za-z0-9][A-Za-z0-9.-]*\)"\{0,1\}$/\1/p' "$ENV" | tail -n 1)
+  port_maitre=$(sed -n 's/^ORCH_MAITRE_PORT="\{0,1\}\([0-9]\{1,5\}\)"\{0,1\}$/\1/p' "$ENV" | tail -n 1)
+  if [ -n "$hote_maitre" ]; then ORCH_SORTIE_MAITRE="$hote_maitre:${port_maitre:-650}"; fi
+fi
+export ORCH_SORTIE_MAITRE
 
 # Les versions précédentes n'ont ni maître séparé ni relais. Déterminer la liste depuis
 # le code réellement en place couvre la première bascule et son retour arrière.
 services_installes() {
   SERVICES="cockpit runner tailscale-whois publieur"
-  for optionnel in maitre cockpit-relais alerteur; do
+  for optionnel in maitre cockpit-relais alerteur sortie-runner; do
     if grep -q "^  $optionnel:" "$BUSINESS/docker-compose.yaml"; then SERVICES="$SERVICES $optionnel"; fi
   done
 }
 services_sains() {
   en_marche business_runner && en_marche business_tailscale_whois && en_marche business_publieur || return 1
-  for optionnel in maitre cockpit-relais alerteur; do
+  for optionnel in maitre cockpit-relais alerteur sortie-runner; do
     if grep -q "^  $optionnel:" "$BUSINESS/docker-compose.yaml"; then
       conteneur=$(printf '%s' "$optionnel" | tr '-' '_')
       en_marche "business_$conteneur" || return 1
@@ -177,7 +188,7 @@ verifier_runs() {
 retirer_services() {
   CONTENEURS=
   # Un compose up peut échouer après n'avoir créé qu'une partie des conteneurs.
-  for conteneur in business_cockpit business_runner business_tailscale_whois business_publieur business_maitre business_cockpit_relais business_alerteur; do
+  for conteneur in business_cockpit business_runner business_tailscale_whois business_publieur business_maitre business_cockpit_relais business_alerteur business_sortie_runner; do
     if borne "$COMMAND_TIMEOUT_SEC" 1800 "$DOCKER" inspect "$conteneur" --format '{{.Image}}' > "$RELEASE/.image-optionnelle" 2>/dev/null; then CONTENEURS="$CONTENEURS $conteneur"; fi
   done
   [ -n "$CONTENEURS" ] || return 0
@@ -220,8 +231,8 @@ rollback() {
     borne "$COMMAND_TIMEOUT_SEC" 1800 "$DOCKER" tag "$ANCIENNE_RUNNER" business-pipelines-runner || restauration_echec=1
     borne "$COMMAND_TIMEOUT_SEC" 1800 "$DOCKER" tag "$ANCIENNE_WHOIS" business-pipelines-tailscale-whois || restauration_echec=1
     borne "$COMMAND_TIMEOUT_SEC" 1800 "$DOCKER" tag "$ANCIENNE_PUBLIEUR" business-pipelines-publieur || restauration_echec=1
-    for optionnel in maitre cockpit-relais alerteur; do
-      case "$optionnel" in maitre) ancienne=$ANCIENNE_MAITRE ;; cockpit-relais) ancienne=$ANCIENNE_RELAIS ;; alerteur) ancienne=$ANCIENNE_ALERTEUR ;; esac
+    for optionnel in maitre cockpit-relais alerteur sortie-runner; do
+      case "$optionnel" in maitre) ancienne=$ANCIENNE_MAITRE ;; cockpit-relais) ancienne=$ANCIENNE_RELAIS ;; alerteur) ancienne=$ANCIENNE_ALERTEUR ;; sortie-runner) ancienne=$ANCIENNE_SORTIE ;; esac
       if [ -n "$ancienne" ]; then borne "$COMMAND_TIMEOUT_SEC" 1800 "$DOCKER" tag "$ancienne" "business-pipelines-$optionnel" || restauration_echec=1; fi
     done
     cd "$BUSINESS" || restauration_echec=1
@@ -311,9 +322,11 @@ IFS= read -r ANCIENNE_PUBLIEUR < "$RELEASE/.image"
 ANCIENNE_MAITRE=
 ANCIENNE_RELAIS=
 ANCIENNE_ALERTEUR=
+ANCIENNE_SORTIE=
 if borne "$COMMAND_TIMEOUT_SEC" 1800 "$DOCKER" inspect business_maitre --format '{{.Image}}' > "$RELEASE/.image" 2>/dev/null; then IFS= read -r ANCIENNE_MAITRE < "$RELEASE/.image"; fi
 if borne "$COMMAND_TIMEOUT_SEC" 1800 "$DOCKER" inspect business_cockpit_relais --format '{{.Image}}' > "$RELEASE/.image" 2>/dev/null; then IFS= read -r ANCIENNE_RELAIS < "$RELEASE/.image"; fi
 if borne "$COMMAND_TIMEOUT_SEC" 1800 "$DOCKER" inspect business_alerteur --format '{{.Image}}' > "$RELEASE/.image" 2>/dev/null; then IFS= read -r ANCIENNE_ALERTEUR < "$RELEASE/.image"; fi
+if borne "$COMMAND_TIMEOUT_SEC" 1800 "$DOCKER" inspect business_sortie_runner --format '{{.Image}}' > "$RELEASE/.image" 2>/dev/null; then IFS= read -r ANCIENNE_SORTIE < "$RELEASE/.image"; fi
 # Le code seulement : mêmes noms que vider_code, à garder d'accord.
 borne "$ARCHIVE_TIMEOUT_SEC" 900 tar -czf "$BACKUP" -C /volume1/docker \
   --exclude=business-pipelines/approvals --exclude=business-pipelines/specs \
@@ -333,7 +346,7 @@ cd "$STAGE"
 # construction, puis la même image sous le nom de chaque service, que la bascule et la
 # restauration utilisent.
 borne "$BUILD_TIMEOUT_SEC" 7200 "$DOCKER" compose build cockpit
-for service in runner tailscale-whois publieur maitre cockpit-relais alerteur; do
+for service in runner tailscale-whois publieur maitre cockpit-relais alerteur sortie-runner; do
   borne "$COMMAND_TIMEOUT_SEC" 1800 "$DOCKER" tag business-pipelines-cockpit "business-pipelines-$service"
 done
 
@@ -367,7 +380,7 @@ services_installes
 borne "$COMMAND_TIMEOUT_SEC" 1800 "$DOCKER" compose up -d --no-build $SERVICES
 
 if ! sante; then
-  for service in cockpit runner tailscale_whois publieur maitre cockpit_relais alerteur; do borne "$COMMAND_TIMEOUT_SEC" 1800 "$DOCKER" logs --tail 60 "business_$service" >&2 || true; done
+  for service in cockpit runner tailscale_whois publieur maitre cockpit_relais alerteur sortie_runner; do borne "$COMMAND_TIMEOUT_SEC" 1800 "$DOCKER" logs --tail 60 "business_$service" >&2 || true; done
   exit 1
 fi
 # L'image doit porter les deux correctifs dont les runs dépendent.
