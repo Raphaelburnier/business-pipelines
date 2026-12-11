@@ -263,7 +263,7 @@ export function etatA(t0: number, ecoule: number): EtatMaquette {
   };
   const projets: ProjetTopologie[] = [
     { id: "marketing", nom: "Plan marketing", categorie: "marketing", homeMachine: "pc", machines: ["pc"], pipelines: ["marketing@1"], etat: statutRejoue === "running" ? "actif" : "attente", aFiche: true, url: null, dernierRun: dernier(rejoue.id), approbationsEnAttente: approbations.length },
-    { id: "steam-tierlist", nom: "Steam TierList", categorie: "outils-perso", homeMachine: "nas", machines: ["nas"], pipelines: ["improve-app@4"], etat: "inactif", aFiche: true, url: "/steam/", dernierRun: null, approbationsEnAttente: 0 },
+    { id: "projet-exemple", nom: "Projet d'exemple", categorie: "outils-perso", homeMachine: "nas", machines: ["nas"], pipelines: ["improve-app@4"], etat: "inactif", aFiche: true, url: "/exemple/", dernierRun: null, approbationsEnAttente: 0 },
   ];
 
   const topologie: Topologie = {

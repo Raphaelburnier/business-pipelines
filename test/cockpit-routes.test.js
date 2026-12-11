@@ -181,7 +181,7 @@ test("les routes de lecture servent les runs, les machines et le front", async (
     assert.strictEqual(topo.code, 200);
     const lu = JSON.parse(topo.corps);
     assert.strictEqual(lu.projets.some((projet) => projet.id === "marketing"), true);
-    assert.strictEqual(lu.projets.some((projet) => projet.id === "steam-tierlist"), true);
+    assert.strictEqual(lu.projets.some((projet) => projet.id === "agent-registry"), true);
     assert.strictEqual(lu.machines.length >= 1, true);
     // Rien de ce que sert le cockpit ne doit finir dans un cache partagé.
     assert.strictEqual(topo.entetes["cache-control"], "no-store");
@@ -247,19 +247,19 @@ test("les routes de lecture servent les runs, les machines et le front", async (
     assert.match(recu, /event: fin\n/, "le flux se ferme une fois la réponse terminée");
     verificationChat.fermer();
 
-    const lancement = await poster(PORT, "/api/runs", { projectId: "steam-tierlist" });
+    const lancement = await poster(PORT, "/api/runs", { projectId: "agent-registry" });
     assert.strictEqual(lancement.code, 202);
     const commandeLancee = JSON.parse(lancement.corps).commande;
     assert.strictEqual(commandeLancee.statut, "pending");
     const suivi = await requete(PORT, `/api/commands/${commandeLancee.id}`);
     assert.strictEqual(suivi.code, 200);
-    assert.strictEqual(JSON.parse(suivi.corps).commande.projet, "steam-tierlist");
+    assert.strictEqual(JSON.parse(suivi.corps).commande.projet, "agent-registry");
     assert.strictEqual(JSON.parse(suivi.corps).commande.run, null);
     assert.strictEqual((await requete(PORT, "/api/commands/inconnue")).code, 404);
     const verification = new EventStore(bac.base);
-    assert.deepStrictEqual(verification.commandes({ statut: "pending" }).map((c) => c.payload.projectId), ["steam-tierlist"]);
+    assert.deepStrictEqual(verification.commandes({ statut: "pending" }).map((c) => c.payload.projectId), ["agent-registry"]);
     verification.prendreCommande({ kinds: ["run.start"] });
-    const { run: admis } = verification.ouvrirRunCommande(commandeLancee.id, { projectId: "steam-tierlist", pipelineRef: "dev@1" });
+    const { run: admis } = verification.ouvrirRunCommande(commandeLancee.id, { projectId: "agent-registry", pipelineRef: "dev@1" });
     const enCours = JSON.parse((await requete(PORT, `/api/commands/${commandeLancee.id}`)).corps).commande;
     assert.strictEqual(enCours.statut, "taken");
     assert.strictEqual(enCours.run, admis.id, "le run est visible avant que le processus ne termine");
@@ -275,7 +275,7 @@ test("les routes de lecture servent les runs, les machines et le front", async (
       "un identifiant ne peut pas sortir du registre de projets"
     );
     assert.strictEqual(
-      (await poster(PORT, "/api/runs", { projectId: "steam-tierlist", llmOverrides: { "*": { via: "omniroute", model: "agentic-code" } } })).code,
+      (await poster(PORT, "/api/runs", { projectId: "agent-registry", llmOverrides: { "*": { via: "omniroute", model: "agentic-code" } } })).code,
       202,
       "OmniRoute est accepté quand le PC qui le sert est en ligne"
     );
@@ -322,7 +322,7 @@ test("les routes de lecture servent les runs, les machines et le front", async (
     if (fs.existsSync(path.join(RACINE, "web", "dist", "index.html"))) {
       assert.strictEqual(app.code, 200);
       assert.match(app.entetes["content-type"], /text\/html/);
-      assert.strictEqual((await requete(PORT, "/projects/steam-tierlist")).code, 200);
+      assert.strictEqual((await requete(PORT, "/projects/agent-registry")).code, 200);
     } else {
       assert.strictEqual(app.code, 503);
       assert.match(app.corps, /npm run web:build/);
@@ -367,7 +367,7 @@ test("un run OmniRoute est refusé avant la file quand le PC n'est pas enregistr
   });
   try {
     const lancement = await poster(PORT + 3, "/api/runs", {
-      projectId: "steam-tierlist",
+      projectId: "agent-registry",
       llmOverrides: { "*": { via: "omniroute", model: "agentic-code" } },
     });
     assert.strictEqual(lancement.code, 400);
@@ -388,7 +388,7 @@ test("un run OmniRoute est refusé avant la file quand le PC est en veille", asy
   });
   try {
     const lancement = await poster(PORT + 4, "/api/runs", {
-      projectId: "steam-tierlist",
+      projectId: "agent-registry",
       llmOverrides: { "*": { via: "omniroute", model: "agentic-code" } },
     });
     assert.strictEqual(lancement.code, 400);

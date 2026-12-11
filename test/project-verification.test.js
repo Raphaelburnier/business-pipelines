@@ -5,14 +5,14 @@ const path = require("node:path");
 const { schemas } = require("agent-orchestrator/packages/schemas");
 const { resoudreProjet } = require("agent-orchestrator/src/registre");
 
-const fiche = path.join(__dirname, "../projects/steam-tierlist/project.json");
+const fiche = path.join(__dirname, "../projects/agent-orchestrator/project.json");
 const projet = schemas.projet.parse(JSON.parse(fs.readFileSync(fiche, "utf8")));
 assert.equal(projet.pipelines[0].extends, "improve-app@8");
 assert.equal(projet.verification.prepareNetwork, true);
-assert.deepEqual(projet.verification.prepare[0].args, ["run", "prepare:run"]);
-assert.deepEqual(projet.verification.checks[0].args, ["test"]);
-assert.equal(projet.verification.checks[0].kind, "test");
-assert.match(projet.repoWorkers, /:\/volume1\/docker\/git\/steam-tierlist\.git$/);
+assert.deepEqual(projet.verification.prepare[0].args, ["ci"]);
+assert.equal(projet.verification.checks[0].kind, "typecheck");
+assert.ok(projet.verification.checks.some(c => c.kind === "test"));
+assert.match(projet.repoWorkers, /:\/volume1\/docker\/git\/agent-orchestrator\.git$/);
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "profil-projet-"));
 try {
@@ -20,7 +20,13 @@ try {
   fs.writeFileSync(path.join(d, "pipeline.json"), JSON.stringify({ name: "improve-app", version: 8, nodes: [
     { id: "verify", type: "script", handler: "verify-project", runsOn: "pc", params: { verification: { checks: [{ command: "false", kind: "test" }] } },
       outcomeFrom: { report: "test-report.json", field: "verdict", items: "failures" } }], edges: [] }));
-  const { pipeline } = resoudreProjet(fiche, { registre: root });
+  // Les surcharges d'agents (plan, review-security) demanderaient leurs définitions ;
+  // seul le passage du profil de vérification vers le nœud verify est testé ici.
+  const copie = path.join(root, "project.json");
+  const brut = JSON.parse(fs.readFileSync(fiche, "utf8"));
+  brut.pipelines[0].overrides = { ...brut.pipelines[0].overrides, nodes: {} };
+  fs.writeFileSync(copie, JSON.stringify(brut));
+  const { pipeline } = resoudreProjet(copie, { registre: root });
   assert.deepEqual(pipeline.nodes[0].params.verification, projet.verification);
   assert.ok(pipeline.nodes[0].params.exchangeFiles.includes("test-report.json"));
   const yaml = require("node:module").createRequire(require.resolve("agent-orchestrator"))("yaml");
@@ -56,8 +62,8 @@ try {
   assert.equal(autorises.length, montagesGit.length);
   assert.equal(new Set(autorises).size, autorises.length);
   console.log("Projets système : profils valides et copies de travail partagées, isolées des miroirs de confiance OK");
-  const sansProfil = path.join(root, "project.json"); const p = { ...projet }; delete p.verification;
+  const sansProfil = path.join(root, "project.json"); const p = { ...brut }; delete p.verification;
   fs.writeFileSync(sansProfil, JSON.stringify(p));
   assert.throws(() => resoudreProjet(sansProfil, { registre: root }), /verification requise/);
-  console.log("Profil Steam : schema, placement, commandes operateur et refus sans profil OK");
+  console.log("Profil de vérification : schema, placement, commandes operateur et refus sans profil OK");
 } finally { fs.rmSync(root, { recursive: true, force: true }); }

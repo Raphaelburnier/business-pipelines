@@ -16,7 +16,7 @@ const pullRequests = require("../src/pull-requests");
 const suivi = require("../src/suivi-livraisons");
 const lecture = require("../src/api-lecture");
 
-const DEPOT = "Raphaelburnier/steam_tierList";
+const DEPOT = "Raphaelburnier/projet_exemple";
 const BASE = "a".repeat(40);
 const BASE_AVANCEE = "c".repeat(40);
 const MERGE = "b".repeat(40);
@@ -28,9 +28,9 @@ function monter() {
   const racine = fs.mkdtempSync(path.join(os.tmpdir(), "suivi-livraisons-"));
   const chemin = path.join(racine, "events.sqlite");
   const store = new EventStore(chemin);
-  const commande = store.creerCommande({ kind: "run.start", payload: { projectId: "steam-tierlist", pipelineIndex: 0 }, par: "raphael" });
+  const commande = store.creerCommande({ kind: "run.start", payload: { projectId: "projet-exemple", pipelineIndex: 0 }, par: "raphael" });
   store.prendreCommande({ kinds: ["run.start"] });
-  const { run } = store.ouvrirRunCommande(commande.id, { pipelineRef: "improve-app@5", projectId: "steam-tierlist" });
+  const { run } = store.ouvrirRunCommande(commande.id, { pipelineRef: "improve-app@5", projectId: "projet-exemple" });
   const runId = run.id;
   const nas = path.join(racine, "nas.git");
   const github = path.join(racine, "github.git");
@@ -49,10 +49,10 @@ function monter() {
   fs.writeFileSync(path.join(travail, "improvement-plan.json"), JSON.stringify({ objective: "Chercher dans le catalogue" }));
   g(travail, "add", "-A");
   g(travail, "commit", "-q", "-m", `[run ${runId}] step implement`);
-  const livraison = checkpoints.livrer({ dir: travail, runId, projetId: "steam-tierlist", fichiers: ["improvement-plan.json"] });
+  const livraison = checkpoints.livrer({ dir: travail, runId, projetId: "projet-exemple", fichiers: ["improvement-plan.json"] });
   store.statutRun(runId, "succeeded");
   store.ouvrirLivraison({ runId, branche: livraison.branche, sha: livraison.sha, repo: DEPOT, erreurPush: livraison.pousse });
-  const projet = { id: "steam-tierlist", repo: nas, github: DEPOT };
+  const projet = { id: "projet-exemple", repo: nas, github: DEPOT };
   return { racine, chemin, store, runId, commandId: commande.id, projet, github, livraison };
 }
 
@@ -332,7 +332,7 @@ test("preuves jusqu'à la fusion : correction de CI, revérification, puis fusio
 
   // Le moteur rejoue tests et revues sur la tête importée ; sans changement, il la livre telle quelle.
   checkpoints.importerTete({ dir: travail, runId: f.runId, sha: tete, livre: f.livraison.sha, fichiers: ["improvement-plan.json"] });
-  const relivree = checkpoints.livrer({ dir: travail, runId: f.runId, projetId: "steam-tierlist", fichiers: ["improvement-plan.json"], tete });
+  const relivree = checkpoints.livrer({ dir: travail, runId: f.runId, projetId: "projet-exemple", fichiers: ["improvement-plan.json"], tete });
   assert.strictEqual(relivree.sha, tete);
   attester(f, f.store, tete, travail);
   const pousses = gh.appels.length;
@@ -377,7 +377,7 @@ test("une revérification qui corrige encore part en avance rapide, sans écrase
   checkpoints.importerTete({ dir: travail, runId: f.runId, sha: tete, livre: f.livraison.sha, fichiers: ["improvement-plan.json"] });
   fs.writeFileSync(path.join(travail, "app.txt"), "v3 revu\n");
   g(travail, "commit", "-qam", `[run ${f.runId}] step implement`);
-  const nouvelle = checkpoints.livrer({ dir: travail, runId: f.runId, projetId: "steam-tierlist", fichiers: ["improvement-plan.json"], tete });
+  const nouvelle = checkpoints.livrer({ dir: travail, runId: f.runId, projetId: "projet-exemple", fichiers: ["improvement-plan.json"], tete });
   assert.notStrictEqual(nouvelle.sha, tete);
   attester(f, f.store, nouvelle.sha, travail);
   await publieur.publierProjet({ projet: f.projet, git, api: gh.api, urlDepot: f.github, etat: {}, store: f.store });

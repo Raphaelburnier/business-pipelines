@@ -10,8 +10,8 @@ const vide = (v: string) => !v.trim();
 describe("brouillons de saisie", () => {
   test("un message tapé est relu après un rafraîchissement", () => {
     const s = memoire();
-    ecrireBrouillon("marketing:steam:message", "Bonjour Margaux", vide, s, 1000);
-    expect(lireBrouillon("marketing:steam:message", s, 2000)).toBe("Bonjour Margaux");
+    ecrireBrouillon("marketing:exemple:message", "Bonjour Margaux", vide, s, 1000);
+    expect(lireBrouillon("marketing:exemple:message", s, 2000)).toBe("Bonjour Margaux");
     expect(lireBrouillon("marketing:autre:message", s, 2000)).toBeNull();
   });
 

@@ -392,7 +392,7 @@ export const BRIQUES: Brique[] = [
     y: R[3],
     resume: "Le remote principal des projets (dépôts bare) et les miroirs en lecture seule des trois dépôts système.",
     faits: [
-      "Projets : steam-tierlist.git, marketing.git",
+      "Projets : marketing.git et les copies de travail des projets de développement",
       "Miroirs système dans systeme/ : business-pipelines, agent-orchestrator, agent-registry, tenus par le publieur, lus par le livreur",
       "Le runner y pousse les checkpoints run/<id>",
     ],
@@ -421,7 +421,7 @@ export const BRIQUES: Brique[] = [
   {
     id: "apps",
     titre: "Apps en service",
-    sous: "Steam TierList · tcg-generator",
+    sous: "tcg-generator",
     zone: "nas",
     genre: "app",
     statut: "actif",
@@ -429,7 +429,6 @@ export const BRIQUES: Brique[] = [
     y: R[4],
     resume: "Ce que les boucles ont produit et qui tourne. Le registre des apps est relu à chaque rendu du cockpit ; un déploiement l'alimente seul.",
     faits: [
-      "Steam TierList sous /steam (127.0.0.1:4610), façon magasin Steam, 188 858 jeux",
       "tcg-generator sur :4700, généré le 2026-07-18 pour 5,97 $, en ligne le 2026-09-05",
       "Chaque bascule garde l'ancienne version (image et conteneur avant-<sha>)",
     ],

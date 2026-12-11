@@ -22,8 +22,7 @@ ENV SHELL=/bin/bash
 # configuration système ou globale atteint ce sous-processus. Les dossiers de travail des
 # runs sont couverts aussi : la bascule les rend à admindunas, et git refusait alors le
 # dépôt du run précédent (« not in a git directory », deux runs perdus le 2026-09-26).
-RUN git config --system --add safe.directory /git/steam-tierlist.git \
- && git config --system --add safe.directory /git/marketing.git \
+RUN git config --system --add safe.directory /git/marketing.git \
  && git config --system --add safe.directory /git/business-pipelines.git \
  && git config --system --add safe.directory /git/agent-orchestrator.git \
  && git config --system --add safe.directory /git/agent-registry.git \
