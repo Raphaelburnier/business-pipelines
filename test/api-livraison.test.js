@@ -14,7 +14,7 @@ const SHA = (c) => c.repeat(40);
 const DISPONIBLE = { cockpit: SHA("a"), moteur: SHA("b"), registre: SHA("c") };
 const RAPHAEL = { par: "raphael@example.com", canal: "tailnet" };
 
-function bac({ disponible = DISPONIBLE, autorises = ["raphael@example.com"], proposition = true } = {}) {
+function bac({ disponible = DISPONIBLE, autorises = ["raphael@example.com"], proposition = true, modele = undefined } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "api-livraison-"));
   const store = new EventStore(path.join(dir, "events.sqlite"));
   const propositionFichier = path.join(dir, "livraison.json");
@@ -27,6 +27,7 @@ function bac({ disponible = DISPONIBLE, autorises = ["raphael@example.com"], pro
         disponible,
         commits: { cockpit: disponible ? [{ sha: SHA("a"), titre: "feat: carte", auteur: "r", date: "2026-09-29T12:00:00Z" }] : [], moteur: [], registre: [] },
         calculeeLe: "2026-09-29T12:00:00Z",
+        ...(modele === undefined ? {} : { modele }),
       })
     );
   }
@@ -91,6 +92,27 @@ test("la livraison en cours suit les étapes du livreur, puis passe dans l'histo
   assert.strictEqual(lu.enCours, null);
   assert.strictEqual(lu.historique[0].issue, "livree");
   assert.strictEqual(lu.historique[0].release, "cockpit-20260929-140000");
+});
+
+test("un modèle protégé non approuvé ne part qu'avec l'empreinte du diff affiché", () => {
+  const EMPREINTE = "e".repeat(64);
+  const modele = { empreinte: EMPREINTE, fichiers: ["docker-compose.yaml"], approuve: false, revoque: false, diff: "+    cap_add: [FOWNER]", tronque: false, erreur: null };
+  const b = bac({ modele });
+  assert.deepStrictEqual(etat(b).proposition.modele, modele);
+  refuse(() => demander(b), 409, /docker-compose\.yaml change : relire le diff/);
+  refuse(() => demander(b, { ...DISPONIBLE, modele: "f".repeat(64) }), 409, /approuver le modèle/);
+
+  const commande = demander(b, { ...DISPONIBLE, modele: EMPREINTE });
+  assert.deepStrictEqual(commande.payload, { ...DISPONIBLE, modele: EMPREINTE });
+  assert.strictEqual(etat(b).enCours.id, commande.id);
+
+  refuse(() => demander(bac({ modele: { ...modele, revoque: true } }), { ...DISPONIBLE, modele: EMPREINTE }), 409, /révoqué/);
+  refuse(() => demander(bac({ modele: { ...modele, empreinte: null, erreur: "modèle incomplet" } })), 409, /non approuvable : modèle incomplet/);
+  refuse(() => demander(bac({ modele: { ...modele, tronque: true } }), { ...DISPONIBLE, modele: EMPREINTE }), 409, /non approuvable/);
+  // Déjà approuvé : le clic n'approuve rien, et une empreinte envoyée en trop n'est pas transmise.
+  assert.deepStrictEqual(demander(bac({ modele: { ...modele, approuve: true } }), { ...DISPONIBLE, modele: EMPREINTE }).payload, DISPONIBLE);
+  // Livreur d'avant : pas de champ modele, la livraison part comme avant.
+  assert.deepStrictEqual(demander(bac({ modele: null })).payload, DISPONIBLE);
 });
 
 test("une livraison refusée par le livreur garde sa raison", () => {

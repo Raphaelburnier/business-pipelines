@@ -18,11 +18,11 @@ import { useToasts } from "../composants/Toasts";
 import { NOM_GENRE, type ADecider, type ElementDecision } from "../donnees/aDecider";
 import { useHorloge, useSource } from "../donnees/contexte";
 import { attente, type DossierApprobation } from "../donnees/decisions";
-import { confirmationLivraisonCourante } from "../donnees/livraison";
+import { confirmationLivraisonCourante, modeleAApprouver } from "../donnees/livraison";
 import { nomCourt, prsDeLaLivraison, type PrLivree, type PullRequestOuverte } from "../donnees/pullRequests";
 import { depuis } from "../format";
 import { Icone } from "../icones";
-import type { CommitLivraison, EtapeLivraison, Livraison, ReponseLivraison, VersionsLivraison } from "../types";
+import type { CommitLivraison, EtapeLivraison, Livraison, ModeleLivraison, ReponseLivraison, VersionsLivraison } from "../types";
 import { CorpsDossier, Modules } from "./Approbations";
 
 type Aller = (href: string) => void;
@@ -146,6 +146,35 @@ function ContenuLivraison({ prs }: { prs: PrLivree[] }) {
   );
 }
 
+/**
+ * Le modèle protégé (docker-compose.yaml, deploy/nas) qui change avec cette livraison : les
+ * droits des conteneurs sur le NAS. Le diff est montré avant le clic qui l'approuve.
+ */
+function ModeleProtege({ modele }: { modele: ModeleLivraison }) {
+  const approuvable = Boolean(modele.empreinte) && !modele.revoque && !modele.tronque;
+  return (
+    <div className="flex flex-col gap-1.5 text-[13px]" role="note">
+      <p className="flex items-start gap-1.5 text-alerte">
+        <Icone nom="alerte" taille={15} className="mt-0.5" />
+        <span>
+          Cette livraison change le modèle protégé : <span className="font-mono">{modele.fichiers.join(", ")}</span>. Ces fichiers décident des
+          droits des conteneurs sur le NAS.{" "}
+          {approuvable
+            ? "Livrer approuve ce diff ; l'approbation reste valable tant que ces fichiers ne changent plus."
+            : modele.revoque
+              ? "Ce modèle a été révoqué : seule la commande opérateur sur le NAS peut l'approuver de nouveau."
+              : `Non approuvable depuis le cockpit : ${modele.erreur ?? "empreinte incalculable"}.`}
+        </span>
+      </p>
+      <details open={modele.diff.length < 6000}>
+        <summary>Diff du modèle{modele.tronque ? " (tronqué)" : ""}</summary>
+        <pre className="ao-liv-journal max-h-80 overflow-auto whitespace-pre">{modele.diff}</pre>
+      </details>
+      {modele.empreinte && <span className="font-mono text-[11.5px] text-douce">empreinte {modele.empreinte.slice(0, 12)}</span>}
+    </div>
+  );
+}
+
 /** La livraison proposée, dans la file : ce qu'elle apporte, ses commits, et « Livrer ». */
 function CorpsLivraison({ aDecider, regle }: { aDecider: ADecider; regle: () => void }) {
   const { source } = useSource();
@@ -153,7 +182,7 @@ function CorpsLivraison({ aDecider, regle }: { aDecider: ADecider; regle: () => 
   const donnees = aDecider.livraison.donnees;
   const propo = donnees?.proposition ?? null;
   // Les trois versions figées au premier clic : c'est ce que la question montre, et ce qui part.
-  const [cible, setCible] = useState<VersionsLivraison | null>(null);
+  const [cible, setCible] = useState<(VersionsLivraison & { modele?: string }) | null>(null);
   const [changee, setChangee] = useState(false);
 
   useEffect(() => {
@@ -167,6 +196,8 @@ function CorpsLivraison({ aDecider, regle }: { aDecider: ADecider; regle: () => 
   const disponible = propo.disponible;
   const commits = DEPOTS.reduce((n, d) => n + propo.commits[d.cle].length, 0);
   const prs = prsDeLaLivraison(aDecider.prs.donnees, DEPOTS.flatMap((d) => propo.commits[d.cle]));
+  const modele = modeleAApprouver(propo);
+  const bloqueParModele = Boolean(modele && (!modele.empreinte || modele.revoque || modele.tronque));
 
   async function livrer() {
     if (!cible) throw new Error("Les versions à livrer ne sont plus figées. Annule, puis relance « Livrer ».");
@@ -175,6 +206,10 @@ function CorpsLivraison({ aDecider, regle }: { aDecider: ADecider; regle: () => 
     if (!confirmationLivraisonCourante(cible, actuelle.proposition?.disponible)) {
       aDecider.relire("livraison");
       throw new Error("La proposition a changé. Vérifie les versions avant de confirmer.");
+    }
+    if ((modeleAApprouver(actuelle.proposition)?.empreinte ?? undefined) !== cible.modele) {
+      aDecider.relire("livraison");
+      throw new Error("Le modèle protégé a changé. Relis son diff avant de confirmer.");
     }
     const commande = await source.livrer(cible);
     aDecider.attendreLivraison(commande.id);
@@ -191,28 +226,35 @@ function CorpsLivraison({ aDecider, regle }: { aDecider: ADecider; regle: () => 
           <Commits key={d.cle} nom={d.nom} avant={propo.enProduction[d.cle]} apres={disponible[d.cle]} commits={propo.commits[d.cle]} />
         ))}
       </div>
+      {modele && <ModeleProtege modele={modele} />}
       {changee && (
         <p role="status" className="flex items-start gap-1.5 text-[13px] text-alerte">
           <Icone nom="alerte" taille={15} className="mt-0.5" />
           La proposition a changé. Vérifie les versions avant de confirmer.
         </p>
       )}
-      {donnees.peutLivrer ? (
+      {donnees.peutLivrer && !bloqueParModele ? (
         <div className="flex flex-col items-start">
           <ActionConfirmee
             key={DEPOTS.map((d) => disponible[d.cle]).join(":")}
-            libelle="Livrer"
-            question={commits ? `Livrer ces ${pluriel(commits, "commit")} sur le NAS ?` : "Livrer cette version sur le NAS ?"}
-            details="Le cockpit redémarre quelques dizaines de secondes, puis la page se reconnecte et affiche l'issue. La proposition est relue juste avant l'envoi."
-            confirmer="Confirmer la livraison"
+            libelle={modele ? "Approuver le modèle et livrer" : "Livrer"}
+            question={
+              modele
+                ? `Approuver le modèle (${modele.fichiers.join(", ")}) et livrer ${commits ? `ces ${pluriel(commits, "commit")}` : "cette version"} sur le NAS ?`
+                : commits
+                  ? `Livrer ces ${pluriel(commits, "commit")} sur le NAS ?`
+                  : "Livrer cette version sur le NAS ?"
+            }
+            details={`${modele ? "Ce clic approuve le diff affiché au-dessus : le livreur recalcule son empreinte et refuse s'il a changé. " : ""}Le cockpit redémarre quelques dizaines de secondes, puis la page se reconnecte et affiche l'issue. La proposition est relue juste avant l'envoi.`}
+            confirmer={modele ? "Approuver et livrer" : "Confirmer la livraison"}
             onOuvrir={() => {
               setChangee(false);
-              setCible({ ...disponible });
+              setCible({ ...disponible, ...(modele?.empreinte ? { modele: modele.empreinte } : {}) });
             }}
             onConfirmer={livrer}
           />
         </div>
-      ) : (
+      ) : donnees.peutLivrer ? null : (
         <p className="text-[12.5px] text-douce">Seule une identité tailnet autorisée peut livrer (specs/livraison.json sur le NAS).</p>
       )}
     </>

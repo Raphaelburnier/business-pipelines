@@ -12,6 +12,7 @@ const { EventStore } = require("agent-orchestrator");
 const livreur = require("../src/livreur");
 const signature = require("../src/signature-commandes");
 const delais = require("../src/delais-livraison");
+const modeles = require("../src/modeles-livraison");
 const { executerSousMaintenance, verifierBaseExistante } = require("../src/maintenance-livraison");
 
 const BUSINESS = process.env.LIVREUR_BUSINESS || "/volume1/docker/business-pipelines";
@@ -45,7 +46,7 @@ function publierProposition(store) {
     if (store.maintenance.etat().active) throw new Error("Maintenance conservée : vérifier l'issue de la livraison et suivre la procédure opérateur avant de libérer les départs");
     if (fs.existsSync(INCIDENT)) throw new Error(`livraison suspendue : ${fs.readFileSync(INCIDENT, "utf8").trim()}`);
     const release = livreur.lireRelease(path.join(BUSINESS, ".release"));
-    livreur.ecrireJson(PROPOSITION, livreur.proposition({ git, miroirs, release }));
+    livreur.ecrireJson(PROPOSITION, livreur.proposition({ git, miroirs, release, modelesFichier: MODELES }));
   } catch (err) {
     // Miroirs pas encore créés par le publieur, par exemple : dit au cockpit, sans planter.
     livreur.ecrireJson(PROPOSITION, { erreur: String(err.message).split("\n")[0], calculeeLe: new Date().toISOString() });
@@ -115,7 +116,7 @@ async function livrer(store, commande) {
     if (!preuve.ok) throw new Error(preuve.raison);
     if (preuve.transition) console.error(`livraison ${commande.id} acceptée sans vérification de signature (transition)`);
     const environnement = delais.environnement(DELAIS);
-    const { modeleDe } = livreur.verifierDemande({
+    const { modeleDe, approuverModele } = livreur.verifierDemande({
       git,
       miroirs,
       payload,
@@ -125,6 +126,14 @@ async function livrer(store, commande) {
       release: livreur.lireRelease(path.join(BUSINESS, ".release")),
       modelesFichier: MODELES,
     });
+    // Approuvé au clic, sur le diff affiché : inscrit comme la commande opérateur le ferait,
+    // avant la préparation. L'approbation reste valable si la livraison échoue ensuite.
+    if (approuverModele) {
+      const approbation = modeles.approuver({ git, depot: miroirs.cockpit, sha: payload.cockpit, fichier: MODELES, par: `${commande.par} (cockpit, livraison ${commande.id})` });
+      if (approbation.empreinte !== approuverModele) throw new Error("approbation du modèle incohérente avec la vérification");
+      console.log(`Modèle ${approuverModele} approuvé depuis le cockpit par ${commande.par}`);
+      emettre("livraison.modele", { empreinte: approuverModele, fichiers: approbation.entrees.map((e) => e.chemin) });
+    }
 
     etape = "preparer";
     emettre("livraison.etape", { etape });

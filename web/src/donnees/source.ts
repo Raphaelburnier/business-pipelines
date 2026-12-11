@@ -101,7 +101,8 @@ export interface Source {
   /** La livraison du cockpit : proposition du livreur, livraison en cours, historique. */
   livraison(): Promise<ReponseLivraison>;
   /** Dépose une commande de livraison des trois SHA proposés ; le livreur l'exécute. */
-  livrer(cible: VersionsLivraison): Promise<{ id: string; statut: string }>;
+  // `modele` : l'empreinte du modèle protégé approuvée par ce clic, quand il change.
+  livrer(cible: VersionsLivraison & { modele?: string }): Promise<{ id: string; statut: string }>;
   /** Les PR GitHub relevées par le publieur, et une fusion demandée (CI verte seulement). */
   pullRequests(): Promise<EtatPullRequests>;
   fusionnerPR(demande: DemandeFusion): Promise<{ id: string; statut: string }>;

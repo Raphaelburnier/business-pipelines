@@ -68,6 +68,8 @@ function commiterSurMain(m, nom, fichiers) {
   const travail = path.join(m.racine, `${nom}-travail`);
   g(travail, "checkout", "-q", "main");
   for (const [f, contenu] of Object.entries(fichiers)) {
+    // null retire le fichier.
+    if (contenu === null) { fs.rmSync(path.join(travail, f)); continue; }
     fs.mkdirSync(path.dirname(path.join(travail, f)), { recursive: true });
     fs.writeFileSync(path.join(travail, f), contenu);
   }
@@ -86,7 +88,7 @@ test("un modèle approuvé se réutilise uniquement pour le même contenu proté
     const nouveau = commiterSurMain(m, "business-pipelines", { "deploy/nas/deploy.sh.modele": `${MODELE}echo modele-approuve\n` });
     const fichier = path.join(m.racine, "specs/livraison-modeles.json");
     const options = { git, miroirs: m.miroirs, payload: { ...tetes(m), cockpit: nouveau }, par: "raphael@example.com", canal: "tailnet", autorises, release: { cockpit: m.cockpit.v1 }, modelesFichier: fichier };
-    assert.throws(() => livreur.verifierDemande(options), /approuver cette version/);
+    assert.throws(() => livreur.verifierDemande(options), /approuver le modèle/);
     const a = modeles.approuver({ git, depot: m.cockpit.nu, sha: nouveau, fichier, par: "raphael" });
     assert.equal(fs.statSync(fichier).mode & 0o777, 0o600);
     assert.deepEqual(livreur.verifierDemande(options), { modeleDe: nouveau });
@@ -95,7 +97,7 @@ test("un modèle approuvé se réutilise uniquement pour le même contenu proté
     const prete = livreur.preparerRelease({ ...options, modeleDe: nouveau, releasesDir: path.join(m.racine, "releases") });
     assert.match(fs.readFileSync(prete.deploy, "utf8"), /echo modele-approuve/);
     const autre = commiterSurMain(m, "business-pipelines", { "docker-compose.yaml": "services: {autre: {image: alpine}}\n" });
-    assert.throws(() => livreur.verifierDemande({ ...options, payload: { ...options.payload, cockpit: autre } }), /approuver cette version/);
+    assert.throws(() => livreur.verifierDemande({ ...options, payload: { ...options.payload, cockpit: autre } }), /approuver le modèle/);
     modeles.revoquer({ fichier, hash: a.empreinte });
     assert.throws(() => livreur.verifierDemande(options), /révoqué/);
     // La révocation s'applique aussi quand cette version est déjà en production.
@@ -209,6 +211,65 @@ test("sans approbation de modèle, les changements protégés exigent une livrai
   // Une fois livrée à la main, la nouvelle bascule devient celle du livreur.
   const suite = commiterSurMain(m, "business-pipelines", { "src/a.js": "1\n" });
   assert.deepStrictEqual(livreur.verifierDemande({ ...ok, payload: { ...tetes(m), cockpit: suite }, release: { cockpit: compose } }), { modeleDe: compose });
+});
+
+test("le cockpit approuve un modèle au clic, seulement pour l'empreinte exacte du diff affiché", () => {
+  const m = monter();
+  const fichier = path.join(m.racine, "specs/livraison-modeles.json");
+  const release = { cockpit: m.cockpit.v1, moteur: m.moteur.v2, registre: m.registre.v2 };
+  const proposer = (r = release) => livreur.proposition({ git, miroirs: m.miroirs, release: r, modelesFichier: fichier });
+  assert.strictEqual(proposer().modele, null);
+
+  const compose = commiterSurMain(m, "business-pipelines", { "docker-compose.yaml": "services: {maitre: {cap_add: [FOWNER]}}\n" });
+  const { empreinte } = modeles.empreinte({ git, depot: m.cockpit.nu, sha: compose });
+  const p = proposer();
+  assert.deepStrictEqual(p.modele.fichiers, ["docker-compose.yaml"]);
+  assert.match(p.modele.diff, /^\+services: \{maitre: \{cap_add: \[FOWNER\]\}\}$/m);
+  assert.deepStrictEqual({ ...p.modele, diff: undefined }, { empreinte, fichiers: ["docker-compose.yaml"], approuve: false, revoque: false, diff: undefined, tronque: false, erreur: null });
+
+  const ok = { git, miroirs: m.miroirs, payload: { ...tetes(m), cockpit: compose }, par: "raphael@example.com", canal: "tailnet", autorises, release, modelesFichier: fichier };
+  const avec = (modele) => ({ ...ok, payload: { ...ok.payload, modele } });
+  assert.throws(() => livreur.verifierDemande(ok), /approuver le modèle depuis le cockpit/);
+  assert.throws(() => livreur.verifierDemande(avec("f".repeat(64))), /a changé depuis l'affichage/);
+  assert.throws(() => livreur.verifierDemande(avec("court")), /SHA-256 complète/);
+  assert.deepStrictEqual(livreur.verifierDemande(avec(empreinte)), { modeleDe: compose, approuverModele: empreinte });
+  // Une empreinte vue sur une autre version ne vaut pas pour celle-ci.
+  const autre = commiterSurMain(m, "business-pipelines", { "docker-compose.yaml": "services: {maitre: {privileged: true}}\n" });
+  assert.throws(() => livreur.verifierDemande({ ...avec(empreinte), payload: { ...tetes(m), cockpit: autre, modele: empreinte } }), /a changé depuis l'affichage/);
+
+  // Inscrite comme le fait bin/livreur.js, l'approbation se réutilise sans empreinte.
+  modeles.approuver({ git, depot: m.cockpit.nu, sha: compose, fichier, par: "raphael@example.com (cockpit)" });
+  assert.deepStrictEqual(livreur.verifierDemande(ok), { modeleDe: compose });
+  assert.deepStrictEqual(livreur.verifierDemande(avec(empreinte)), { modeleDe: compose });
+
+  // Révoquée : ni la proposition ni le clic ne la rétablissent.
+  modeles.revoquer({ fichier, hash: empreinte });
+  assert.throws(() => livreur.verifierDemande(avec(empreinte)), /révoqué/);
+
+  // Un modèle incomplet n'a pas d'empreinte : rien d'approuvable au clic.
+  commiterSurMain(m, "business-pipelines", { "docker-compose.yaml": null });
+  assert.strictEqual(proposer().modele.empreinte, null);
+  assert.match(proposer().modele.erreur, /incomplet/);
+});
+
+test("un diff du modèle trop long pour être affiché en entier ne s'approuve pas au clic", () => {
+  const m = monter();
+  const fichier = path.join(m.racine, "specs/livraison-modeles.json");
+  const release = { cockpit: m.cockpit.v1, moteur: m.moteur.v2, registre: m.registre.v2 };
+  const services = Array.from({ length: 2500 }, (_, i) => `  s${i}: {image: alpine, cap_add: [SYS_ADMIN]}`).join("\n");
+  const long = commiterSurMain(m, "business-pipelines", { "docker-compose.yaml": `services:\n${services}\n` });
+  const p = livreur.proposition({ git, miroirs: m.miroirs, release, modelesFichier: fichier });
+  assert.strictEqual(p.modele.tronque, true);
+  assert.strictEqual(p.modele.empreinte, null);
+  assert.strictEqual(p.modele.diff.length, 60000);
+  assert.match(p.modele.erreur, /au-delà des 60000/);
+  // Même avec l'empreinte exacte, forgée hors du cockpit, le livreur recompte et refuse.
+  const { empreinte } = modeles.empreinte({ git, depot: m.cockpit.nu, sha: long });
+  const demande = { git, miroirs: m.miroirs, payload: { ...tetes(m), cockpit: long, modele: empreinte }, par: "raphael@example.com", canal: "tailnet", autorises, release, modelesFichier: fichier };
+  assert.throws(() => livreur.verifierDemande(demande), (err) => err instanceof livreur.Refus && /au-delà des 60000/.test(err.message));
+  // La commande opérateur reste le chemin : une fois inscrite, la livraison part sans empreinte.
+  modeles.approuver({ git, depot: m.cockpit.nu, sha: long, fichier, par: "raphael" });
+  assert.deepStrictEqual(livreur.verifierDemande({ ...demande, payload: { ...tetes(m), cockpit: long } }), { modeleDe: long });
 });
 
 test("la release est l'export exact des trois SHA, avec un deploy.sh qui vérifie la bonne empreinte", () => {
