@@ -199,8 +199,10 @@ et le contrôle serveur doivent conserver la même source de vérité.
    sens du cadrage impose une nouvelle `cadrage.revision`, identique à celle du
    catalogue si l'étape y figure, pour invalider les anciens plans.
 3. Après développement, consigner les preuves et utiliser `fusion-attendue`, puis
-   `recette-attendue` si elle est requise. Une attente bloquante prend `bloque`
-   avec une raison compréhensible.
+   `recette-attendue` si elle est requise. En `fusion-attendue`, l'attente cite la
+   PR attendue (`#N` pour ce dépôt, URL complète pour un autre) : c'est ce que relit
+   `bin/etat-feuille.js`. Une attente bloquante prend `bloque` avec une raison
+   compréhensible.
 4. Passer à `clos` et `fait` après confrontation des preuves aux résultats réels.
    Valider le format d'une référence ne prouve pas sa réussite. Garder toute donnée
    sensible hors du dépôt public.
@@ -208,6 +210,14 @@ et le contrôle serveur doivent conserver la même source de vérité.
    `node bin/valider-feuille.js --base origin/main` et les tests adaptés.
    `npm test` valide aussi la feuille ; en CI de PR, elle est comparée au premier
    parent du merge testé. Une évolution sans nouvelle révision est refusée.
+6. En début et en fin de session, lancer `node bin/etat-feuille.js`. Il affiche la
+   cadence 18.11, les étapes attribuables depuis le cockpit ou en session, celles qui
+   attendent une dépendance, et confronte chaque `fusion-attendue` à l'état réel de
+   ses PR par `gh`. Sortie 1 : un statut est périmé, le corriger avec ses preuves.
+   Sortie 2 : une PR n'est pas citée ou GitHub est illisible. Pourquoi : le
+   13 décembre 2026, 20.1 et 18.12 restaient en `fusion-attendue` deux jours après
+   leur fusion, parce qu'une fusion faite depuis le cockpit ne déclenche aucune mise
+   à jour de la feuille. Le script ne modifie rien ; la session corrige la feuille.
 
 Le formatage conserve une étape par ligne et vérifie que les données sont identiques.
 La feuille doit tenir dans les 100 000 octets admis par le workflow de revue ; le
