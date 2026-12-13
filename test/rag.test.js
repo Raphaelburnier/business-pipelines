@@ -69,6 +69,7 @@ test('citations persistées, lien reconstruit et références inconnues signalé
   assert.equal(adapter.lire({ chemin: '../prive.md' }).sources.length, 0);
   const relu = rag.vue(store, m.id, 'D’après [R1] et [R99]');
   assert.match(relu.avertissements.join(' '), /R99 inconnue/);
+  assert.ok(rag.vue(store, m.id, `[R${'9'.repeat(600)}]`).avertissements.every((a) => a.length <= 300));
   assert.equal(fs.statSync(rag.base(store)).mode & 0o777, 0o600);
 });
 test('le mode est signé, valide son run et refuse les autres répondants', (t) => {

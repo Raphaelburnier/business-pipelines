@@ -65,7 +65,7 @@ function vue(store, id, contenu = '') {
     const sources = JSON.parse(m.sources), avertissements = JSON.parse(m.avertissements);
     for (const [, repere] of contenu.matchAll(/\[(R[0-9]+)\]/g)) {
       if (!sources.some((s) => s.repere === repere) && avertissements.length < 20) {
-        const texte = `Référence ${repere} inconnue dans cette réponse.`;
+        const texte = `Référence ${repere.slice(0, 80)} inconnue dans cette réponse.`;
         if (!avertissements.includes(texte)) avertissements.push(texte);
       }
     }
