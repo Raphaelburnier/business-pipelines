@@ -92,7 +92,7 @@ async function appeler<T>(chemin: string, corps?: unknown): Promise<T> {
 export const sourceCalendrierApi: SourceCalendrier = {
   catalogue: () => appeler<Catalogue>("catalogue"),
   objectifs: async () => (await appeler<{ objectifs: Objectif[] }>("objectifs")).objectifs,
-  planifier: (demande) => appeler<Objectif>("objectifs", demande),
+  planifier: (_demande) => appeler<Objectif>("objectifs"),
   modifier: (id, changement) => appeler<Objectif>(`objectifs/${encodeURIComponent(id)}`, changement),
 };
 
