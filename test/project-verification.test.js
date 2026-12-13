@@ -7,7 +7,7 @@ const { resoudreProjet } = require("agent-orchestrator/src/registre");
 
 const fiche = path.join(__dirname, "../projects/agent-orchestrator/project.json");
 const projet = schemas.projet.parse(JSON.parse(fs.readFileSync(fiche, "utf8")));
-assert.equal(projet.pipelines[0].extends, "improve-app@8");
+assert.equal(projet.pipelines[0].extends, "improve-app@11");
 assert.equal(projet.verification.prepareNetwork, true);
 assert.deepEqual(projet.verification.prepare[0].args, ["ci"]);
 assert.equal(projet.verification.checks[0].kind, "typecheck");
@@ -16,8 +16,8 @@ assert.match(projet.repoWorkers, /:\/volume1\/docker\/git\/agent-orchestrator\.g
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "profil-projet-"));
 try {
-  const d = path.join(root, "pipelines/improve-app/v8"); fs.mkdirSync(d, { recursive: true });
-  fs.writeFileSync(path.join(d, "pipeline.json"), JSON.stringify({ name: "improve-app", version: 8, nodes: [
+  const d = path.join(root, "pipelines/improve-app/v11"); fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, "pipeline.json"), JSON.stringify({ name: "improve-app", version: 11, nodes: [
     { id: "verify", type: "script", handler: "verify-project", runsOn: "pc", params: { verification: { checks: [{ command: "false", kind: "test" }] } },
       outcomeFrom: { report: "test-report.json", field: "verdict", items: "failures" } }], edges: [] }));
   // Les surcharges d'agents (plan, review-security) demanderaient leurs définitions ;
