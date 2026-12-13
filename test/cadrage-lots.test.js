@@ -149,3 +149,41 @@ test("les phases de suivi évoluent sans réécrire le cadrage", () => {
   etape.statut = "en-cours"; etape.suivi.phase = "fusion-attendue";
   assert.doesNotThrow(() => validerEvolution(avant, feuille));
 });
+
+const { referencesPr, etatFeuille, statutsPerimes } = require("../src/etat-feuille.mjs");
+
+test("état de la feuille : les PR citées sont lues en URL ou en #N, sans doublon ni ancre", () => {
+  const refs = referencesPr("PR #12 puis https://github.com/o/moteur/pull/7, encore #12 ; README.md#section, &#39;", "o/cockpit");
+  assert.deepEqual(refs, [{ depot: "o/moteur", numero: 7 }, { depot: "o/cockpit", numero: 12 }]);
+  assert.deepEqual(referencesPr(null, "o/cockpit"), []);
+});
+
+test("état de la feuille : attribuable, hors catalogue, dépendance, sans cadrage et développement", () => {
+  let { feuille, catalogue } = exemple();
+  assert.deepEqual(etatFeuille(feuille, catalogue, "o/c").attribuables, ["1.2"]);
+  assert.deepEqual(etatFeuille(feuille, [], "o/c").horsCatalogue, ["1.2"]);
+  feuille.lots[0].etapes[0].statut = "en-cours";
+  assert.deepEqual(etatFeuille(feuille, catalogue, "o/c").attenteDependance, [{ id: "1.2", manquantes: ["1.1"] }]);
+  ({ feuille } = exemple());
+  feuille.lots[0].etapes.push({ id: "1.3", titre: "Ancienne", statut: "a-faire", fichiers: [] });
+  feuille.defauts.push({ id: "D1", titre: "Défaut", statut: "a-faire", fichiers: [] });
+  const e = feuille.lots[0].etapes[1]; e.statut = "en-cours"; e.suivi.phase = "developpement";
+  const etat = etatFeuille(feuille, [], "o/c");
+  assert.deepEqual([etat.sansCadrage, etat.defautsSansCadrage, etat.developpement], [["1.3"], ["D1"], ["1.2"]]);
+});
+
+test("état de la feuille : une fusion attendue dont la PR est fusionnée ou fermée est périmée", () => {
+  const { feuille, etape } = exemple();
+  etape.statut = "en-cours"; etape.suivi.phase = "fusion-attendue"; etape.suivi.attente = "PR #12 ouverte.";
+  const [attendue] = etatFeuille(feuille, [], "o/c").fusionsAttendues;
+  assert.deepEqual(attendue, { id: "1.2", prs: [{ depot: "o/c", numero: 12 }], fusionConsignee: false });
+  const verdict = (etat) => statutsPerimes([attendue], new Map([["o/c#12", etat]]));
+  assert.match(verdict("MERGED").perimes[0].raison, /fusionnées/);
+  assert.match(verdict("CLOSED").perimes[0].raison, /fermée sans fusion/);
+  assert.deepEqual(verdict("OPEN"), { perimes: [], nonVerifies: [] });
+  assert.match(verdict(null).nonVerifies[0].raison, /illisible/);
+  assert.match(statutsPerimes([{ ...attendue, prs: [] }], new Map()).nonVerifies[0].raison, /aucune PR citée/);
+  assert.match(statutsPerimes([{ ...attendue, fusionConsignee: true }], new Map()).perimes[0].raison, /preuve de fusion/);
+  const ouverteEtAncienne = statutsPerimes([{ ...attendue, prs: [{ depot: "o/c", numero: 12 }, { depot: "o/c", numero: 3 }] }], new Map([["o/c#12", "OPEN"], ["o/c#3", "MERGED"]]));
+  assert.deepEqual(ouverteEtAncienne, { perimes: [], nonVerifies: [] }, "une dépendance fusionnée citée à côté de la PR ouverte ne périme rien");
+});
