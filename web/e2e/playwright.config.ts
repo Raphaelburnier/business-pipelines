@@ -10,6 +10,8 @@ if (!["aucune", "navigation", "soumission"].includes(mutation)) {
 
 export default defineConfig({
   testDir: ".",
+  // Les parcours sur le vrai serveur ont leur propre config (serveur/playwright.config.ts).
+  testIgnore: "serveur/**",
   workers: 2,
   retries: 0,
   reporter: [["list"], ["html", { open: "never", outputFolder: dansWeb(`playwright-report/${mutation}`) }]],
