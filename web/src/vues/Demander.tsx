@@ -15,6 +15,7 @@ import type { AgentChat, FilDetaille, ListeFils, MessageChat } from "../types";
 import { Erreur, Titre, Vide } from "../ui";
 import { EtatErreur, EtatVide, Squelette } from "../composants/Etats";
 import { ActionsChat } from "./ActionsChat";
+import { SourcesRag } from "./SourcesRag";
 import { lireErreur } from "../donnees/erreurs";
 
 const AGENTS: AgentChat[] = ["cockpit", "claude", "codex"];
@@ -52,6 +53,7 @@ function Bulle({ message, aller }: { message: MessageChat; aller: (href: string)
         {message.statut === "streaming" && <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-accent align-middle" aria-label="réponse en cours" />}
       </div>
       <ActionsChat actions={message.actions} aller={aller} />
+      {message.rag && <SourcesRag rag={message.rag} contenu={message.contenu} />}
     </>
   );
 }
@@ -80,6 +82,9 @@ export function Demander({ filId, aller }: { filId: string | null; aller: (href:
   // Le répondant choisi est retenu pour les prochaines questions, sur cet appareil.
   const [agentBrut, setAgentBrut] = useTexteBrouillon("demander:agent");
   const agent = lireAgent(agentBrut);
+  const [documentaire, setDocumentaire] = useState(false);
+  const [runId, setRunId] = useState("");
+  const runs = useCharge((s) => documentaire ? s.runs({ limite: 20 }) : Promise.resolve([]), [documentaire]);
   const bas = useRef<HTMLDivElement>(null);
 
   const relire = useCallback(async () => {
@@ -121,7 +126,7 @@ export function Demander({ filId, aller }: { filId: string | null; aller: (href:
   };
 
   const bloque = liste.donnees?.usage.bloque ?? false;
-  const peutEnvoyer = !envoi && !actif && !bloque && question.trim().length > 0;
+  const peutEnvoyer = !envoi && !actif && !bloque && question.trim().length > 0 && (!documentaire || (!!runId && agent === "cockpit" && !!liste.donnees?.ragDisponible));
 
   async function envoyer(event?: FormEvent) {
     event?.preventDefault();
@@ -129,7 +134,7 @@ export function Demander({ filId, aller }: { filId: string | null; aller: (href:
     setEnvoi(true);
     setErreur(null);
     try {
-      const suite = await source.poser(question.trim(), filId, agent);
+      const suite = await source.poser(question.trim(), filId, agent, documentaire ? { mode: "rag", runId } : undefined);
       oublierQuestion();
       setFil(suite);
       if (suite.id !== filId) aller(`/demander/${encodeURIComponent(suite.id)}`);
@@ -194,7 +199,7 @@ export function Demander({ filId, aller }: { filId: string | null; aller: (href:
                 key={a}
                 type="button"
                 aria-pressed={agent === a}
-                onClick={() => setAgentBrut(a)}
+                onClick={() => { setAgentBrut(a); if (a !== "cockpit") setDocumentaire(false); }}
                 title={modeleDe(liste.donnees, a) ?? undefined}
                 className={`px-2.5 py-1 ${agent === a ? "bg-accent font-semibold text-sur-accent" : "bg-carte hover:text-accent"}`}
               >
@@ -222,6 +227,17 @@ export function Demander({ filId, aller }: { filId: string | null; aller: (href:
           <div ref={bas} />
         </div>
 
+        {liste.donnees?.ragDisponible && <div className="flex flex-wrap items-center gap-2 border-t border-trait px-3 py-2 text-xs">
+          <label className="flex items-center gap-2"><input type="checkbox" checked={documentaire} disabled={actif || envoi} onChange={(e) => { setDocumentaire(e.target.checked); if (e.target.checked) setAgentBrut("cockpit"); }} />Expliquer un run avec mes notes</label>
+          {documentaire && <>
+            <select aria-label="Run à expliquer" value={runId} disabled={actif || envoi || runs.chargement} onChange={(e) => setRunId(e.target.value)} className="max-w-full rounded border border-trait bg-carte p-2">
+              <option value="">Choisir un run</option>
+              {runs.donnees?.map((r) => <option key={r.id} value={r.id}>{r.id.slice(0, 8)} · {r.statut}</option>)}
+            </select>
+            {runs.erreur && <p role="alert">{String(runs.erreur)}</p>}
+            {!runs.chargement && runs.donnees?.length === 0 && <p>Aucun run disponible.</p>}
+          </>}
+        </div>}
         <form onSubmit={envoyer} className="flex items-end gap-2 border-t border-trait p-2">
           <textarea
             value={question}
