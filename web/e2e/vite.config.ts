@@ -12,14 +12,21 @@ const mutations = {
     avant: "const peutEnvoyer = !envoi &&",
     apres: "const peutEnvoyer =",
   },
+  // Parcours serveur (20.2) : la planification relit la liste au lieu d'écrire. La réponse
+  // est un 200, le formulaire se ferme comme après un succès, et rien n'est enregistré.
+  raccordement: {
+    fichier: "/src/calendrier/api.ts",
+    avant: 'planifier: (demande) => appeler<Objectif>("objectifs", demande),',
+    apres: 'planifier: (_demande) => appeler<Objectif>("objectifs"),',
+  },
 };
 
 function mutationMaquette(nom: string | undefined): Plugin[] {
   if (!nom) return [];
-  if (nom !== "navigation" && nom !== "soumission") {
-    throw new Error(`Mutation maquette inconnue : ${nom}`);
+  if (!(nom in mutations)) {
+    throw new Error(`Mutation inconnue : ${nom}`);
   }
-  const { fichier, avant, apres } = mutations[nom];
+  const { fichier, avant, apres } = mutations[nom as keyof typeof mutations];
   return [{
     name: "mutation-maquette",
     enforce: "pre",
@@ -35,7 +42,7 @@ function mutationMaquette(nom: string | undefined): Plugin[] {
 
 export default defineConfig({
   ...cockpit,
-  plugins: [...mutationMaquette(process.env.MUTATION_MAQUETTE), ...(cockpit.plugins ?? [])],
+  plugins: [...mutationMaquette(process.env.MUTATION_MAQUETTE || process.env.MUTATION_SERVEUR), ...(cockpit.plugins ?? [])],
   // Pas de proxy vers l'API du cockpit. Vite ne sert que le front.
   server: { ws: false },
 });
