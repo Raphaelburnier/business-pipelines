@@ -1,6 +1,6 @@
 # Spec : Planning piloté par le vault Agentic OS, page Run et relance depuis l'échec
 
-Statut : proposition, à valider avant tout code. Date : 2026-12-14.
+Statut : validée le 2026-12-14 (synchronisation révisée, voir Décisions). Date : 2026-12-14.
 
 ## Résumé
 
@@ -11,7 +11,9 @@ Statut : proposition, à valider avant tout code. Date : 2026-12-14.
   l'erreur, avec une action « Relancer depuis le blocage ».
 - Constats qui changent le design :
   - Sous WSL, `fs.watch` ne reçoit aucun événement sur `/mnt/c`, que l'écriture vienne de WSL ou
-    de Windows (sonde du 2026-12-14). La surveillance se fait donc par relecture périodique.
+    de Windows (sonde du 2026-12-14). La détection passe donc par les événements d'Obsidian,
+    comme le plugin « Karpathy LLM Wiki » (`vault.on("create" | "modify" | "rename")`), dans un
+    petit plugin dédié au vault Agentic OS. Il n'y a aucune relecture périodique.
   - Le vault Agentic OS n'est pas un dépôt git, alors que le pont vault actuel en exige un.
   - Le moteur sait déjà relancer un run depuis un nœud en gardant les checkpoints
     (`orch --run-id <id> --depuis <nœud>`), mais aucune commande du cockpit ne s'en sert.
@@ -72,29 +74,57 @@ Corps de la note = objectif du run, envoyé tel quel à la mission.
 
 Le cockpit n'écrit que dans le frontmatter et ne touche jamais au corps de la note.
 
-### Synchronisation
+### Synchronisation (événementielle, sans relecture périodique)
 
-- Agent PC `bin/taches-vault-pc.js`, service systemd utilisateur comme `conseiller-pc`, avec le
-  même jeton et la même URL de cockpit. Le vault est donné par `TACHES_VAULT` dans `.env`.
-- Toutes les 2 s, il relit le `mtime` et la taille des `.md` du vault. Une note qui change est
-  relue et hachée en sha256. Si au moins une note a changé, il envoie un instantané complet ;
-  sinon, un battement toutes les 30 s.
-  - `PUT /api/taches/vault` avec le corps
-    `{ genereA, notes: [{ id, chemin, empreinte, frontmatter, titre, objectif }] }`.
-  - Le NAS remplace l'instantané dans une transaction (table `taches_vault`), puis émet
-    l'événement `taches.maj` sur le flux SSE existant. Le navigateur se met à jour sans
-    recharger.
-- Réécriture : le NAS met en file `taches_ecritures { seq, id, empreinteAttendue, champs }`.
-  - L'agent PC lit la file par `GET /api/taches/vault/ecritures?apres=<seq>` à chaque tour.
-  - Il n'applique une écriture que si l'empreinte actuelle de la note est égale à
-    `empreinteAttendue`. Il répond ensuite par `POST /api/taches/vault/ecritures/:seq` avec
-    `{ ok | conflit | absente }`.
-  - En cas de conflit, le cockpit relit l'instantané suivant et recalcule l'écriture. Il ne
-    force jamais.
-- Écriture atomique : fichier temporaire dans le même dossier, puis renommage. Obsidian et
-  OneDrive voient un seul changement.
-- Délai visé entre une modification dans Obsidian et son affichage dans le cockpit : 5 s au plus
-  quand le PC est allumé.
+Raphaël a écarté la relecture toutes les 2 s le 2026-12-14. Le mécanisme reprend les
+événements d'Obsidian utilisés par le plugin « Karpathy LLM Wiki ». Ce plugin-là ne sert pas de
+déclencheur, pour trois raisons :
+
+- il n'est installé que dans le vault principal ;
+- il n'expose aucun événement vers l'extérieur ;
+- s'y brancher demanderait de modifier son `main.js` minifié, que chaque mise à jour écrase.
+
+Trois pièces :
+
+1. Le plugin Obsidian `cockpit-taches` est installé dans `Agentic OS/.obsidian/plugins/`. Son
+   code est versionné dans ce dépôt sous `obsidian/cockpit-taches/`.
+   - Il écoute `metadataCache.on("changed")` (création et modification, tags déjà analysés),
+     `vault.on("delete")` et `vault.on("rename")`.
+   - Il ne réagit qu'aux notes qui portent ou portaient le tag `cockpit/tache`.
+   - Après un délai anti-rebond de 1 s, il envoie la note (`id`, `chemin`, `empreinte` sha256,
+     `frontmatter`, `titre`, `objectif`) ou sa disparition par
+     `POST http://127.0.0.1:<port>/taches`.
+   - Au chargement d'Obsidian, il envoie un inventaire complet des notes taguées : une note
+     modifiée pendant qu'Obsidian était fermé est ainsi reprise.
+   - Il n'a ni jeton ni adresse du NAS. Le vault est dans OneDrive, et aucun secret ne doit y
+     entrer.
+2. L'agent PC `bin/taches-vault-pc.js` est un service systemd utilisateur. Il écoute sur
+   `127.0.0.1` seulement, ce qui le rend joignable depuis Windows grâce au relais localhost de
+   WSL. Ce relais n'est pas encore prouvé avec le réseau WSL du poste : une sonde le
+   vérifie au début du module B. Si elle échoue, le plugin écrit l'événement dans un dossier
+   d'échange et l'agent l'y lit.
+   - Il relaie chaque événement au NAS avec le jeton et l'URL du pont vault existant :
+     `PUT /api/taches/vault/notes/:id`, `DELETE …/:id`, ou `PUT /api/taches/vault` pour
+     l'inventaire.
+   - Le NAS tient l'instantané (table `taches_vault`) et émet `taches.maj` sur le flux SSE
+     existant. Le navigateur se met à jour sans recharger.
+   - Le vault est donné par `TACHES_VAULT` dans `.env`.
+3. Réécriture des champs du cockpit : le NAS met en file
+   `taches_ecritures { seq, id, empreinteAttendue, champs }`.
+   - L'agent PC lit cette file dans la boucle du pont vault existant (`conseiller-pc`, toutes les
+     20 s). C'est une requête déjà faite aujourd'hui : rien ne s'ajoute.
+   - Il n'applique une écriture que si l'empreinte actuelle du fichier est égale à
+     `empreinteAttendue`. Il répond par `POST /api/taches/vault/ecritures/:seq` avec
+     `{ ok | conflit | absente }`.
+   - En cas de conflit, le cockpit recalcule l'écriture à partir de la note reçue. Il ne force
+     jamais.
+   - L'écriture est atomique (fichier temporaire, puis renommage). Elle ne touche que le
+     frontmatter. Le plugin voit cette modification et la renvoie, ce qui confirme l'écriture.
+
+Délai visé entre une modification dans Obsidian et son affichage dans le cockpit : 3 s au plus.
+Sans changement, il n'y a aucun trafic. Limite : une note modifiée hors d'Obsidian (agent,
+OneDrive depuis le téléphone) n'est vue qu'à la prochaine ouverture d'Obsidian ou au contrôle
+fait au lancement d'un run (voir C).
 
 ## Module C : `planning-vault`
 
@@ -132,8 +162,9 @@ l'écriture échoue.
 `POST /api/taches/:id/lancer { empreinte }` refuse (409, motif explicite) si l'une de ces
 conditions est vraie :
 
-- le dernier battement du PC date de plus de 2 minutes, donc le cockpit ne sait pas si la note
-  existe encore ;
+- le contrôle au lancement échoue : le cockpit demande à l'agent PC de relire le fichier de
+  la note sur le disque, une seule fois, sans passer par Obsidian. Une absence de réponse en
+  10 s, une note introuvable ou une empreinte différente entraînent le refus ;
 - la note est absente de l'instantané, ou n'a plus le tag ;
 - l'empreinte diffère de celle affichée dans le navigateur, donc la note a changé depuis ;
 - le corps est vide, ou une tâche de `depend` n'est pas `fait` ;
@@ -219,7 +250,8 @@ node test/echec-run.test.js       # hors npm test aujourd'hui, à y ajouter (mod
 
 ## Tests prévus
 
-- B : relecture périodique, avec ajout, modification, suppression et perte du tag ; écriture
+- B : relais des événements du plugin (ajout, modification, suppression, renommage, perte du
+  tag), inventaire au chargement, refus d'une requête qui ne vient pas de 127.0.0.1 ; écriture
   conditionnelle avec conflit d'empreinte ; écriture atomique ; remplacement transactionnel de
   l'instantané.
 - C :
@@ -240,7 +272,8 @@ node test/echec-run.test.js       # hors npm test aujourd'hui, à y ajouter (mod
   - écriture conditionnelle par empreinte ;
   - refus quand l'état du vault est inconnu.
 - Demander d'abord :
-  - nouvelle dépendance npm (aucune prévue : la relecture n'a pas besoin de chokidar) ;
+  - nouvelle dépendance npm (aucune prévue ; le plugin utilise l'API d'Obsidian, sans paquet
+    tiers) ;
   - changement de schéma partagé du moteur ;
   - exécution de la migration D ;
   - modification des règles des agents.
@@ -252,22 +285,26 @@ node test/echec-run.test.js       # hors npm test aujourd'hui, à y ajouter (mod
 
 ## Critères de réussite
 
-1. Une note taguée créée dans Obsidian apparaît dans le Planning en 5 s au plus, PC allumé.
+1. Une note taguée créée dans Obsidian apparaît dans le Planning en 3 s au plus. Sans
+   changement, ni le plugin ni l'agent PC n'envoient de requête de synchronisation.
 2. Un glisser-déposer change `priorite` dans les notes concernées.
 3. Un lancement est refusé avec un motif lisible :
    - si la note est supprimée ou modifiée après affichage ;
-   - si le PC ne donne plus de battement.
+   - si l'agent PC ne confirme pas la note dans les 10 s.
 4. L'objectif de la mission est mot pour mot le corps de la note.
 5. Les statuts suivent un run de bout en bout, de développement jusqu'à Terminé.
 6. Un run en échec affiche son nœud, son agent et son erreur. « Relancer depuis le blocage »
    rejoue ce nœud sans refaire les étapes amont.
 7. La page Run ne montre plus que l'historique et les runs en cours.
 
-## Questions ouvertes
+## Décisions (2026-12-14)
 
-1. Dossier et tag : `Tâches/` et `cockpit/tache` conviennent-ils ?
-2. Migration D : convertir les étapes ouvertes de `feuille.json` en notes, ou repartir d'un
-   Planning vide et ne garder la feuille que comme historique ?
-3. Recette : `recette: true` par défaut, ou `false` par défaut avec la clôture à la fusion ?
-4. Calendrier : le garder en lecture seule jusqu'à épuisement (proposé), ou le retirer tout de
-   suite et annuler les départs programmés ?
+Raphaël a validé la spec et les choix par défaut :
+
+- dossier `Tâches/` et tag `cockpit/tache` ;
+- conversion des étapes ouvertes de `feuille.json` en notes ;
+- recette obligatoire par défaut ;
+- Calendrier en lecture seule jusqu'à épuisement.
+
+Il a demandé une synchronisation événementielle à la place de la relecture toutes les 2 s :
+c'est la section B ci-dessus.
