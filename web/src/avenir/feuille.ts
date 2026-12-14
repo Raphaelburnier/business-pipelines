@@ -91,40 +91,44 @@ export function projetObjectif(id: string): string | null {
 export const DATE_AUDIT = "2026-10-17";
 
 // Classement éditorial validé le 22 octobre : il ne change pas la priorité des runs.
+// Seul l'ordre des lots sert à l'affichage ; les textes servent aux agents qui choisissent
+// une étape. Textes remis à jour le 13 décembre 2026 sur l'état réel, ordre inchangé.
+// Les lots 14, 15, 16 et 20 ne sont pas encore classés : ils s'affichent après les autres.
+// L'état calculé (cadence, étapes attribuables, statuts périmés) : node bin/etat-feuille.js.
 export const PRIORITES = [
   {
     titre: "Confiner le PC et réduire le travail en cours",
-    detail: "Revue du 16 novembre : les agents du PC tournent sans isolation, une vingtaine d'étapes sont ouvertes en même temps et rien n'est jamais retiré. Bac à sable du PC (18.4) d'abord, plafond de trois étapes en cours (18.11) ; 17.6, 17.7 et le lot 15 attendent un premier résultat métier.",
+    detail: "Revue du 16 novembre : bac à sable du PC (18.4) et plafond de trois étapes en développement (18.11) sont faits. Restent des recettes sur la version installée : proxy de sortie du runner (18.12, après sa livraison), durcissement des services du compose (18.13, un run complet sur cette version) et sortie garantie avant le plafond (18.26, sur un vrai run Claude).",
     lots: ["18"],
   },
   {
     titre: "Fiabiliser les runs",
-    detail: "Avant de relancer 0.7 : préparer les dépendances, borner la planification et conserver la cause d'arrêt ainsi que l'usage partiel. Puis traiter les délais de la file et la reprise au retour du worker (2.6, 2.7).",
+    detail: "Seule la recette de 2.11 reste : retenir un appel Codex en plein run, puis reprendre le même run.",
     lots: ["2"],
   },
   {
     titre: "Sécuriser les fusions et les livraisons",
-    detail: "Reprendre 0.7 une fois la préparation fiable, puis terminer les protections d'autorité. Ces protections restent un prérequis à toute autonomie supplémentaire.",
+    detail: "Lot 0 clos et archivé.",
     lots: ["0"],
   },
   {
     titre: "Installer les garde-fous d'exploitation",
-    detail: "Ordre conseillé : arrêt d'urgence (4.1), sauvegardes (4.5), santé (4.3), puis alertes externes (4.2). Raccorder l'arrêt au pilotage des runs (10.4). Le budget des runs n'est plus suivi depuis le 24 octobre (4.4).",
+    detail: "Lot 4 clos et archivé.",
     lots: ["4"],
   },
   {
     titre: "Consolider les contrats et le pilotage",
-    detail: "Stabiliser la CI entre moteur et cockpit, les versions des workers et les revues, puis améliorer le suivi des runs, le catalogue, l'attribution et le calendrier.",
+    detail: "Recettes en attente : 1.3, 6.4, 10.4 et 10.6. 6.2 est bloquée sur la configuration protégée et la recette du relais de revue. À faire : 7.1, le catalogue (9.3 à 9.5) et le suivi des runs (10.2, 10.3, 10.5). Les lots 11 et 12 sont clos.",
     lots: ["1", "7", "6", "10", "9", "11", "12"],
   },
   {
     titre: "Étendre les métiers et simplifier l'interface",
-    detail: "Compléter les branches métier pluggables après la fiabilisation, puis traiter les ajustements Finance et la lisibilité du graphe d'accueil. La refonte UX du cockpit (17) avance lot par lot, une PR chacun ; après 17.5, elle attend un premier résultat métier (18.11).",
+    detail: "Branches métier pluggables à faire (3.6 à 3.8). La refonte UX (17) n'attend plus que la recette de 17.7. Les lots 8 et 13 sont clos.",
     lots: ["3", "8", "13", "17"],
   },
   {
     titre: "Activer l'autonomie supplémentaire",
-    detail: "Livrer le superviseur et les missions automatiques après mise en service et vérification des lots sécurité, fiabilité et exploitation.",
+    detail: "Superviseur et missions automatiques (5.1, 5.2) après la recette de 5.3 et la mise en service des lots sécurité, fiabilité et exploitation.",
     lots: ["5"],
   },
 ];
