@@ -164,7 +164,8 @@ module.exports = class CockpitTaches extends Plugin {
             const avant = this.attente.get(ev.chemin);
             if (!avant) this.attente.set(ev.chemin, { type: "note", ancienChemin: ev.ancienChemin });
             else if (avant.type === "note" && !avant.ancienChemin) this.attente.set(ev.chemin, { ...avant, ancienChemin: ev.ancienChemin });
-            this.relancer(REBOND_MS);
+            // 60 s et non 1 s : un écart qui dure ne doit pas faire tourner une boucle serrée.
+            this.relancer(NOUVEL_ESSAI_MS);
           }
         } else if (r && r.transitoire) {
           console.warn(`cockpit-taches : ${ev.chemin} non relayée (${r.erreur}), nouvel essai dans 60 s`);

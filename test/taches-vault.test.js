@@ -190,6 +190,21 @@ test("l'agent ne relaie qu'une note vérifiée sur le disque", async () => {
   assert.deepStrictEqual(retraits, [{ chemin: "a.md" }]);
 });
 
+test("une panne passagère du NAS est marquée à renvoyer, un refus du NAS non", async () => {
+  const vault = dossier("vault");
+  const texte = texteNote({ id: "T-0001" });
+  ecrire(vault, "a.md", texte);
+  const ev = { type: "note", chemin: "a.md", empreinte: pc.empreinteTexte(texte), frontmatter: fmDe(texte) };
+  const avecStatut = (statut) => pc.creerGestionnaire({ vault, nas: {
+    note: async () => { throw Object.assign(new Error(`HTTP ${statut}`), statut ? { statut } : {}); },
+    retrait: async () => {}, inventaire: async () => {},
+  } });
+  const resultat = async (statut) => (await appeler(avecStatut(statut), { corps: { type: "evenements", evenements: [ev] } })).corps.resultats[0];
+  assert.strictEqual((await resultat(503)).transitoire, true);
+  assert.strictEqual((await resultat(undefined)).transitoire, true);
+  assert.strictEqual((await resultat(409)).transitoire, undefined);
+});
+
 // ---------- trajet complet ----------
 
 async function nasDeTest(base) {
