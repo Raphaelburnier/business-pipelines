@@ -166,6 +166,12 @@ module.exports = class CockpitTaches extends Plugin {
             else if (avant.type === "note" && !avant.ancienChemin) this.attente.set(ev.chemin, { ...avant, ancienChemin: ev.ancienChemin });
             this.relancer(REBOND_MS);
           }
+        } else if (r && r.transitoire) {
+          console.warn(`cockpit-taches : ${ev.chemin} non relayée (${r.erreur}), nouvel essai dans 60 s`);
+          const avant = this.attente.get(ev.chemin);
+          if (!avant) this.attente.set(ev.chemin, ev.type === "retrait" ? { type: "retrait" } : { type: "note", ...(ev.ancienChemin ? { ancienChemin: ev.ancienChemin } : {}) });
+          else if (ev.type === "note" && ev.ancienChemin && avant.type === "note" && !avant.ancienChemin) this.attente.set(ev.chemin, { ...avant, ancienChemin: ev.ancienChemin });
+          this.relancer(NOUVEL_ESSAI_MS);
         } else if (r) {
           console.warn(`cockpit-taches : ${ev.chemin} refusée par le cockpit : ${r.erreur}`);
         }

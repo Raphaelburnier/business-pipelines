@@ -221,7 +221,11 @@ function creerGestionnaire({ vault, nas, journal = () => {} }) {
       return { chemin: ev && ev.chemin, ok: false, erreur: "type d'événement inconnu" };
     } catch (err) {
       journal(`événement refusé (${ev && ev.chemin}) : ${err.message}`);
-      return { chemin: ev && ev.chemin, ok: false, ecart: err instanceof Ecart, erreur: err.message };
+      const ecart = err instanceof Ecart;
+      // Réseau, délai, 5xx, jeton refusé ou limitation : le NAS n'a rien tranché, l'événement doit être renvoyé.
+      const statut = err && err.statut;
+      const transitoire = !ecart && (statut === undefined || statut >= 500 || [401, 403, 408, 429].includes(statut));
+      return { chemin: ev && ev.chemin, ok: false, ecart, ...(transitoire ? { transitoire: true } : {}), erreur: err.message };
     }
   }
 
@@ -283,7 +287,12 @@ function clientNas({ cockpit, jeton, fetchImpl = fetch, delaiMs = 30_000 }) {
     try {
       donnees = JSON.parse(texte);
     } catch {}
-    if (!reponse.ok) throw new Error(`${methode} ${suffixe || "/"} : HTTP ${reponse.status} ${(donnees && donnees.erreur) || texte.slice(0, 200)}`);
+    if (!reponse.ok) {
+      throw Object.assign(
+        new Error(`${methode} ${suffixe || "/"} : HTTP ${reponse.status} ${(donnees && donnees.erreur) || texte.slice(0, 200)}`),
+        { statut: reponse.status },
+      );
+    }
     return donnees;
   };
   return {
