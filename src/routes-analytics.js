@@ -1,12 +1,17 @@
 // Routes de la page d'analyse (lot 22.1). `traiter` rend false quand la route n'est pas la
 // sienne ; sinon la réponse est partie.
 //
+// Écriture du PC (22.2) : /ingest reçoit les lots du collecteur, avec le jeton qui pousse déjà
+// le quota (/api/quota/claude). Le jeton est contrôlé avant toute lecture du corps.
+//
 // Lecture : /schema et /query synchronisent d'abord l'event store si la dernière ingestion
 // date de plus d'une minute, pour qu'un rechargement montre le dernier run sans bouton.
 const path = require("path");
 const apiPullRequests = require("./api-pull-requests");
 const { Telemetrie, RefusRequete } = require("./analytics/telemetrie");
 const demo = require("./analytics/demo");
+const lotPc = require("./analytics/lot-pc");
+const conseiller = require("./conseiller");
 
 let telemetrie = null;
 let erreurOuverture = null;
@@ -28,8 +33,25 @@ function ouvrir(c) {
 async function traiter(req, res, chemin, qui, c) {
   if (!chemin.startsWith("/api/analytics/")) return false;
   const { json, corpsJson } = c;
+  if (chemin === "/api/analytics/ingest") {
+    if (!conseiller.jetonValide(req.headers, c.QUOTA_JETON_SHA256)) return json(res, 401, { erreur: "jeton du PC absent ou faux" });
+    if (req.method !== "POST") return json(res, 405, { erreur: "méthode non prise en charge" });
+  }
   const t = ouvrir(c);
   if (!t) return json(res, 503, { erreur: `base d'analyse indisponible : ${erreurOuverture}` });
+
+  if (chemin === "/api/analytics/ingest") {
+    // 500 lignes d'environ 600 octets : 1 Mo laisse de la marge sans ouvrir la porte à un envoi massif.
+    const corps = await c.corpsAgent(req, res, 1_000_000);
+    if (corps === null) return undefined;
+    try {
+      const lot = lotPc.validerLot(corps);
+      return json(res, 202, { recues: lot.lignes.length, ecrites: t.ingererLot(lot) });
+    } catch (err) {
+      if (err instanceof lotPc.RefusLot) return json(res, 400, { erreur: err.message });
+      throw err;
+    }
+  }
 
   if (chemin === "/api/analytics/schema" && req.method === "GET") {
     t.synchroniserSiAncien();

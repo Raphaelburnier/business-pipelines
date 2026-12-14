@@ -30,6 +30,12 @@ const LIBELLES: Record<string, string> = {
   cancelled: "annulé",
   cinq_heures: "fenêtre 5 h",
   sept_jours: "fenêtre 7 jours",
+  moteur: "runs du moteur",
+  claude_code: "Claude Code",
+  codex: "Codex",
+  ollama: "Ollama",
+  session: "session",
+  "sous-agent": "sous-agent",
   Total: "Total",
 };
 export const libelle = (v: string): string => LIBELLES[v] ?? v;
@@ -63,7 +69,8 @@ export function formater(v: number | null, unite: string | null): string {
     case null:
       return DECIMAL.format(v);
     default:
-      return `${v >= 10_000 ? COMPACT.format(v) : DECIMAL.format(v)} ${unite}`;
+      // « 1 étape », « 0 exécution » : le pluriel français commence à 2.
+      return `${v >= 10_000 ? COMPACT.format(v) : DECIMAL.format(v)} ${Math.abs(v) < 2 && /^\p{L}+s$/u.test(unite) ? unite.slice(0, -1) : unite}`;
   }
 }
 

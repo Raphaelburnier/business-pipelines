@@ -174,7 +174,7 @@ export function Analytics() {
         <div>
           <h1 className="text-xl font-semibold text-encre">Analyse</h1>
           <p className="text-[13px] text-douce">
-            Performances des modèles, tokens et quota, fiabilité des contrôles. Source : l'event store du moteur
+            Performances des modèles, tokens et quota, fiabilité des contrôles. Sources : les runs du moteur et les sessions du PC
             {synchro?.synchroLe ? `, synchronisé ${depuis(synchro.synchroLe)}` : ""}.
           </p>
         </div>

@@ -29,7 +29,10 @@ export interface Vue {
 }
 
 const LOCAUX: Filtres = { provider: ["ollama", "local_pytorch", "local_lmstudio"] };
-const NOTE_LOT_B = "Mesuré à partir du lot 22.2 (collecteur PC et Harness) ; vide sur les runs du moteur.";
+const NOTE_HARNESS = "Mesuré par Harness une fois instrumenté (PR à venir dans le dépôt harness) ; vide en attendant.";
+const NOTE_VRAM = "Relevée par le collecteur du PC toutes les 15 minutes, quand un modèle Ollama est chargé.";
+// Les sessions Claude Code et Codex comptent dans les tokens ; les taux et décomptes d'étapes ne lisent que les runs.
+const NOTE_SESSIONS = "Inclut les sessions Claude Code et Codex du PC (collecteur 22.2).";
 
 export const VUES: ReadonlyArray<Vue> = [
   {
@@ -49,9 +52,9 @@ export const VUES: ReadonlyArray<Vue> = [
     libelle: "Modèles locaux",
     widgets: [
       { id: "l-part", titre: "Part des appels en local", table: "execution", metrique: "part_locale", x: null, graphique: "kpi", taille: "S" },
-      { id: "l-vram", titre: "VRAM maximale", table: "execution", metrique: "vram_max", x: null, graphique: "kpi", taille: "S", filtres: LOCAUX, note: NOTE_LOT_B },
-      { id: "l-ttft", titre: "TTFT P95 des modèles locaux", table: "execution", metrique: "ttft_p95", x: null, graphique: "kpi", taille: "S", filtres: LOCAUX, note: NOTE_LOT_B },
-      { id: "l-tok-s", titre: "Vitesse de génération par modèle", table: "execution", metrique: "tok_s_p50", x: "temps", serie: "modele", graphique: "ligne", taille: "L", filtres: LOCAUX, note: NOTE_LOT_B },
+      { id: "l-vram", titre: "VRAM maximale", table: "execution", metrique: "vram_max", x: null, graphique: "kpi", taille: "S", filtres: LOCAUX, note: NOTE_VRAM },
+      { id: "l-ttft", titre: "TTFT P95 des modèles locaux", table: "execution", metrique: "ttft_p95", x: null, graphique: "kpi", taille: "S", filtres: LOCAUX, note: NOTE_HARNESS },
+      { id: "l-tok-s", titre: "Vitesse de génération par modèle", table: "execution", metrique: "tok_s_p50", x: "temps", serie: "modele", graphique: "ligne", taille: "L", filtres: LOCAUX, note: NOTE_HARNESS },
       { id: "l-part-temps", titre: "Part locale dans le temps", table: "execution", metrique: "part_locale", x: "temps", graphique: "ligne", taille: "M" },
       { id: "l-duree", titre: "Durée P95 par modèle", table: "execution", metrique: "duree_p95", x: "modele", graphique: "barres", taille: "M" },
     ],
@@ -60,10 +63,12 @@ export const VUES: ReadonlyArray<Vue> = [
     cle: "quota",
     libelle: "Quota et tokens",
     widgets: [
-      { id: "q-tokens", titre: "Tokens consommés", table: "execution", metrique: "tokens_total", x: null, graphique: "kpi", taille: "S" },
+      { id: "q-tokens", titre: "Tokens consommés", table: "execution", metrique: "tokens_total", x: null, graphique: "kpi", taille: "S", note: NOTE_SESSIONS },
       { id: "q-arrets", titre: "Arrêts sur quota", table: "execution", metrique: "quota_atteint", x: null, graphique: "kpi", taille: "S" },
-      { id: "q-cache", titre: "Tokens lus en cache", table: "execution", metrique: "tokens_cache_read", x: null, graphique: "kpi", taille: "S", note: NOTE_LOT_B },
+      { id: "q-cache", titre: "Tokens lus en cache", table: "execution", metrique: "tokens_cache_read", x: null, graphique: "kpi", taille: "S", note: "Mesuré sur les sessions du PC ; le moteur ne le relève pas encore." },
       { id: "q-fenetres", titre: "Utilisation des fenêtres de quota", table: "quota", metrique: "utilisation_max", x: "temps", serie: "fenetre", graphique: "ligne", taille: "L" },
+      { id: "q-source", titre: "Tokens par source", table: "execution", metrique: "tokens_total", x: "temps", serie: "source", graphique: "barres", taille: "L" },
+      { id: "q-projet", titre: "Tokens par projet", table: "execution", metrique: "tokens_total", x: "projet", graphique: "barres", taille: "L" },
       { id: "q-provider", titre: "Tokens par fournisseur", table: "execution", metrique: "tokens_total", x: "temps", serie: "provider", graphique: "barres", taille: "L" },
       { id: "q-modele-in", titre: "Tokens d'entrée par modèle", table: "execution", metrique: "tokens_in", x: "modele", graphique: "barres", taille: "M" },
       { id: "q-modele-out", titre: "Tokens de sortie par modèle", table: "execution", metrique: "tokens_out", x: "modele", graphique: "barres", taille: "M" },

@@ -262,6 +262,16 @@ class Telemetrie {
     }
   }
 
+  /**
+   * Un lot du collecteur PC (22.2), déjà validé par `lot-pc.validerLot`. Les lignes portent des
+   * `event_uid` stables : un lot renvoyé après une coupure réécrit les mêmes lignes.
+   */
+  ingererLot({ machine, envoyeLe, lignes }) {
+    const ecrites = this.ecrire("execution_events", COLONNES_EXECUTION, lignes);
+    this.noterIngestion(`pc:${machine}`, { filigrane: Date.parse(envoyeLe), lignes: ecrites });
+    return ecrites;
+  }
+
   /** Données de démonstration (`source = 'seed'`), exclues par défaut de toutes les requêtes. */
   chargerDemo(genere) {
     return {
@@ -312,6 +322,11 @@ class Telemetrie {
     if (depuis) { conditions.push("timestamp >= ?"); parametres.push(depuis); }
     if (!d.demo) conditions.push("source <> 'seed'");
     else conditions.push("source = 'seed'");
+    // Une ligne Claude Code ou Codex totalise une heure de session : elle compte pour les tokens,
+    // pas comme une étape réussie, sinon elle gonflerait les taux et les décomptes.
+    if (metrique.etapes) conditions.push("source NOT IN ('claude_code', 'codex')");
+    // Un relevé de VRAM du PC n'est pas une exécution : seules les métriques qui le demandent le lisent.
+    if (t.nom === "execution_events" && !metrique.echantillons) conditions.push("(step_type IS NULL OR step_type <> 'vram')");
     for (const [cle, liste] of Object.entries(d.filtres)) {
       const colonne = t.filtres[cle];
       if (!colonne || !liste.length) continue;
@@ -429,22 +444,22 @@ const TABLES = {
       source: { libelle: "Source", colonne: "source" },
     },
     metriques: {
-      executions: { libelle: "Exécutions", unite: "exécutions", agg: "count" },
+      executions: { libelle: "Exécutions", unite: "exécutions", agg: "count", etapes: true },
       tokens_total: { libelle: "Tokens (entrée + sortie)", unite: "tokens", agg: "sum_expr", colonnes: ["tokens_in", "tokens_out"], expression: (l) => (l.tokens_in || 0) + (l.tokens_out || 0) },
       tokens_in: { libelle: "Tokens d'entrée", unite: "tokens", agg: "sum", colonnes: ["tokens_in"] },
       tokens_out: { libelle: "Tokens de sortie", unite: "tokens", agg: "sum", colonnes: ["tokens_out"] },
       tokens_cache_read: { libelle: "Tokens lus en cache", unite: "tokens", agg: "sum", colonnes: ["tokens_cache_read"] },
-      taux_succes: { libelle: "Taux de succès", unite: "%", agg: "rate", colonnes: ["status"], condition: (l) => l.status === "success" },
-      succes_premier_coup: { libelle: "Succès au premier coup", unite: "%", agg: "rate", colonnes: ["status", "attempt", "loop_index"], condition: (l) => l.status === "success" && l.attempt === 1 && l.loop_index === 0 },
-      erreurs: { libelle: "Erreurs d'exécution", unite: "étapes", agg: "count_if", colonnes: ["status"], condition: (l) => l.status === "tool_error" || l.status === "timeout" },
-      quota_atteint: { libelle: "Arrêts sur quota", unite: "étapes", agg: "count_if", colonnes: ["status"], condition: (l) => l.status === "quota" },
-      part_locale: { libelle: "Part des appels en local", unite: "%", agg: "rate", colonnes: ["provider", "is_local"], base: estLLM, condition: (l) => l.is_local === 1 },
-      duree_p50: { libelle: "Durée P50", unite: "ms", agg: "p50", colonnes: ["duration_ms"] },
-      duree_p95: { libelle: "Durée P95", unite: "ms", agg: "p95", colonnes: ["duration_ms"] },
+      taux_succes: { libelle: "Taux de succès", unite: "%", agg: "rate", colonnes: ["status"], condition: (l) => l.status === "success", etapes: true },
+      succes_premier_coup: { libelle: "Succès au premier coup", unite: "%", agg: "rate", colonnes: ["status", "attempt", "loop_index"], condition: (l) => l.status === "success" && l.attempt === 1 && l.loop_index === 0, etapes: true },
+      erreurs: { libelle: "Erreurs d'exécution", unite: "étapes", agg: "count_if", colonnes: ["status"], condition: (l) => l.status === "tool_error" || l.status === "timeout", etapes: true },
+      quota_atteint: { libelle: "Arrêts sur quota", unite: "étapes", agg: "count_if", colonnes: ["status"], condition: (l) => l.status === "quota", etapes: true },
+      part_locale: { libelle: "Part des appels en local", unite: "%", agg: "rate", colonnes: ["provider", "is_local"], base: estLLM, condition: (l) => l.is_local === 1, etapes: true },
+      duree_p50: { libelle: "Durée P50", unite: "ms", agg: "p50", colonnes: ["duration_ms"], etapes: true },
+      duree_p95: { libelle: "Durée P95", unite: "ms", agg: "p95", colonnes: ["duration_ms"], etapes: true },
       tok_s_p50: { libelle: "Vitesse P50", unite: "tok/s", agg: "p50", colonnes: ["tokens_per_sec"] },
       ttft_p50: { libelle: "TTFT P50", unite: "ms", agg: "p50", colonnes: ["ttft_ms"] },
       ttft_p95: { libelle: "TTFT P95", unite: "ms", agg: "p95", colonnes: ["ttft_ms"] },
-      vram_max: { libelle: "VRAM maximale", unite: "Mo", agg: "max", colonnes: ["vram_mb"] },
+      vram_max: { libelle: "VRAM maximale", unite: "Mo", agg: "max", colonnes: ["vram_mb"], echantillons: true },
       // Calculé par le moteur, sans dépense réelle : tout tourne sur les abonnements. Aucun
       // preset ne l'affiche ; il reste interrogeable.
       cout_equivalent: { libelle: "Coût équivalent API", unite: "USD éq.", agg: "sum", colonnes: ["cout_equivalent_usd"], masquee: true },
