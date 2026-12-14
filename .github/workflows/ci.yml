@@ -136,3 +136,70 @@ jobs:
             "$(git rev-parse HEAD)" "$(git -C ../agent-orchestrator rev-parse HEAD)" \
             "1111111111111111111111111111111111111111" > .release
           docker build --target verification --tag cockpit-ci-verification .
+
+  # Parcours navigateur (20.3) : les commandes de web/e2e/README.md, sur la maquette puis sur
+  # le vrai serveur avec une base temporaire. Job séparé : sa durée est bornée sans retarder les
+  # tests serveur, et son échec rend le run rouge, donc bloque la fusion comme un test serveur.
+  # Pas d'étape « Verify tested merge » ici : les portes de fusion la lisent dans le job test.
+  # Le dépôt est public : les artefacts ne portent que les données synthétiques des parcours.
+  navigateur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out business-pipelines
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: business-pipelines
+          persist-credentials: false
+
+      # Le parcours serveur démarre bin/cockpit.js, qui charge le moteur (file:../agent-orchestrator).
+      - name: Check out the private engine read-only
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: Raphaelburnier/agent-orchestrator
+          path: agent-orchestrator
+          ssh-key: ${{ secrets.AGENT_ORCHESTRATOR_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Install engine dependencies
+        working-directory: agent-orchestrator
+        run: npm ci
+
+      - name: Install cockpit, web and browser-test dependencies
+        working-directory: business-pipelines
+        run: |
+          npm ci
+          npm ci --prefix web
+          npm ci --prefix web/e2e
+
+      # Version de Chromium figée par @playwright/test, épinglé dans web/e2e/package-lock.json.
+      # --with-deps ajoute les bibliothèques système absentes du runner.
+      - name: Install Chromium for Playwright
+        working-directory: business-pipelines/web/e2e
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Run browser journeys on the mock data
+        working-directory: business-pipelines/web
+        run: npm run test:e2e
+
+      # Lancé même si la maquette échoue, pour garder les deux rapports.
+      - name: Run browser journeys on the real server
+        if: ${{ !cancelled() }}
+        working-directory: business-pipelines/web
+        run: npm run test:e2e -- --config serveur/playwright.config.ts
+
+      - name: Keep Playwright reports and traces
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: parcours-navigateur-${{ github.run_attempt }}
+          path: |
+            business-pipelines/web/playwright-report/
+            business-pipelines/web/test-results/
+          retention-days: 14
+          if-no-files-found: warn
