@@ -26,6 +26,12 @@ La suite serveur complète du cockpit passe après l’ajout intentionnel du cha
 
 Le pont Python–Node utilise une identité synthétique et un serveur local temporaire. Il vérifie la récupération et la provenance des citations. Les tests du modèle utilisent des réponses simulées. Ils vérifient les droits et le passage des consignes documentaires, sans mesurer la fidélité d’une réponse générée par un modèle réel.
 
+## Correction de revue du 15 décembre
+
+Une lecture de fil ouvrait la base RAG pour chaque message et pouvait laisser une panne de cette base interrompre les conversations ordinaires. L’enrichissement est maintenant groupé en une seule connexion par fil, réservée aux messages assistant, avec des requêtes par groupes de 500 identifiants. La lecture est seule, sans initialisation de schéma ni changement de droits, et son attente de verrou est limitée à 50 ms. Une base absente ou illisible rend les métadonnées indisponibles ; une ligne invalide reste isolée des autres réponses. L’annonce de disponibilité du pilote applique la même isolation.
+
+Les neuf tests ciblés passent, dont base corrompue, préservation des droits et exclusion des messages utilisateur. Le rejeu des routes existantes passe. Les CI et la revue du dépôt sont rejouées sur le correctif avant fusion.
+
 ## Ordre de mise en service
 
 1. Fusionner le changement du moteur qui fournit les schémas et la capacité RAG v1. La CI du cockpit construit contre sa branche par défaut.

@@ -64,10 +64,12 @@ function listeFils(store, { plafondUsd, modele, agents = [{ id: "cockpit", nom: 
 
 function filDetaille(store, id) {
   const f = store.filChat(id);
-  return f ? { ...fil(f), messages: f.messages.map((m) => {
-    const resultat = message(m), documentation = rag.vue(store, m.id, m.content);
+  if (!f) return null;
+  const documents = rag.vues(store, f.messages);
+  return { ...fil(f), messages: f.messages.map((m) => {
+    const resultat = message(m), documentation = documents.get(m.id);
     return documentation ? { ...resultat, rag: documentation } : resultat;
-  }) } : null;
+  }) };
 }
 
 /**

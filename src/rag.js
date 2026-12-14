@@ -36,15 +36,25 @@ function vivant(store, id) {
   const m = store.messageChat(id);
   return !!m && ['queued', 'streaming'].includes(m.status) && !!store.filChat(m.thread_id);
 }
+// Une panne des métadonnées optionnelles ne doit jamais couper le chat ordinaire.
+function lecture(store, fn, fallback) {
+  let db;
+  try {
+    if (!schema || !fs.existsSync(base(store))) return fallback;
+    db = new DatabaseSync(base(store), { readOnly: true });
+    db.exec('PRAGMA busy_timeout=50');
+    return fn(db);
+  } catch { return fallback; }
+  finally { try { db?.close(); } catch {} }
+}
 function battreRunner(store, maintenant = Date.now()) {
   avec(store, (db) => db.prepare('INSERT OR REPLACE INTO rag_runner VALUES (1,?)').run(maintenant));
 }
 function runnerCompatible(store, maintenant = Date.now()) {
-  if (!fs.existsSync(base(store))) return false;
-  return avec(store, (db) => {
+  return lecture(store, (db) => {
     const r = db.prepare('SELECT vu FROM rag_runner WHERE id=1').get();
     return !!r && maintenant >= r.vu && maintenant - r.vu <= PRESENCE;
-  });
+  }, false);
 }
 function initialiser(store, id, runId) {
   avec(store, (db) => db.prepare('INSERT OR IGNORE INTO rag_messages(id,run_id) VALUES (?,?)').run(id, runId));
@@ -57,20 +67,34 @@ function avertir(store, id, texte) {
     if (!l.includes(texte) && l.length < 20) db.prepare('UPDATE rag_messages SET avertissements=? WHERE id=?').run(JSON.stringify([...l, texte]), id);
   });
 }
-function vue(store, id, contenu = '') {
-  if (!schema || !fs.existsSync(base(store))) return null;
-  return avec(store, (db) => {
-    const m = db.prepare('SELECT * FROM rag_messages WHERE id=?').get(id);
-    if (!m) return null;
-    const sources = JSON.parse(m.sources), avertissements = JSON.parse(m.avertissements);
-    for (const [, repere] of contenu.matchAll(/\[(R[0-9]+)\]/g)) {
-      if (!sources.some((s) => s.repere === repere) && avertissements.length < 20) {
-        const texte = `Référence ${repere.slice(0, 80)} inconnue dans cette réponse.`;
-        if (!avertissements.includes(texte)) avertissements.push(texte);
+function vueLigne(m, contenu) {
+  const sources = JSON.parse(m.sources), avertissements = JSON.parse(m.avertissements);
+  for (const [, repere] of contenu.matchAll(/\[(R[0-9]+)\]/g)) {
+    if (!sources.some((s) => s.repere === repere) && avertissements.length < 20) {
+      const texte = `Référence ${repere.slice(0, 80)} inconnue dans cette réponse.`;
+      if (!avertissements.includes(texte)) avertissements.push(texte);
+    }
+  }
+  return schema.vue.parse({ version: 1, etat: sources.length ? (avertissements.length ? 'partiel' : 'disponible') : 'indisponible', avertissements, sources });
+}
+function vues(store, messages) {
+  const assistants = new Map(messages.filter((m) => m.role === 'assistant').map((m) => [m.id, m.content || '']));
+  if (!assistants.size) return new Map();
+  return lecture(store, (db) => {
+    const resultat = new Map(), ids = [...assistants.keys()];
+    for (let i = 0; i < ids.length; i += 500) {
+      const lot = ids.slice(i, i + 500);
+      const rows = db.prepare(`SELECT * FROM rag_messages WHERE id IN (${lot.map(() => '?').join(',')})`).all(...lot);
+      for (const row of rows) {
+        try { resultat.set(row.id, vueLigne(row, assistants.get(row.id))); }
+        catch { /* Une ligne invalide reste isolée des autres messages. */ }
       }
     }
-    return schema.vue.parse({ version: 1, etat: sources.length ? (avertissements.length ? 'partiel' : 'disponible') : 'indisponible', avertissements, sources });
-  });
+    return resultat;
+  }, new Map());
+}
+function vue(store, id, contenu = '') {
+  return vues(store, [{ id, role: 'assistant', content: contenu }]).get(id) || null;
 }
 function battement(store, corps, maintenant = Date.now()) {
   const b = schema.battement.parse(corps);
@@ -162,4 +186,4 @@ function adaptateur(store, messageId, { attendre = (ms) => new Promise((r) => se
     lire: ({ chemin }) => ({ sources: (vue(store, messageId)?.sources || []).filter((s) => s.chemin === chemin), lecture: 'extraits de la génération consultée' }),
   };
 }
-module.exports = { base, initialiser, vue, battement, battreRunner, runnerCompatible, creer, prendre, rendre, consulter, adaptateur, MESSAGES };
+module.exports = { base, initialiser, vue, vues, battement, battreRunner, runnerCompatible, creer, prendre, rendre, consulter, adaptateur, MESSAGES };

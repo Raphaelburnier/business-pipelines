@@ -9,6 +9,7 @@ const rag = require('../src/rag');
 const api = require('../src/api-chat');
 const { creerRouteurRag } = require('../src/api-rag');
 const signature = require('../src/signature-commandes');
+const { DatabaseSync } = require('node:sqlite');
 
 function bac(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rag-cockpit-'));
@@ -102,4 +103,33 @@ test('routes agent authentifiées, version inconnue refusée et secrets absents 
   await route(req, res, '/api/rag/agent/travail'); assert.equal(code, 400);
   assert.equal(JSON.stringify(corps).includes('jeton-synthetique'), false);
   req.body.version = 1; await route(req, res, '/api/rag/agent/travail'); assert.equal(code, 204);
+});
+test('une base RAG corrompue ne bloque ni lecture ni envoi du chat ordinaire', (t) => {
+  const { store, f } = bac(t);
+  fs.writeFileSync(rag.base(store), 'base illisible');
+  assert.ok(api.filDetaille(store, f.id));
+  assert.equal(api.ragDisponible(store), false);
+  assert.equal(api.poser(store, { contenu: 'Question ordinaire', par: 'test', plafondUsd: 10, cleSignature: null }).code, 202);
+});
+test('les lectures du fil et de la présence ne modifient pas les droits de la base', (t) => {
+  const { store, f } = bac(t);
+  rag.battreRunner(store);
+  fs.chmodSync(rag.base(store), 0o400);
+  assert.ok(api.filDetaille(store, f.id).messages.at(-1).rag);
+  assert.equal(api.ragDisponible(store), true);
+  assert.equal(fs.statSync(rag.base(store)).mode & 0o777, 0o400);
+});
+test('une métadonnée invalide reste isolée, seuls les messages assistant sont enrichis', (t) => {
+  const { store, f, m, runId } = bac(t);
+  const second = store.ajouterMessageChat({ threadId: f.id, role: 'assistant', status: 'queued' });
+  rag.initialiser(store, second.id, runId);
+  const user = store.filChat(f.id).messages.find((x) => x.role === 'user');
+  rag.initialiser(store, user.id, runId);
+  const db = new DatabaseSync(rag.base(store));
+  db.prepare('UPDATE rag_messages SET sources=? WHERE id=?').run('json invalide', m.id);
+  db.close();
+  const fil = api.filDetaille(store, f.id);
+  assert.equal(fil.messages.find((x) => x.id === m.id).rag, undefined);
+  assert.equal(fil.messages.find((x) => x.id === user.id).rag, undefined);
+  assert.ok(fil.messages.find((x) => x.id === second.id).rag);
 });
