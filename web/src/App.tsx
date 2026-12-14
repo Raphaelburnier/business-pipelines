@@ -35,6 +35,7 @@ const AIStudio = lazy(() => import("./ai-studio/AIStudio").then((module) => ({ d
 const TaskBoard = lazy(() => import("./TaskBoard").then((module) => ({ default: module.TaskBoard })));
 // Le graphe (React Flow) ne sert plus qu'à Système : il quitte le premier chargement.
 const Topologie = lazy(() => import("./topologie/Topologie").then((module) => ({ default: module.Topologie })));
+const Analytics = lazy(() => import("./analytics/Analytics").then((module) => ({ default: module.Analytics })));
 const Finance = lazy(() => import("./finance/Finance").then((module) => ({ default: module.Finance })));
 
 /** Lit la route après avoir remplacé une ancienne adresse par la nouvelle, sans entrée d'historique. */
@@ -184,6 +185,11 @@ function Coquille() {
           {route.type === "run" && <RunPipeline runId={route.runId} aller={naviguer} ouvrirActivite={ouvrirActivite} />}
           {route.type === "missions" && <Missions key={`${route.projetId}:${route.brouillonId}`} projetInitial={route.projetId} brouillonId={route.brouillonId} aller={naviguer} />}
           {route.type === "branches" && <Branches aller={naviguer} />}
+          {route.type === "analytics" && (
+            <Suspense fallback={<Chargement quoi="de l'analyse" />}>
+              <Analytics />
+            </Suspense>
+          )}
           {route.type === "finance" && (
             <Suspense fallback={<Chargement quoi="de Finance" />}>
               <Finance />
