@@ -159,6 +159,13 @@ module.exports = class CockpitTaches extends Plugin {
           // La note a encore changé entre la lecture et la vérification : sa prochaine
           // modification la renverra, et l'événement « changed » arrive déjà en général.
           console.warn(`cockpit-taches : ${r.erreur}`);
+          // Un renommage non confirmé garde son ancien chemin pour le prochain envoi.
+          if (ev.type === "note" && ev.ancienChemin) {
+            const avant = this.attente.get(ev.chemin);
+            if (!avant) this.attente.set(ev.chemin, { type: "note", ancienChemin: ev.ancienChemin });
+            else if (avant.type === "note" && !avant.ancienChemin) this.attente.set(ev.chemin, { ...avant, ancienChemin: ev.ancienChemin });
+            this.relancer(REBOND_MS);
+          }
         } else if (r) {
           console.warn(`cockpit-taches : ${ev.chemin} refusée par le cockpit : ${r.erreur}`);
         }
