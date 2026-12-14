@@ -25,7 +25,23 @@ export type StatutLivraison = z.infer<typeof cockpit.statutLivraison>;
 export type RunDetaille = z.infer<typeof cockpit.runDetaille>;
 /** Outils réellement vus dans les événements du moteur, ajoutés par l'API cockpit au détail. */
 export type EtapeAvecOutils = Etape & { outils: string[] };
-export type RunDetailleAvecOutils = Omit<RunDetaille, "etapes"> & { etapes: EtapeAvecOutils[] };
+/**
+ * Où un run en échec a bloqué, ajouté par l'API cockpit (src/echec-run.js). Déclaré ici tant
+ * que le moteur installé ne le décrit pas dans `runDetaille` : la CI du cockpit construit avec
+ * la branche par défaut du moteur, qui peut être plus ancienne.
+ */
+export interface EchecRun {
+  noeud: string | null;
+  agent: string | null;
+  runtime: string | null;
+  modele: string | null;
+  machine: string | null;
+  message: string;
+  le: string | null;
+  relancable: boolean;
+  motifNonRelancable?: string;
+}
+export type RunDetailleAvecOutils = Omit<RunDetaille, "etapes"> & { etapes: EtapeAvecOutils[]; echec?: EchecRun };
 export type Evenement = z.infer<typeof cockpit.evenement>;
 export type EtatProjet = z.infer<typeof cockpit.etatProjet>;
 export type ProjetTopologie = z.infer<typeof cockpit.projetTopologie>;

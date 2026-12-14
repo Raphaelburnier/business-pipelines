@@ -91,6 +91,8 @@ export interface Source {
   /** Le run associé est visible dès son admission, avant la fin du processus. */
   commande(id: string): Promise<Commande>;
   reprendreRun(id: string, waitId: string, reconnexionConfirmee?: boolean): Promise<{ id: string; statut: string }>;
+  /** Relance un run en échec depuis le nœud qui a échoué ; le serveur choisit le nœud. */
+  relancerRun(id: string): Promise<{ id: string; statut: string }>;
   /** « Demander au cockpit » : les fils, un fil, et poser une question (nouveau fil sans `filId`). */
   fils(): Promise<ListeFils>;
   fil(id: string): Promise<FilDetaille | null>;

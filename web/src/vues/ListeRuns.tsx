@@ -1,5 +1,6 @@
-// La liste des runs : un tableau trié (les actifs d'abord), filtrable par statut, projet et
-// texte. Les filtres vivent dans l'adresse (/run?statut=echecs&projet=…&q=…) : le retour
+// La liste des runs : le suivi des runs en cours et l'historique des runs terminés, rien
+// d'autre (aucun départ planifié ni lancement ici : ils vivent dans le Planning). Un tableau
+// trié (les actifs d'abord), filtrable par statut, projet et texte. Les filtres vivent dans l'adresse (/run?statut=echecs&projet=…&q=…) : le retour
 // depuis un run les retrouve, et l'accueil peut y mener déjà filtré.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bouton } from "../composants/Bouton";
@@ -17,15 +18,18 @@ import { Etat } from "../ui";
 /** Le nombre de runs lus : la même borne que l'activité du Planning. */
 export const RUNS_LUS = 100;
 
-export type GroupeStatut = "tous" | "en-cours" | "en-attente" | "echecs" | "termines";
+export type GroupeStatut = "tous" | "en-cours" | "termines" | "echecs";
 
+// Un run qui attend (quota, connexion, machine, décision) est encore en cours : il reprendra.
 export const GROUPES: ReadonlyArray<{ cle: GroupeStatut; libelle: string; statuts: ReadonlyArray<StatutRun> | null }> = [
   { cle: "tous", libelle: "Tous", statuts: null },
-  { cle: "en-cours", libelle: "En cours", statuts: ["queued", "running"] },
-  { cle: "en-attente", libelle: "En attente", statuts: ["paused", "waiting_approval", "waiting_quota", "waiting_auth", "waiting_machine", "waiting_freshness"] },
-  { cle: "echecs", libelle: "Échoués", statuts: ["failed"] },
-  { cle: "termines", libelle: "Terminés", statuts: ["succeeded", "cancelled"] },
+  { cle: "en-cours", libelle: "En cours", statuts: ["queued", "running", "paused", "waiting_approval", "waiting_quota", "waiting_auth", "waiting_machine", "waiting_freshness"] },
+  { cle: "termines", libelle: "Terminés", statuts: ["succeeded", "failed", "cancelled"] },
+  { cle: "echecs", libelle: "Dont échoués", statuts: ["failed"] },
 ];
+
+// Les anciennes adresses partagées : « en attente » fait désormais partie de « en cours ».
+const ANCIENS_GROUPES: Readonly<Record<string, GroupeStatut>> = { "en-attente": "en-cours" };
 
 export interface FiltreRuns {
   statut: GroupeStatut;
@@ -38,7 +42,8 @@ const FILTRE_VIDE: FiltreRuns = { statut: "tous", projet: "", texte: "" };
 
 export function lireFiltre(recherche: string): FiltreRuns {
   const p = new URLSearchParams(recherche);
-  const statut = p.get("statut");
+  const brut = p.get("statut") ?? "";
+  const statut = ANCIENS_GROUPES[brut] ?? brut;
   return {
     statut: GROUPES.some((g) => g.cle === statut) ? (statut as GroupeStatut) : "tous",
     projet: p.get("projet") ?? "",
@@ -70,6 +75,7 @@ export function filtrerRuns<R extends Pick<Run, "id" | "statut" | "projet" | "pi
   );
 }
 
+const rangStatut = (r: Pick<Run, "statut">): number => GROUPES.findIndex((g) => g.cle !== "tous" && dansGroupe(r, g.cle));
 const dureeRun = (r: Run, maintenant: number): number | null => (r.debut ? (r.fin ? Date.parse(r.fin) : maintenant) - Date.parse(r.debut) : null);
 const lienRun = (id: string) => `/run/${encodeURIComponent(id)}`;
 const dateLongue = (iso: string) => new Date(iso).toLocaleString("fr-CH", { timeZone: "Europe/Zurich", dateStyle: "medium", timeStyle: "short" });
@@ -113,7 +119,7 @@ export function ListeRuns({ aller, ouvrirActivite }: { aller: (href: string) => 
       cle: "statut",
       titre: "Statut",
       rendu: (r) => <Etat etat={r.statut} />,
-      tri: (a, b) => GROUPES.findIndex((g) => dansGroupe(a, g.cle) && g.cle !== "tous") - GROUPES.findIndex((g) => dansGroupe(b, g.cle) && g.cle !== "tous"),
+      tri: (a, b) => rangStatut(a) - rangStatut(b),
     },
     {
       cle: "pipeline",
@@ -236,12 +242,7 @@ export function ListeRuns({ aller, ouvrirActivite }: { aller: (href: string) => 
         <EtatVide
           icone="run"
           message="Aucun run enregistré"
-          detail="Un run démarre quand tu lances une mission ou qu'un départ planifié arrive à son heure."
-          action={
-            <Bouton variante="primaire" onClick={() => aller("/missions")}>
-              Lancer une mission
-            </Bouton>
-          }
+          detail="Un run apparaît ici dès qu'une tâche du Planning est lancée."
         />
       ) : (
         <Tableau
