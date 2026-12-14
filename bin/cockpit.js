@@ -348,8 +348,27 @@ const routesTaches = creerRouteurTaches({
   json,
   corpsAgent,
   erreurConfiguration: ERREUR_CONFIGURATION_CONSEILLER,
+  // Planning (module C) : lancement par le planificateur, sans choix de pipeline ni d'agents.
+  planning: {
+    store,
+    corpsJson,
+    origineAutorisee: (r) => acces.origineAutorisee(r.headers, PORTEE),
+    operateur: (qui) => require("../src/api-pull-requests").peutFusionner(qui, LIVRAISON_AUTORISES),
+    planificateur: require("../src/planificateur"),
+    planification: (magasin) => {
+      const roster = equipe.rosterAvecSecours(EQUIPE_ROSTER, EQUIPE_PROFILS);
+      const affectations = equipe.lireAffectations(EQUIPE_AFFECTATIONS);
+      const machines = api.machines(magasin);
+      return {
+        params: { projetsDir: PROJETS, roster, affectations, financeDisponible },
+        etat: plansMissions.etatPlanification({ store: magasin, machines, viaParMachine: VIA_PAR_MACHINE, roster, affectations }),
+        verifierBackend: plansMissions.verifierBackend({ viaParMachine: VIA_PAR_MACHINE, machines }),
+      };
+    },
+  },
 });
 const traiterRag = creerRouteurRag({ store, jetonSha256: CONSEILLER_JETON_SHA256, erreurConfiguration: ERREUR_CONFIGURATION_CONSEILLER, json, corpsAgent });
+routesTaches.demarrerReconciliation();
 
 
 
@@ -396,7 +415,7 @@ async function traiter(req, res) {
     if (await traiterConseiller(req, res, chemin, qui)) return undefined;
   }
   if (chemin === "/api/taches" || chemin.startsWith("/api/taches/")) {
-    if (await routesTaches.router(req, res, chemin)) return undefined;
+    if (await routesTaches.router(req, res, chemin, qui)) return undefined;
   }
   if ((await routesQuota.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
   if ((await routesLivraison.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
