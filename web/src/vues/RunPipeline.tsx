@@ -18,6 +18,7 @@ import { Icone } from "../icones";
 import type { RunDetailleAvecOutils } from "../types";
 import { Erreur, Etat } from "../ui";
 import { ControleRun } from "./ControleExecution";
+import { EchecRun } from "./EchecRun";
 import { ListeRuns } from "./ListeRuns";
 import { CorpsRun } from "./Panneau";
 import { Portrait } from "./Portrait";
@@ -639,6 +640,7 @@ function EnTete({ run, connus, catalogue, renomme }: { run: RunDetailleAvecOutil
         {connu && <span>{connu.projets.length ? `utilisé par ${connu.projets.join(", ")}` : "aucun projet"} · {connu.runs} run{connu.runs > 1 ? "s" : ""}</span>}
         <code title="Identifiant du run">{run.id}</code>
       </p>
+      <EchecRun key={`echec-${run.id}`} run={run} />
       {erreur && <Erreur>{erreur}</Erreur>}
       {catalogue && <Rattacher id={id} connu={connu} catalogue={catalogue} change={renomme} />}
     </section>

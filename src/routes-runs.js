@@ -69,6 +69,35 @@ async function traiter(req, res, chemin, qui, c) {
     } catch (err) { return json(res, 409, { erreur: err.message }); }
   }
 
+  // Relancer un run en échec depuis le nœud qui a échoué : même run, même branche, le dépôt
+  // revient au checkpoint d'avant ce nœud et les étapes amont gardent leurs sorties. Le nœud
+  // vient du moteur, jamais du navigateur : le corps ne peut pas choisir où repartir.
+  const relancerRun = req.method === "POST" && chemin.match(/^\/api\/runs\/([^/]+)\/relancer$/);
+  if (relancerRun) {
+    if (!acces.origineAutorisee(req.headers, PORTEE)) return json(res, 403, { erreur: "origine refusée : cette écriture ne vient pas du cockpit" });
+    if (!apiPullRequests.peutFusionner(qui, LIVRAISON_AUTORISES)) return json(res, 403, { erreur: "Relance réservée à l’opérateur" });
+    const s = store();
+    if (!s) return json(res, 503, { erreur: "event store indisponible" });
+    const demande = await corpsJson(req, res);
+    if (demande === null) return undefined;
+    let runId;
+    try { runId = decodeURIComponent(relancerRun[1]); }
+    catch { return json(res, 400, { erreur: "identifiant de run invalide" }); }
+    const run = s.run(runId);
+    if (!run) return json(res, 404, { erreur: "Run inconnu" });
+    const echecRun = require("./echec-run");
+    if (!echecRun.relanceDisponible(s)) return json(res, 503, { erreur: "Le moteur installé ne connaît pas encore la relance depuis un nœud." });
+    const echec = echecRun.detailEchec(s, run, s.evenements({ runId }));
+    if (!echec) return json(res, 409, { erreur: `relance refusée : le run est ${run.status}, seul un run en échec se relance` });
+    if (!echec.noeud) return json(res, 409, { erreur: echec.motifNonRelancable });
+    try {
+      const commande = s.demanderRelance({ runId, depuis: echec.noeud, par: qui.par, canal: qui.canal });
+      return json(res, 202, { commande: { id: commande.id, statut: commande.status }, depuis: echec.noeud });
+    } catch (err) {
+      return json(res, err.code === "RELANCE_REFUSEE" ? 409 : 400, { erreur: err.message });
+    }
+  }
+
   // La première action de phase 5 : lancer un pipeline attaché à un projet. Le cockpit
   // n'exécute rien et ne reçoit aucune clé de modèle ; il dépose une commande signée dans
   // l'event store, que le service runner consomme dans un autre conteneur.
