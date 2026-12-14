@@ -57,14 +57,26 @@ module.exports = class CockpitTaches extends Plugin {
       if (estTache(cache)) this.planifier(fichier.path, { type: "note" });
       else if (this.taches.has(fichier.path)) this.planifier(fichier.path, { type: "retrait" });
     }));
+    // Une note renommée n'entre dans `this.taches` qu'à la confirmation du NAS. D'ici là, le NAS
+    // la connaît encore sous son chemin d'origine, gardé dans `ancienChemin` de l'événement en
+    // attente : un second renommage ou une suppression doit partir de ce chemin-là.
     this.registerEvent(this.app.vault.on("delete", (fichier) => {
-      if (this.taches.has(fichier.path)) this.planifier(fichier.path, { type: "retrait" });
+      const enAttente = this.attente.get(fichier.path);
+      if (enAttente && enAttente.ancienChemin) {
+        this.attente.delete(fichier.path);
+        this.planifier(enAttente.ancienChemin, { type: "retrait" });
+      } else if (this.taches.has(fichier.path)) this.planifier(fichier.path, { type: "retrait" });
+      else this.attente.delete(fichier.path);
     }));
     this.registerEvent(this.app.vault.on("rename", (fichier, ancien) => {
-      if (!(fichier instanceof TFile) || !this.taches.has(ancien)) return;
+      if (!(fichier instanceof TFile)) return;
+      const enAttente = this.attente.get(ancien);
+      const connue = this.taches.has(ancien);
+      if (!connue && !(enAttente && enAttente.type === "note")) return;
+      const origine = (enAttente && enAttente.ancienChemin) || (connue ? ancien : null);
       this.taches.delete(ancien);
       this.attente.delete(ancien);
-      this.planifier(fichier.path, { type: "note", ancienChemin: ancien });
+      this.planifier(fichier.path, origine ? { type: "note", ancienChemin: origine } : { type: "note" });
     }));
   }
 
