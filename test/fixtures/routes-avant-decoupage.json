@@ -1873,7 +1873,8 @@
       "coutEquivalentUsd": "number",
       "depuis": "string",
       "plafondUsd": "number"
-     }
+     },
+     "ragDisponible": "boolean"
     }
    }
   },

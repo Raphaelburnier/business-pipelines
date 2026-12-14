@@ -45,7 +45,7 @@ export function chatMaquette(maintenant: () => number) {
   const vue = (b: Brouillon): FilDetaille => {
     const messages = b.messages.map(({ demandeLe, ...m }) => {
       if (m.role !== "assistant" || demandeLe === undefined) return m;
-      const reponse = REPONSES[m.agent ?? "cockpit"];
+      const reponse = m.rag ? 'Le run attend une décision humaine. La procédure exige de reprendre depuis le cockpit après cette décision. [R1]' : REPONSES[m.agent ?? "cockpit"];
       const ecoule = maintenant() - demandeLe;
       if (ecoule < 800) return { ...m, statut: "queued" as const };
       const fin = 800 + reponse.length * 12;
@@ -56,7 +56,7 @@ export function chatMaquette(maintenant: () => number) {
     return { ...b.fil, dernierMessage: messages.at(-1)?.contenu ?? null, messages };
   };
 
-  const poser = async (contenu: string, filId: string | null = null, agent: AgentChat = "cockpit"): Promise<FilDetaille> => {
+  const poser = async (contenu: string, filId: string | null = null, agent: AgentChat = "cockpit", documentation?: { mode: "rag"; runId: string }): Promise<FilDetaille> => {
     const t = maintenant();
     let b = filId ? fils.find((f) => f.fil.id === filId) : undefined;
     if (!b) {
@@ -69,11 +69,16 @@ export function chatMaquette(maintenant: () => number) {
       { id: `${b.fil.id}-${n + 1}`, role: "assistant", contenu: "", statut: "queued", creeLe: iso(t), termineLe: null, coutEquivalentUsd: 0, agent, actions: [], demandeLe: t }
     );
     b.fil.majLe = iso(t);
+    if (documentation) b.messages[b.messages.length - 1]!.rag = { version: 1, etat: 'disponible', avertissements: [], sources: [{
+      repere: 'R1', id_note: 'agentic-os:reprise.md', vault: 'agentic-os', chemin: 'reprise.md', titre: 'Reprendre un run', theme: '11-agentic-os', section: 'Décision',
+      ligne_debut: 3, ligne_fin: 6, generation: 'maquette', indexe_le: iso(t), origine: 'recherche', ouvrir: 'obsidian://open?vault=Agentic+OS&file=reprise.md', extrait: 'La décision est prise par l’opérateur depuis le cockpit.',
+    }] };
     return vue(b);
   };
 
   return {
     fils: async (): Promise<ListeFils> => ({
+      ragDisponible: true,
       fils: fils.map((b) => {
         const { messages: _m, ...fil } = vue(b);
         return fil;
