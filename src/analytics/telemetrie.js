@@ -498,16 +498,17 @@ function liste(v, champ) {
 
 function validerDemande(brut) {
   if (!brut || typeof brut !== "object") throw new RefusRequete("demande absente");
+  const propre = (obj, cle) => typeof cle === "string" && Object.hasOwn(obj, cle);
   const table = brut.table || "execution";
+  if (!propre(TABLES, table)) throw new RefusRequete(`table inconnue : ${String(table).slice(0, 40)}`);
   const t = TABLES[table];
-  if (!t) throw new RefusRequete(`table inconnue : ${String(table).slice(0, 40)}`);
-  if (!t.metriques[brut.metrique]) throw new RefusRequete(`métrique inconnue pour ${table} : ${String(brut.metrique).slice(0, 40)}`);
+  if (!propre(t.metriques, brut.metrique)) throw new RefusRequete(`métrique inconnue pour ${table} : ${String(brut.metrique).slice(0, 40)}`);
   for (const champ of ["x", "serie"]) {
-    if (brut[champ] !== undefined && brut[champ] !== null && !t.dimensions[brut[champ]]) throw new RefusRequete(`dimension inconnue : ${String(brut[champ]).slice(0, 40)}`);
+    if (brut[champ] !== undefined && brut[champ] !== null && !propre(t.dimensions, brut[champ])) throw new RefusRequete(`dimension inconnue : ${String(brut[champ]).slice(0, 40)}`);
   }
   if (brut.serie === "temps") throw new RefusRequete("le temps ne peut servir que d'axe X");
   const periode = brut.periode || "7j";
-  if (!(periode in PERIODES)) throw new RefusRequete(`période inconnue : ${String(periode).slice(0, 10)}`);
+  if (!propre(PERIODES, periode)) throw new RefusRequete(`période inconnue : ${String(periode).slice(0, 10)}`);
   const f = brut.filtres || {};
   const filtres = {};
   for (const cle of Object.keys(f)) {
