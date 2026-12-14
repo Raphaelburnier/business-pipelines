@@ -127,6 +127,7 @@ function run(store, runId) {
   }));
   const mission = contratMission ? require("agent-orchestrator/src/mission").vue(contratMission) : null;
   const escalades = escaladesDuRun(derniers, brut.status);
+  const echec = require("./echec-run").detailEchec(store, brut, derniers);
   return {
     ...ligneRun(store, brut),
     ...(mission ? { mission } : {}),
@@ -136,6 +137,8 @@ function run(store, runId) {
     approbations: store.approbationsEnAttente(runId).map(resumerApprobation),
     revues: revues.vueRevues(derniers, arbreCourant(store, runId, derniers)),
     ...(escalades.length ? { escalades } : {}),
+    // Où le run a bloqué et pourquoi, avec la possibilité de le relancer depuis ce nœud.
+    ...(echec ? { echec } : {}),
     dernierEvenementId: derniers.length ? derniers[derniers.length - 1].id : 0,
   };
 }

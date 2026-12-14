@@ -64,7 +64,7 @@ async function jusqua(condition, detail, plafond = 15000) {
   throw new Error(`Attente expirée : ${typeof detail === "function" ? detail() : detail}`);
 }
 
-function fixture({ avecApprobation = false } = {}) {
+function fixture({ avecApprobation = false, echecUneFois = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "command-run-"));
   const registre = path.join(dir, "registre");
   const definition = path.join(registre, "pipelines/diagnostic/v1");
@@ -76,7 +76,9 @@ function fixture({ avecApprobation = false } = {}) {
     nodes: [
       { id: "preparer", type: "script", runsOn: "nas", run: process.execPath, args: ["-e", 'const fs=require("fs");const n=Number(fs.existsSync("compteur.txt")?fs.readFileSync("compteur.txt","utf8"):0);fs.writeFileSync("compteur.txt",String(n+1));fs.writeFileSync("actions.json","[]");'] },
       ...(avecApprobation ? [{ id: "accord", type: "approval", actions: "actions.json" }] : []),
-      { id: "terminer", type: "script", runsOn: "nas", run: process.execPath, args: ["-e", 'const fs=require("fs");if(fs.existsSync("reprendre.txt"))fs.writeFileSync("fini.txt","ok");else setTimeout(()=>fs.writeFileSync("fini.txt","ok"),30000);'] },
+      { id: "terminer", type: "script", runsOn: "nas", run: process.execPath, args: ["-e", echecUneFois
+        ? 'const fs=require("fs");if(!fs.existsSync("reparer.txt")){console.error("tests rouges");process.exit(3);}fs.writeFileSync("fini.txt","ok");'
+        : 'const fs=require("fs");if(fs.existsSync("reprendre.txt"))fs.writeFileSync("fini.txt","ok");else setTimeout(()=>fs.writeFileSync("fini.txt","ok"),30000);'] },
     ], edges: avecApprobation
       ? [{ from: "preparer", to: "accord" }, { from: "accord", to: "terminer", on: "approved" }]
       : [{ from: "preparer", to: "terminer" }],
@@ -218,6 +220,31 @@ test("une erreur de préparation refuse la commande et laisse le run lié en éc
     // La raison est l'erreur écrite par le moteur (run.finished), pas le code de sortie.
     assert.match(refusee.resultat.raison, /git clone .*depot-inexistant\.git/);
     assert.equal(f.store.runs().length, 1);
+  } finally { await f.fermer(); }
+});
+
+test("un run en échec repart de son nœud en échec sans rejouer les étapes amont", { skip: !require("agent-orchestrator/packages/schemas/commandes").KINDS.includes("run.rerun") && "moteur sans run.rerun" }, async () => {
+  const f = fixture({ echecUneFois: true });
+  try {
+    const lancement = f.store.creerCommande({ kind: "run.start", payload: { projectId: "demo", llmOverrides: { "*": { via: "claude", model: "sonnet" } } }, par: "recette" });
+    const runner = f.runner();
+    await jusqua(() => ["done", "refused"].includes(f.store.commande(lancement.id).status), () => runner.sortie);
+    const runId = f.store.commande(lancement.id).run_id;
+    assert.equal(f.store.run(runId).status, "failed", runner.sortie);
+    const { detailEchec } = require("../src/echec-run");
+    const echec = detailEchec(f.store, f.store.run(runId), f.store.evenements({ runId }));
+    assert.equal(echec.noeud, "terminer");
+    assert.equal(echec.relancable, true);
+    const espace = path.join(f.env.OUTPUT_ROOT, "demo", runId);
+    assert.equal(fs.readFileSync(path.join(espace, "compteur.txt"), "utf8"), "1");
+    fs.writeFileSync(path.join(espace, "reparer.txt"), "ok");
+    const relance = f.store.demanderRelance({ runId, depuis: "terminer", par: "recette" });
+    await jusqua(() => ["done", "refused"].includes(f.store.commande(relance.id).status), () => runner.sortie);
+    assert.equal(f.store.commande(relance.id).status, "done", runner.sortie);
+    assert.equal(f.store.run(runId).status, "succeeded", runner.sortie);
+    assert.equal(f.store.runs().length, 1, "la relance reprend le même run");
+    assert.equal(fs.readFileSync(path.join(espace, "compteur.txt"), "utf8"), "1", "l'étape amont n'est pas rejouée");
+    assert.equal(fs.readFileSync(path.join(espace, "fini.txt"), "utf8"), "ok");
   } finally { await f.fermer(); }
 });
 

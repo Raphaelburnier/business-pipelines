@@ -137,6 +137,9 @@ export function sourceApi(): Source {
     async reprendreRun(id, waitId, reconnexionConfirmee = false) {
       return (await ecrire<{ commande: { id: string; statut: string } }>(`/api/runs/${encodeURIComponent(id)}/reprise`, { waitId, reconnexionConfirmee })).commande;
     },
+    async relancerRun(id) {
+      return (await ecrire<{ commande: { id: string; statut: string } }>(`/api/runs/${encodeURIComponent(id)}/relancer`, {})).commande;
+    },
     livraison: () => lire<ReponseLivraison>("/api/livraison"),
     async livrer(cible) {
       const reponse = await ecrire<{ commande: { id: string; statut: string } }>("/api/livraisons", cible);
