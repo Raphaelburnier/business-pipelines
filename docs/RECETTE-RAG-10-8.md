@@ -25,6 +25,6 @@ L’explorateur HTML ajoute des filtres par vault, type de fiche, statut et phas
 - Trois recherches supplémentaires retrouvent l’accueil des lots, la recette restante de 10.4 et les chiffres du lot 18.
 - Les trois anciennes recettes et la parité CLI/MCP passent sur un serveur de recette redémarré. Les clients MCP déjà ouverts doivent recharger le serveur pour adopter le nouveau classement.
 
-Le code local est conservé dans un livrable séparé de la documentation privée. Son manifeste SHA-256 vaut `bcef90ec3d022b1cf5de06a887b836906ae8010c685819fc425f89f283d0349e`. L’archive de code vaut `c02741d405b36ba090b8c3c88db464170d187889cee0ea4088aef1885aff68d4`. Ces identifiants permettent de retrouver le code réellement testé, même si le projet local RAG n’est pas un dépôt distant.
+Le code local est conservé dans un livrable séparé de la documentation privée. Son manifeste SHA-256 vaut `411428bdf0120d0c07dde335cb21f39300d41869914e58991eb5e53c249126ca`. L’archive de code vaut `861b391f05dff874a2489863599aa33906db17e3593954eef85abc30d1f75fd7`. Ces identifiants permettent de retrouver le code réellement testé, même si le projet local RAG n’est pas un dépôt distant.
 
 Les contrôles portent sur la récupération et le rendu. La fidélité d’une réponse de modèle et la recette après livraison restent à valider dans 10.7. Aucune livraison NAS n’est effectuée par cette cartographie.
