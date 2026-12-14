@@ -1,0 +1,273 @@
+# Spec : Planning piloté par le vault Agentic OS, page Run et relance depuis l'échec
+
+Statut : proposition, à valider avant tout code. Date : 2026-12-14.
+
+## Résumé
+
+- Objectif : les tâches du Planning viennent des notes taguées du vault Obsidian « Agentic OS ».
+  Elles ne viennent plus de `feuille.json`, ni de tâches créées à la main ou par un LLM dans le
+  cockpit. Un run ne part que d'une note qui existe, et son objectif est le texte de la note. La
+  page Run ne montre que l'historique et les runs en cours ; un échec indique l'étape, l'agent et
+  l'erreur, avec une action « Relancer depuis le blocage ».
+- Constats qui changent le design :
+  - Sous WSL, `fs.watch` ne reçoit aucun événement sur `/mnt/c`, que l'écriture vienne de WSL ou
+    de Windows (sonde du 2026-12-14). La surveillance se fait donc par relecture périodique.
+  - Le vault Agentic OS n'est pas un dépôt git, alors que le pont vault actuel en exige un.
+  - Le moteur sait déjà relancer un run depuis un nœud en gardant les checkpoints
+    (`orch --run-id <id> --depuis <nœud>`), mais aucune commande du cockpit ne s'en sert.
+- Découpage : quatre modules livrés dans cet ordre : A, puis B, puis C, puis D.
+- Prochaine étape : validation de cette spec par Raphaël, puis module A.
+
+## Carte des modules
+
+| Module | Responsabilité | Dépend de | Dépôts |
+| --- | --- | --- | --- |
+| `run-echec-relance` (A) | Page Run : historique et en cours, détail de l'échec, relance depuis le nœud en échec | aucun | business-pipelines, agent-orchestrator |
+| `taches-vault-sync` (B) | Lecture des notes taguées sur le PC, instantané sur le NAS, réécriture des champs du cockpit dans les notes | aucun | business-pipelines |
+| `planning-vault` (C) | Page Planning branchée sur B : statuts, glisser-déposer, lancement fail-closed, retrait du choix de pipeline et de « Planifier un run » | B | business-pipelines |
+| `migration-feuille` (D) | Conversion des étapes ouvertes de `feuille.json` en notes, gel de la feuille, mise à jour des règles des agents | B, C | business-pipelines, agent-registry, vault |
+
+Le module A est indépendant et peut partir dès la validation.
+
+## Module B : `taches-vault-sync`
+
+### Identification d'une tâche
+
+Une note est une tâche si son frontmatter porte le tag `cockpit/tache`. Le dossier par défaut
+est `Tâches/` à la racine du vault, mais seul le tag fait foi : une note taguée ailleurs compte
+aussi, et une note sans le tag est ignorée, même si elle est rangée dans `Tâches/`.
+
+Format proposé (contrat, à valider) :
+
+```yaml
+---
+tags: [cockpit/tache]
+id: T-0042            # stable, unique ; posé par le cockpit à la première lecture s'il manque
+projet: business-pipelines
+priorite: 30          # ordre du Planning ; plus petit = plus haut
+depend: [T-0040]      # optionnel
+fichiers: [src/x.js]  # optionnel, sert à la sensibilité et au dépôt cible
+criteres:             # optionnel, critères d'acceptation recopiés dans la mission
+  - Les tests serveur passent
+recette: true         # optionnel, défaut true : une recette humaine suit la fusion
+# Champs écrits par le cockpit, à ne pas éditer à la main :
+statut: a-faire       # a-faire | en-cours | fait
+phase:                # si en-cours : developpement | fusion-attendue | recette-attendue | bloque
+run:                  # dernier runId
+pr:                   # numéro de PR
+---
+# Titre de la tâche
+
+Corps de la note = objectif du run, envoyé tel quel à la mission.
+```
+
+### Propriété des champs (règle de conflit)
+
+| Champs | Qui écrit | Conflit |
+| --- | --- | --- |
+| titre, corps, `projet`, `depend`, `fichiers`, `criteres`, `recette` | humain dans Obsidian | le cockpit ne les écrit jamais |
+| `statut`, `phase`, `run`, `pr` | cockpit | une modification à la main est lue et affichée, puis signalée comme « modifiée hors cockpit » |
+| `priorite` | les deux (glisser-déposer ou Obsidian) | la dernière écriture gagne |
+| `id` | cockpit, une seule fois | jamais réécrit |
+
+Le cockpit n'écrit que dans le frontmatter et ne touche jamais au corps de la note.
+
+### Synchronisation
+
+- Agent PC `bin/taches-vault-pc.js`, service systemd utilisateur comme `conseiller-pc`, avec le
+  même jeton et la même URL de cockpit. Le vault est donné par `TACHES_VAULT` dans `.env`.
+- Toutes les 2 s, il relit le `mtime` et la taille des `.md` du vault. Une note qui change est
+  relue et hachée en sha256. Si au moins une note a changé, il envoie un instantané complet ;
+  sinon, un battement toutes les 30 s.
+  - `PUT /api/taches/vault` avec le corps
+    `{ genereA, notes: [{ id, chemin, empreinte, frontmatter, titre, objectif }] }`.
+  - Le NAS remplace l'instantané dans une transaction (table `taches_vault`), puis émet
+    l'événement `taches.maj` sur le flux SSE existant. Le navigateur se met à jour sans
+    recharger.
+- Réécriture : le NAS met en file `taches_ecritures { seq, id, empreinteAttendue, champs }`.
+  - L'agent PC lit la file par `GET /api/taches/vault/ecritures?apres=<seq>` à chaque tour.
+  - Il n'applique une écriture que si l'empreinte actuelle de la note est égale à
+    `empreinteAttendue`. Il répond ensuite par `POST /api/taches/vault/ecritures/:seq` avec
+    `{ ok | conflit | absente }`.
+  - En cas de conflit, le cockpit relit l'instantané suivant et recalcule l'écriture. Il ne
+    force jamais.
+- Écriture atomique : fichier temporaire dans le même dossier, puis renommage. Obsidian et
+  OneDrive voient un seul changement.
+- Délai visé entre une modification dans Obsidian et son affichage dans le cockpit : 5 s au plus
+  quand le PC est allumé.
+
+## Module C : `planning-vault`
+
+### Affichage
+
+| Pastille | Condition |
+| --- | --- |
+| 🟢 Terminé | `statut: fait` |
+| 🟠 En cours, développement | run actif (running ou attente) |
+| 🟠 En cours, fusion attendue | run réussi, PR ouverte |
+| 🟠 En cours, recette attendue | PR fusionnée et `recette: true` |
+| 🟠 En cours, bloqué | dernier run en échec ; lien vers la page Run et sa relance |
+| ⚪ Pas commencé | `statut: a-faire` |
+
+Les phases « développement » et « bloqué » s'ajoutent aux deux sous-états demandés. Sans elles,
+une tâche dont le run tourne ou a échoué n'aurait pas de libellé juste.
+
+### Transitions automatiques (écrites par le cockpit dans la note)
+
+- Lancement : `en-cours` et `developpement`, `run` renseigné.
+- Run réussi et PR ouverte : `fusion-attendue`, `pr` renseigné.
+- PR fusionnée (le publieur la voit dans `etat/pull-requests.json`) : `recette-attendue`, ou
+  `fait` si `recette: false`.
+- Recette : bouton « Recette validée » du cockpit, qui exige l'identité Tailscale, puis `fait`.
+- Run en échec : `bloque`. Une relance réussie (module A) reprend la suite normale.
+
+### Glisser-déposer
+
+La liste est triée par `priorite`. Un déplacement réécrit la `priorite` des notes touchées, avec
+des pas de 10 pour limiter les réécritures. L'interface est optimiste et revient en arrière si
+l'écriture échoue.
+
+### Lancement fail-closed
+
+`POST /api/taches/:id/lancer { empreinte }` refuse (409, motif explicite) si l'une de ces
+conditions est vraie :
+
+- le dernier battement du PC date de plus de 2 minutes, donc le cockpit ne sait pas si la note
+  existe encore ;
+- la note est absente de l'instantané, ou n'a plus le tag ;
+- l'empreinte diffère de celle affichée dans le navigateur, donc la note a changé depuis ;
+- le corps est vide, ou une tâche de `depend` n'est pas `fait` ;
+- un run est déjà actif pour cette tâche ;
+- le planificateur ne trouve pas de pipeline unique et sain pour le projet.
+
+Il n'y a plus de choix manuel du pipeline : le planificateur prend le pipeline par défaut de la
+nature du projet, comme aujourd'hui sans choix.
+
+La mission enregistre `source: { type: "vault", id, empreinte }`. Le runner revérifie au départ
+de la commande que la note existe toujours avec la même empreinte, sinon il refuse le départ.
+Le runner ne relit pas `feuille.json`.
+
+### Retraits
+
+- Le formulaire « Planifier un run » du Calendrier, les boutons « Planifier » d'une tâche et le
+  panneau Planifier multi-dépôts de `TaskBoard.tsx`.
+- Le choix des agents par rôle (`AgentsAttribution`) et le menu Pipeline.
+- La création de tâches hors du vault : il n'y a plus d'objectifs d'atelier pour les tâches
+  système.
+- Les départs déjà programmés dans `atelier_goals` partent comme prévu, mais on ne peut plus en
+  créer. L'onglet Calendrier devient une vue en lecture seule, puis disparaît quand il est vide.
+
+## Module A : `run-echec-relance`
+
+### Liste
+
+La page Run affiche deux sections :
+
+- « En cours » : running, waiting_quota, waiting_auth, waiting_freshness, waiting_machine et
+  waiting_approval ;
+- « Terminés » : succeeded, failed et cancelled.
+
+Aucun run planifié n'y apparaît.
+
+### Détail de l'échec
+
+`GET /api/runs/:id` expose un champ `echec : { noeud, agent, runtime, modele, message, a }`.
+Il est tiré de l'événement de fin du nœud en échec et de `run.finished.payload.error`. Le
+message garde 2 000 caractères au plus et passe par le masquage de secrets du cockpit, à
+vérifier pendant le module. Le détail du run affiche un encadré en tête : « Bloqué à l'étape X
+(agent Y) » suivi du message.
+
+### Relancer depuis le blocage
+
+- Nouvelle commande durable `run.rerun { runId, depuis }`. Le champ est optionnel dans
+  `packages/schemas/commandes.js` du moteur ; le runner la traduit en
+  `orch projet … --run-id <id> --depuis <nœud>`.
+- `--depuis` restaure le dépôt au checkpoint d'avant le nœud. Il garde les sorties des étapes
+  amont validées et ne refait que le nœud en échec et ses descendants.
+- Route `POST /api/runs/:id/relancer`, avec identité Tailscale obligatoire. Elle refuse si :
+  - le run n'est pas `failed` ;
+  - aucun nœud en échec n'est identifié ;
+  - l'empreinte du pipeline ou de la spec a changé ;
+  - une autre commande est déjà active sur ce run.
+- C'est le même run qui reprend : même `runId` et même branche `run/<id>`. La tâche du Planning
+  repasse en `developpement`.
+
+## Module D : `migration-feuille`
+
+- Le script `bin/feuille-vers-vault.js` crée une note par étape `a-faire` ou `en-cours` de
+  `feuille.json`, avec son cadrage (critères, dépendances, fichiers) et son suivi.
+  - Il tourne d'abord à blanc et liste ce qu'il écrirait.
+  - Il n'écrit qu'après accord.
+- `feuille.json` et l'archive restent en lecture seule, comme historique. `valider-feuille` reste
+  dans `npm test` tant que la feuille existe.
+- Les règles qui désignent `feuille.json` comme suivi partagé changent en même temps :
+  - `shared/AGENTS.md` d'agent-registry ;
+  - le skill `agentic-os` ;
+  - `docs/SPEC-cadrage-lots.md` ;
+  - la note « Missions et TaskBoard » du vault.
+
+  Ces fichiers sont des règles d'agents, donc ces changements exigent une fusion explicite.
+
+## Commandes
+
+```bash
+npm test                          # suites serveur (business-pipelines)
+npm run web:test                  # tsc + vitest du front
+node test/echec-run.test.js       # hors npm test aujourd'hui, à y ajouter (module A)
+(cd ../agent-orchestrator && npm test)   # moteur, pour run.rerun
+```
+
+## Tests prévus
+
+- B : relecture périodique, avec ajout, modification, suppression et perte du tag ; écriture
+  conditionnelle avec conflit d'empreinte ; écriture atomique ; remplacement transactionnel de
+  l'instantané.
+- C :
+  - les six refus du lancement ;
+  - les transitions de statut à partir d'événements de run et de PR simulés ;
+  - le tri et la réécriture des priorités ;
+  - l'absence des contrôles retirés, dans les tests vitest et e2e maquette.
+- A :
+  - l'extraction de `echec` ;
+  - les quatre refus de la relance ;
+  - un test moteur qui part d'un run `failed`, relance avec `--depuis`, conserve les sorties
+    amont et repasse le nœud.
+
+## Limites
+
+- Toujours :
+  - lecture seule du corps des notes ;
+  - écriture conditionnelle par empreinte ;
+  - refus quand l'état du vault est inconnu.
+- Demander d'abord :
+  - nouvelle dépendance npm (aucune prévue : la relecture n'a pas besoin de chokidar) ;
+  - changement de schéma partagé du moteur ;
+  - exécution de la migration D ;
+  - modification des règles des agents.
+- Jamais :
+  - un lancement sans note ;
+  - une écriture dans le corps d'une note ;
+  - une suppression de note par le cockpit ;
+  - un chemin personnel ou une donnée privée dans ce dépôt public.
+
+## Critères de réussite
+
+1. Une note taguée créée dans Obsidian apparaît dans le Planning en 5 s au plus, PC allumé.
+2. Un glisser-déposer change `priorite` dans les notes concernées.
+3. Un lancement est refusé avec un motif lisible :
+   - si la note est supprimée ou modifiée après affichage ;
+   - si le PC ne donne plus de battement.
+4. L'objectif de la mission est mot pour mot le corps de la note.
+5. Les statuts suivent un run de bout en bout, de développement jusqu'à Terminé.
+6. Un run en échec affiche son nœud, son agent et son erreur. « Relancer depuis le blocage »
+   rejoue ce nœud sans refaire les étapes amont.
+7. La page Run ne montre plus que l'historique et les runs en cours.
+
+## Questions ouvertes
+
+1. Dossier et tag : `Tâches/` et `cockpit/tache` conviennent-ils ?
+2. Migration D : convertir les étapes ouvertes de `feuille.json` en notes, ou repartir d'un
+   Planning vide et ne garder la feuille que comme historique ?
+3. Recette : `recette: true` par défaut, ou `false` par défaut avec la clôture à la fusion ?
+4. Calendrier : le garder en lecture seule jusqu'à épuisement (proposé), ou le retirer tout de
+   suite et annuler les départs programmés ?
