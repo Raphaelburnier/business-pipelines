@@ -121,6 +121,25 @@ Trois pièces :
    - L'écriture est atomique (fichier temporaire, puis renommage). Elle ne touche que le
      frontmatter. Le plugin voit cette modification et la renvoie, ce qui confirme l'écriture.
 
+### Précisions d'implémentation (PR #379, à valider)
+
+Le code du module B s'écarte de la description ci-dessus sur trois points :
+
+1. Routes du NAS sans `:id` : une note qui n'a pas encore d'id ne peut pas être désignée par
+   lui. Les routes sont `PUT /api/taches/vault/notes { note }` (id facultatif, posé par le NAS)
+   et `DELETE /api/taches/vault/notes { chemin }`. `PUT /api/taches/vault { notes }`,
+   `GET …/ecritures` et `POST …/ecritures/:seq { resultat }` restent comme prévu.
+2. Le navigateur suit `GET /api/taches/flux`, un flux SSE propre aux tâches, et non le flux du
+   moteur. Ce dernier relit l'event store : y écrire `taches.maj` demanderait un changement de
+   schéma du moteur. Le cockpit prévient en mémoire les navigateurs ouverts, sans sondage.
+3. Le plugin envoie `{ chemin, empreinte, frontmatter }`. L'agent PC relit le fichier,
+   vérifie l'empreinte et calcule lui-même `titre` (premier `# …`) et `objectif` (le reste du
+   corps). Une requête forgée sur le port local ne fait donc pas entrer de tâche absente du
+   disque.
+
+Sonde du 2026-12-14 : le relais localhost de WSL fonctionne (adresse source vue : 127.0.0.1),
+le dossier d'échange de repli n'est pas nécessaire.
+
 Délai visé entre une modification dans Obsidian et son affichage dans le cockpit : 3 s au plus.
 Sans changement, il n'y a aucun trafic. Limite : une note modifiée hors d'Obsidian (agent,
 OneDrive depuis le téléphone) n'est vue qu'à la prochaine ouverture d'Obsidian ou au contrôle
