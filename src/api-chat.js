@@ -5,6 +5,9 @@
 // `chat.respond`, que le runner du NAS consomme avec sa propre clé.
 
 const signature = require("./signature-commandes");
+const rag = require("./rag");
+const { chat } = require("agent-orchestrator");
+const ragDisponible = (store) => chat.RAG_VERSION === 1 && process.env.COCKPIT_RAG !== "0" && rag.runnerCompatible(store);
 
 // Une question plus longue relève d'un document, pas d'un chat.
 const LONGUEUR_MAX = 4000;
@@ -61,7 +64,12 @@ function listeFils(store, { plafondUsd, modele, agents = [{ id: "cockpit", nom: 
 
 function filDetaille(store, id) {
   const f = store.filChat(id);
-  return f ? { ...fil(f), messages: f.messages.map(message) } : null;
+  if (!f) return null;
+  const documents = rag.vues(store, f.messages);
+  return { ...fil(f), messages: f.messages.map((m) => {
+    const resultat = message(m), documentation = documents.get(m.id);
+    return documentation ? { ...resultat, rag: documentation } : resultat;
+  }) };
 }
 
 /**
@@ -74,7 +82,10 @@ function filDetaille(store, id) {
  * @param {{ threadId?: string|null, contenu: unknown, par: string, canal?: string|null,
  *   plafondUsd: number, projet?: string|null, agent?: unknown }} demande
  */
-function poser(store, { threadId = null, contenu, par, canal = null, plafondUsd, projet = null, agent = "cockpit", cleSignature = signature.cleEnv() }) {
+function poser(store, { threadId = null, contenu, par, canal = null, plafondUsd, projet = null, agent = "cockpit", mode, runId, cleSignature = signature.cleEnv() }) {
+  if (mode !== undefined && (mode !== "rag" || agent !== "cockpit" || !ragDisponible(store))) return { code: 400, corps: { erreur: "mode documentaire indisponible pour ce répondant" } };
+  if (mode === "rag" && (typeof runId !== "string" || !store.run(runId))) return { code: 404, corps: { erreur: "run documentaire inconnu" } };
+  if (mode === undefined && runId !== undefined) return { code: 400, corps: { erreur: "run documentaire sans mode" } };
   if (!AGENTS.includes(/** @type {string} */ (agent))) return { code: 400, corps: { erreur: `répondant inconnu : ${String(agent)}` } };
   const texte = typeof contenu === "string" ? contenu.trim() : "";
   if (!texte) return { code: 400, corps: { erreur: "question vide" } };
@@ -97,9 +108,10 @@ function poser(store, { threadId = null, contenu, par, canal = null, plafondUsd,
 
   store.ajouterMessageChat({ threadId: cible, role: "user", content: texte });
   const reponse = store.ajouterMessageChat({ threadId: cible, role: "assistant", status: "queued", agent });
+  if (mode === "rag") rag.initialiser(store, reponse.id, runId);
   // Signée : les relances et commentaires que le chat dépose citent cette question.
-  store.creerCommande({ kind: "chat.respond", payload: { threadId: cible, responseMessageId: reponse.id, agent }, par, canal, signer: signature.signataire(cleSignature, "chat.respond") });
+  store.creerCommande({ kind: "chat.respond", payload: { threadId: cible, responseMessageId: reponse.id, agent, ...(mode === "rag" ? { mode, runId } : {}) }, par, canal, signer: signature.signataire(cleSignature, "chat.respond") });
   return { code: 202, corps: filDetaille(store, cible) };
 }
 
-module.exports = { listeFils, filDetaille, poser, LONGUEUR_MAX, AGENTS };
+module.exports = { listeFils, filDetaille, poser, LONGUEUR_MAX, AGENTS, ragDisponible };
