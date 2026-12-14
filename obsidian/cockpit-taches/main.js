@@ -130,7 +130,8 @@ module.exports = class CockpitTaches extends Plugin {
 
   async vider() {
     this.minuteur = null;
-    if (this.inventaireEnAttente) return this.inventaire();
+    // Un inventaire refusé (par ex. id en double) ne doit pas bloquer les événements.
+    if (this.inventaireEnAttente) await this.inventaire();
     const lot = [...this.attente.entries()];
     this.attente.clear();
     if (!lot.length) return undefined;
