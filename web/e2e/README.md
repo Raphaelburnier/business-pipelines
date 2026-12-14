@@ -69,3 +69,19 @@ Chaque test joint `api-et-base.json` (réponses de l’API, lignes de la base, i
 ## Mutation de raccordement
 
 `MUTATION_SERVEUR=raccordement` construit un front où `planifier` relit la liste (`GET`) au lieu d’écrire. Le serveur répond 200, le formulaire se ferme comme après un succès et rien n’est enregistré : une vérification limitée à l’écran passerait. Le parcours échoue sur l’absence de requête d’écriture, puis sur la base.
+
+# En CI (lot 20.3)
+
+Le job `navigateur` du workflow `CI` (`.github/workflows/ci.yml`) lance les mêmes commandes que ci-dessus, depuis `web/` : `npm run test:e2e` pour la maquette, puis `npm run test:e2e -- --config serveur/playwright.config.ts` pour le vrai serveur. Seule différence : Chromium s'installe avec `--with-deps`, qui ajoute les bibliothèques système du runner. Sa version est celle de `@playwright/test`, figée par `web/e2e/package-lock.json`.
+
+| Règle | Où elle vit |
+| --- | --- |
+| Durée maximale du job : 20 minutes | `timeout-minutes` du job |
+| Une relance au plus, visible dans le rapport (« retry #1 ») ; un test qui ne passe qu'à la relance est compté instable et la commande échoue | `retries: 1` et `failOnFlakyTests: true` dans les deux configs, en local comme en CI |
+| Un `test.only` oublié est refusé | `forbidOnly: true` |
+| Rapports et traces conservés 14 jours en cas d'échec | artefact `parcours-navigateur-<tentative>` |
+| Un échec du job rend le run `CI` rouge, ce qui bloque la fusion | conclusion du run, lue par les portes de fusion |
+
+Le dépôt est public : l'artefact contient les rapports HTML, les traces et `api-et-base.json`, tous construits sur les données synthétiques des parcours (identité `recette-e2e@example.test`, hôte `cockpit.e2e.invalid`, base temporaire). Le cockpit de test reçoit un environnement minimal et aucun secret du workflow.
+
+Pour reproduire un échec de CI : télécharger l'artefact du run, puis `npx playwright show-report <dossier>` ou `npx playwright show-trace <trace.zip>` depuis `web/e2e/`.

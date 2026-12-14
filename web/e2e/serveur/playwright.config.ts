@@ -21,7 +21,12 @@ export default defineConfig({
   // un seul test à la fois.
   workers: 1,
   fullyParallel: false,
-  retries: 0,
+  // Une relance est permise pour diagnostiquer, jamais pour réussir : un test qui ne passe
+  // qu'à la relance est marqué instable dans le rapport et fait échouer la commande (20.3).
+  // Un test.only oublié ferait passer moins de tests sans le dire : il est refusé.
+  retries: 1,
+  failOnFlakyTests: true,
+  forbidOnly: true,
   reporter: [["list"], ["html", { open: "never", outputFolder: dansWeb(`playwright-report/serveur-${mutation}`) }]],
   outputDir: dansWeb(`test-results/serveur-${mutation}`),
   use: {
