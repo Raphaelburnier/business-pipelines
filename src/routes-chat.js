@@ -18,7 +18,7 @@ async function traiter(req, res, chemin, qui, c) {
     const morceaux = cheminChat.split("/").filter(Boolean).slice(2).map(decodeURIComponent);
 
     if (req.method === "GET" && morceaux.length === 0) {
-      return json(res, 200, apiChat.listeFils(magasinOuvert, { plafondUsd: CHAT_PLAFOND_USD, modele: CHAT_MODELE, agents: CHAT_AGENTS }));
+      return json(res, 200, { ...apiChat.listeFils(magasinOuvert, { plafondUsd: CHAT_PLAFOND_USD, modele: CHAT_MODELE, agents: CHAT_AGENTS }), ragDisponible: apiChat.ragDisponible(magasinOuvert) });
     }
     // Tenu ouvert pendant la réponse ; `ouvrirFil` le referme quand elle est finie.
     if (req.method === "GET" && morceaux.length === 2 && morceaux[1] === "flux") {
@@ -39,6 +39,8 @@ async function traiter(req, res, chemin, qui, c) {
         contenu: demande.contenu,
         projet: typeof demande.projet === "string" ? demande.projet : null,
         agent: demande.agent ?? "cockpit",
+        mode: demande.mode,
+        runId: demande.runId,
         par: qui.par,
         canal: qui.canal,
         plafondUsd: CHAT_PLAFOND_USD,
