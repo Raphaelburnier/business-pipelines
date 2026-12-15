@@ -84,7 +84,13 @@ function ajouter(tranches, cle, base, tokens) {
 
 // Claude Code répète un même message sur plusieurs lignes (une par bloc de contenu) : on garde
 // la dernière occurrence de chaque `message.id`. Entrée = tokens frais + écriture en cache.
-async function lireClaude(fichier) {
+//
+// Une session reprise recopie l'historique de la précédente dans un nouveau fichier, avec le
+// nouveau sessionId et l'heure d'origine : rien sur la ligne ne trahit la copie (mesuré le
+// 2026-12-15 : 30 % des tokens comptés deux fois). `proprietaires` retient donc à quel fichier
+// chaque message appartient ; les fichiers sont lus du plus ancien au plus récent, la copie
+// d'une reprise arrive toujours après l'original.
+async function lireClaude(fichier, proprietaires) {
   const messages = new Map();
   let cwd = null;
   for await (const l of lignesJson(fichier)) {
@@ -97,7 +103,10 @@ async function lireClaude(fichier) {
   const relatif = path.relative(RACINE_CLAUDE, fichier);
   const sousAgent = relatif.includes(`${path.sep}subagents${path.sep}`);
   const tranches = new Map();
-  for (const { ts, modele, usage, annexe, session } of messages.values()) {
+  for (const [id, { ts, modele, usage, annexe, session }] of messages) {
+    const proprietaire = proprietaires[id];
+    if (proprietaire && proprietaire[0] !== relatif) continue;
+    proprietaires[id] = [relatif, Date.parse(ts) || Date.now()];
     const h = heure(ts);
     if (!h) continue;
     const cle = `${modele}|${h}`;
@@ -125,7 +134,7 @@ async function lireCodex(fichier) {
     if (l.type === "turn_context") { modele = p.model || modele; cwd = p.cwd || cwd; }
     if (l.type !== "event_msg" || p.type !== "token_count" || !p.info?.last_token_usage) continue;
     const total = p.info.total_token_usage?.total_tokens;
-    if (total === dernierTotal) continue;
+    if (typeof total === "number" && total === dernierTotal) continue;
     dernierTotal = total;
     const h = heure(l.timestamp);
     if (!h) continue;
@@ -159,11 +168,14 @@ async function releverVram() {
 }
 
 function lireEtat() {
-  try { return JSON.parse(fs.readFileSync(ETAT, "utf8")); } catch { return { fichiers: {} }; }
+  try { return { messages: {}, ...JSON.parse(fs.readFileSync(ETAT, "utf8")) }; } catch { return { fichiers: {}, messages: {} }; }
 }
 function ecrireEtat(etat) {
   fs.mkdirSync(path.dirname(ETAT), { recursive: true });
   const tmp = `${ETAT}.tmp`;
+  // Au-delà de 120 jours, une reprise est improbable : l'index ne grossit pas sans fin.
+  const limite = Date.now() - 120 * 86_400_000;
+  for (const [id, [, ts]] of Object.entries(etat.messages)) if (ts < limite) delete etat.messages[id];
   fs.writeFileSync(tmp, JSON.stringify(etat));
   fs.renameSync(tmp, ETAT);
 }
@@ -192,7 +204,7 @@ async function envoyer({ url, jeton }, executions) {
 async function main() {
   const essai = process.argv.includes("--essai");
   const tout = process.argv.includes("--tout");
-  const etat = tout ? { fichiers: {} } : lireEtat();
+  const etat = tout ? { fichiers: {}, messages: {} } : lireEtat();
   const config = essai ? null : configuration();
 
   // Les fichiers modifiés depuis le dernier passage, chacun avec ses lignes.
@@ -202,12 +214,14 @@ async function main() {
     [RACINE_CODEX, (n) => n.startsWith("rollout-") && n.endsWith(".jsonl"), lireCodex],
   ];
   for (const [racine, filtre, lire] of sources) {
+    const modifies = [];
     for (const f of fichiers(racine, filtre)) {
       const s = fs.statSync(f);
       const signature = `${s.size}:${Math.floor(s.mtimeMs)}`;
-      if (etat.fichiers[f] === signature) continue;
-      aRelire.push({ fichier: f, signature, lignes: await lire(f) });
+      if (etat.fichiers[f] !== signature) modifies.push({ fichier: f, signature, ne: s.birthtimeMs || s.ctimeMs });
     }
+    modifies.sort((a, b) => a.ne - b.ne || a.fichier.localeCompare(b.fichier));
+    for (const x of modifies) aRelire.push({ fichier: x.fichier, signature: x.signature, lignes: await lire(x.fichier, etat.messages) });
   }
   const vram = await releverVram();
 
