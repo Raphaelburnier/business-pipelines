@@ -170,6 +170,7 @@ export function sourceMaquette({ t0 = Date.now(), maintenant = () => Date.now(),
       attribution.priorite = priorite;
     },
     async reprendreRun() { throw new Error("La reprise des runtimes nécessite les données réelles du cockpit."); },
+    async relancerRun() { throw new Error("La relance depuis le blocage nécessite les données réelles du cockpit."); },
     commande: async (id) => {
       const commande = commandes.get(id);
       if (!commande) throw new Error("Commande inconnue");

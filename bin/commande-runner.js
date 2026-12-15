@@ -52,6 +52,11 @@ function sonderQuotaCodex(store) {
   }).finally(() => { sondeQuotaCodexEnCours = false; });
 }
 
+// La file des runs. `run.rerun` n'y entre qu'avec un moteur qui le connaît : un moteur plus
+// ancien refuserait toute la file prioritaire pour un type inconnu.
+const KINDS_RUNS = ["run.start", "run.resume", "run.reverify",
+  ...(require("agent-orchestrator/packages/schemas/commandes").KINDS.includes("run.rerun") ? ["run.rerun"] : [])];
+
 // Les reprises et décisions utilisent le même chemin de lancement que les nouveaux runs.
 const lancementsParRun = new Map();
 function capaciteRuns() {
@@ -136,7 +141,7 @@ function diagnosticRun(store, runId, debut) {
   });
 }
 
-function lancer({ projectId, pipelineIndex = 0, llmOverrides = {}, mission = null }, { reprendre = false, commandId = null, runId = null, reverifier = null, store = null } = {}) {
+function lancer({ projectId, pipelineIndex = 0, llmOverrides = {}, mission = null }, { reprendre = false, commandId = null, runId = null, reverifier = null, depuis = null, store = null } = {}) {
   const fichier = mission ? path.join(PROJETS, projectId, "project.json") : projet(projectId);
   // Les scripts du cockpit (`consigne`, `verify-couverture`…) : les nœuds `script` des
   // pipelines du registre les appellent par leur nom, et le moteur ne les a pas.
@@ -154,6 +159,10 @@ function lancer({ projectId, pipelineIndex = 0, llmOverrides = {}, mission = nul
   if (commandId) args.push("--command-id", commandId);
   if (runId) args.push("--run-id", runId);
   if (reverifier) args.push("--reverifier", reverifier);
+  if (depuis) {
+    if (!runId || reprendre || reverifier) throw new Error("--depuis exige --run-id, sans reprise ni revérification");
+    args.push("--depuis", depuis);
+  }
   for (const [noeud, llm] of Object.entries(llmOverrides || {})) {
     args.push("--llm", `${noeud}=${llm.via}:${llm.model}`);
   }
@@ -229,6 +238,21 @@ function codexChat(store, commande) {
 async function repondre(store, commande) {
   const { threadId, responseMessageId, agent = "cockpit" } = commande.payload;
   const commun = { store, threadId, responseMessageId, agent };
+  if (commande.payload.mode === "rag") {
+    if (agent !== "cockpit" || chat.RAG_VERSION !== 1) throw new Error("mode documentaire incompatible avec ce runner");
+    const rag = require("../src/rag");
+    const run = api.run(store, commande.payload.runId);
+    if (!run) throw new Error("run documentaire introuvable");
+    const vault = rag.adaptateur(store, responseMessageId);
+    const fil = store.filChat(threadId);
+    const question = fil.messages.filter((m) => m.role === "user").at(-1)?.content || "expliquer le run";
+    const documentation = await vault.chercher({ requete: question.slice(0, 500) });
+    const lectures = chatOutils.sources(store);
+    // Liste positive : aucun collecteur de propositions, aucune fonction d'action.
+    const outils = await cockpitRead.serveurCockpitRead({ store, runs: lectures.runs, run: lectures.run, etat: lectures.etat, vault });
+    return chat.repondreChat({ ...commun, mode: "rag", modele: MODELE_CHAT, outils,
+      contexte: { ...contexteCockpit(store), run, documentation } });
+  }
   if (agent === "claude") {
     const agir = agirPour(store, commande, agent);
     return chat.repondreChat({ ...commun, modele: MODELE_CLAUDE, effort: EFFORT_CLAUDE, outils: ({ propositions }) => outilsCockpit(store, { propositions, agir }) });
@@ -409,10 +433,22 @@ async function reverifier(store, commande) {
   return issue(store, resultat, { runId, headSha });
 }
 
+// Un run en échec repart du nœud qui a échoué (`orch --depuis`) : le dépôt revient au
+// checkpoint d'avant ce nœud, les étapes amont gardent leurs sorties, avec les modèles de la
+// commande qui a lancé le run. Le moteur refuse si le pipeline ou la spec ont changé depuis.
+async function relancer(store, commande) {
+  const { runId, depuis } = commande.payload;
+  const run = store.run(runId);
+  if (!run) throw new Error(`run inconnu : ${runId}`);
+  const resultat = await lancerParallele(lancementDe(store, run), { runId, depuis, store });
+  return issue(store, resultat, { runId, depuis });
+}
+
 async function executerRun(store, commande) {
   const lancerAvecDiagnostic = (lancement, options = {}) => lancerParallele(lancement, { ...options, store });
   if (commande.kind === "run.resume") return reprendreRun({ store, commande, lancer: lancerAvecDiagnostic, lancementDe, machineDisponible });
   if (commande.kind === "run.reverify") return reverifier(store, commande);
+  if (commande.kind === "run.rerun") return relancer(store, commande);
   const resultat = await lancerParallele(commande.payload, { commandId: commande.id, store });
   return issue(store, resultat, { runId: store.commande(commande.id)?.run_id || null });
 }
@@ -465,14 +501,20 @@ async function demarrer() {
   }, 1000);
   // Seulement les commandes de ce runner : une livraison réservée par le livreur ne doit pas
   // retourner en file quand la bascule redémarre le runner (docs/SPEC-livraison.md, §4.3).
-  const reprises = store.reprendreCommandesInterrompues({ kinds: ["run.start", "run.resume", "approval.decide", "run.reverify", "chat.respond", "execution.pause", "run.cancel"] });
+  const reprises = store.reprendreCommandesInterrompues({ kinds: [...KINDS_RUNS, "approval.decide", "chat.respond", "execution.pause", "run.cancel"] });
   const sante = require("../src/sante-plateforme").surveillerServiceIsole("runner", { fichier: STORE });
+  const battreRag = () => {
+    try { if (chat.RAG_VERSION === 1 && process.env.COCKPIT_RAG !== "0") require("../src/rag").battreRunner(store); }
+    catch { console.error("Présence du runner documentaire indisponible"); }
+  };
+  battreRag();
+  const presenceRag = setInterval(battreRag, 15_000);
   console.log(`Runner de commandes sur ${STORE}${reprises ? ` — ${reprises} commande(s) reprise(s)` : ""}`);
   try {
     await Promise.all([
       boucle(store, ["execution.pause", "run.cancel"], commande => require("../src/controle-execution").traiterControle({ store, commande, enfants })),
       ouvrirMaitre(store),
-      boucle(store, ["run.start", "run.resume", "run.reverify"], (commande) => executerRun(store, commande), { prioriserRuns: true }),
+      boucle(store, KINDS_RUNS, (commande) => executerRun(store, commande), { prioriserRuns: true }),
       // La décision est enregistrée hors de la file longue ; le maître borne les étapes
       // concurrentes comme pour les autres runs.
       boucleApprobations(store),
@@ -482,6 +524,7 @@ async function demarrer() {
     controleQuotaCodex.abort();
     await sante.arreter();
     clearInterval(renouvellement);
+    clearInterval(presenceRag);
     if (serviceMaitre) await serviceMaitre.arreter();
     if (maitre) await maitre.arreter();
     store.attentes.libererBail(bail);
