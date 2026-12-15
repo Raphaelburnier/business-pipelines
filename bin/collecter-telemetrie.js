@@ -83,7 +83,7 @@ function ajouter(tranches, cle, base, tokens) {
 }
 
 // Claude Code répète un même message sur plusieurs lignes (une par bloc de contenu) : on garde
-// la dernière occurrence de chaque `message.id`. Entrée = tokens frais + écriture en cache.
+// la dernière occurrence de chaque `message.id`. Entrée = tokens frais seulement, comme le moteur (le cache n'y entre pas).
 async function lireClaude(fichier) {
   const messages = new Map();
   let cwd = null;
@@ -97,6 +97,8 @@ async function lireClaude(fichier) {
   const relatif = path.relative(RACINE_CLAUDE, fichier);
   const sousAgent = relatif.includes(`${path.sep}subagents${path.sep}`);
   const tranches = new Map();
+  // Les runs du moteur sont déjà comptés par le moteur (`moteur:step:*`) : on ne les renvoie pas.
+  if (projetDe(cwd) === "runs-moteur") return [];
   for (const { ts, modele, usage, annexe, session } of messages.values()) {
     const h = heure(ts);
     if (!h) continue;
@@ -106,7 +108,7 @@ async function lireClaude(fichier) {
       source: "claude_code", timestamp: h, run_id: session ? String(session).slice(0, 80) : null,
       project_id: projetDe(cwd), step_type: sousAgent || annexe ? "sous-agent" : "session", model_name: modele,
     }, {
-      entree: (usage.input_tokens || 0) + (usage.cache_creation_input_tokens || 0),
+      entree: usage.input_tokens || 0,
       sortie: usage.output_tokens || 0,
       cache: usage.cache_read_input_tokens || 0,
     });
