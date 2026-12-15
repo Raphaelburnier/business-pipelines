@@ -51,7 +51,7 @@ function chargerPlugin() {
     return {};
   };
   const app = {
-    metadataCache: { resolved: false, on: on("cache"), offref() {}, getFileCache: (f) => (fichiers.has(f.path) ? { frontmatter: { tags: ["cockpit/tache"] } } : null) },
+    metadataCache: { resolved: false, on: on("cache"), offref() {}, getFileCache: (f) => (fichiers.has(f.path) ? { frontmatter: fichiers.get(f.path).includes("cockpit/tache") ? { tags: ["cockpit/tache"] } : {} } : null) },
     vault: { on: on("vault"), read: async (f) => fichiers.get(f.path), getMarkdownFiles: () => [...fichiers.keys()].map((c) => new TFile(c)),
       getAbstractFileByPath: (c) => (fichiers.has(c) ? new TFile(c) : null) },
     workspace: { onLayoutReady: (f) => f() },
@@ -103,4 +103,21 @@ test("une note jamais confirmée puis renommée part sans ancien chemin", async 
   renommer(p, "n.md", "m.md");
   await p.plugin.vider();
   assert.deepStrictEqual(p.envois[0].evenements.map((e) => [e.type, e.chemin, e.ancienChemin]), [["note", "m.md", undefined]]);
+});
+
+test("renommée puis privée de son tag avant confirmation : le retrait vise le chemin d'origine", async () => {
+  const p = await demarrer();
+  renommer(p, "a.md", "b.md");
+  p.fichiers.set("b.md", "---\nid: T-0001\n---\ncorps\n");
+  p.ecouteurs["cache:changed"](new TFile("b.md"), "", { frontmatter: { id: "T-0001" } });
+  await p.plugin.vider();
+  assert.deepStrictEqual(p.envois[0].evenements.map((e) => [e.type, e.chemin]), [["retrait", "a.md"]]);
+});
+
+test("tag perdu sans événement changed avant l'envoi : vider retire le chemin d'origine", async () => {
+  const p = await demarrer();
+  renommer(p, "a.md", "b.md");
+  p.fichiers.set("b.md", "---\nid: T-0001\n---\ncorps\n");
+  await p.plugin.vider();
+  assert.deepStrictEqual(p.envois[0].evenements.map((e) => [e.type, e.chemin]), [["retrait", "a.md"]]);
 });

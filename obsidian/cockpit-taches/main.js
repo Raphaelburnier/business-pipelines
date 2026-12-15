@@ -56,6 +56,7 @@ module.exports = class CockpitTaches extends Plugin {
       if (!(fichier instanceof TFile) || fichier.extension !== "md") return;
       if (estTache(cache)) this.planifier(fichier.path, { type: "note" });
       else if (this.taches.has(fichier.path)) this.planifier(fichier.path, { type: "retrait" });
+      else this.retirerRenommee(fichier.path);
     }));
     // Une note renommée n'entre dans `this.taches` qu'à la confirmation du NAS. D'ici là, le NAS
     // la connaît encore sous son chemin d'origine, gardé dans `ancienChemin` de l'événement en
@@ -82,6 +83,15 @@ module.exports = class CockpitTaches extends Plugin {
 
   onunload() {
     if (this.minuteur) window.clearTimeout(this.minuteur);
+  }
+
+  // Une note renommée, pas encore confirmée, qui perd son tag : le NAS la connaît encore
+  // sous son chemin d'origine, c'est lui qu'il faut retirer.
+  retirerRenommee(chemin) {
+    const enAttente = this.attente.get(chemin);
+    if (!enAttente || !enAttente.ancienChemin) return;
+    this.attente.delete(chemin);
+    this.planifier(enAttente.ancienChemin, { type: "retrait" });
   }
 
   planifier(chemin, evenement) {
@@ -157,6 +167,7 @@ module.exports = class CockpitTaches extends Plugin {
       const note = fichier instanceof TFile ? await this.decrire(fichier) : null;
       if (note) evenements.push({ type: "note", ...note, ...(ev.ancienChemin ? { ancienChemin: ev.ancienChemin } : {}) });
       else if (this.taches.has(chemin)) evenements.push({ type: "retrait", chemin });
+      else if (ev.ancienChemin) evenements.push({ type: "retrait", chemin: ev.ancienChemin });
     }
     try {
       const reponse = await this.envoyer({ type: "evenements", evenements });
