@@ -9,6 +9,7 @@
 // Aucun worker, aucun fournisseur de modèle, aucun appel réseau sortant : l'environnement du
 // processus est reconstruit de zéro, HOME compris.
 import { spawn, spawnSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -25,6 +26,9 @@ if (!ETAT || !path.isAbsolute(ETAT)) throw new Error("E2E_ETAT doit désigner un
 if (!Number.isInteger(PORT) || PORT < 1024) throw new Error("E2E_PORT invalide");
 
 const IDENTITE = { login: "recette-e2e@example.test", nom: "Recette navigateur" };
+// Le jeton de l'agent PC, tiré pour ce passage : les parcours jouent l'agent qui relaie les
+// notes du vault. Le cockpit n'en reçoit que l'empreinte, comme sur le NAS.
+const JETON_AGENT = crypto.randomBytes(32).toString("hex");
 
 function ecrire(relatif, contenu) {
   const fichier = path.join(ETAT, relatif);
@@ -52,6 +56,7 @@ function preparerFixture() {
     { id: "ada", nom: "Ada", role: "Rédactrice", famille: "claude", llm: { via: "claude", model: "sonnet" }, registre: ["redacteur"], budgetMensuelUsd: null },
   ] });
   for (const dossier of ["approvals", "etat", "home"]) fs.mkdirSync(path.join(ETAT, dossier), { recursive: true });
+  fs.writeFileSync(path.join(ETAT, "jeton-agent"), JETON_AGENT, { mode: 0o600 });
 }
 
 // Le front servi est construit pour ce passage : la mutation de raccordement n'existe que
@@ -84,6 +89,8 @@ function demarrerCockpit(dist) {
     ORCH_REGISTRE: path.join(ETAT, "registre"),
     ORCH_EVENT_STORE: path.join(ETAT, "etat/etat.sqlite"),
     APPROVALS_DIR: path.join(ETAT, "approvals"),
+    CONSEILLER_BASE: path.join(ETAT, "etat/conseiller.sqlite"),
+    CONSEILLER_JETON_SHA256: crypto.createHash("sha256").update(JETON_AGENT).digest("hex"),
   };
   // Son propre groupe de processus : l'arrêt de Playwright vise le lanceur, qui arrête le
   // cockpit puis efface l'état. Sinon le cockpit mourrait en même temps et l'état resterait.
