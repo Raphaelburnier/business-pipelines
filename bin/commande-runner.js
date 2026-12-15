@@ -238,6 +238,21 @@ function codexChat(store, commande) {
 async function repondre(store, commande) {
   const { threadId, responseMessageId, agent = "cockpit" } = commande.payload;
   const commun = { store, threadId, responseMessageId, agent };
+  if (commande.payload.mode === "rag") {
+    if (agent !== "cockpit" || chat.RAG_VERSION !== 1) throw new Error("mode documentaire incompatible avec ce runner");
+    const rag = require("../src/rag");
+    const run = api.run(store, commande.payload.runId);
+    if (!run) throw new Error("run documentaire introuvable");
+    const vault = rag.adaptateur(store, responseMessageId);
+    const fil = store.filChat(threadId);
+    const question = fil.messages.filter((m) => m.role === "user").at(-1)?.content || "expliquer le run";
+    const documentation = await vault.chercher({ requete: question.slice(0, 500) });
+    const lectures = chatOutils.sources(store);
+    // Liste positive : aucun collecteur de propositions, aucune fonction d'action.
+    const outils = await cockpitRead.serveurCockpitRead({ store, runs: lectures.runs, run: lectures.run, etat: lectures.etat, vault });
+    return chat.repondreChat({ ...commun, mode: "rag", modele: MODELE_CHAT, outils,
+      contexte: { ...contexteCockpit(store), run, documentation } });
+  }
   if (agent === "claude") {
     const agir = agirPour(store, commande, agent);
     return chat.repondreChat({ ...commun, modele: MODELE_CLAUDE, effort: EFFORT_CLAUDE, outils: ({ propositions }) => outilsCockpit(store, { propositions, agir }) });
@@ -488,6 +503,12 @@ async function demarrer() {
   // retourner en file quand la bascule redémarre le runner (docs/SPEC-livraison.md, §4.3).
   const reprises = store.reprendreCommandesInterrompues({ kinds: [...KINDS_RUNS, "approval.decide", "chat.respond", "execution.pause", "run.cancel"] });
   const sante = require("../src/sante-plateforme").surveillerServiceIsole("runner", { fichier: STORE });
+  const battreRag = () => {
+    try { if (chat.RAG_VERSION === 1 && process.env.COCKPIT_RAG !== "0") require("../src/rag").battreRunner(store); }
+    catch { console.error("Présence du runner documentaire indisponible"); }
+  };
+  battreRag();
+  const presenceRag = setInterval(battreRag, 15_000);
   console.log(`Runner de commandes sur ${STORE}${reprises ? ` — ${reprises} commande(s) reprise(s)` : ""}`);
   try {
     await Promise.all([
@@ -503,6 +524,7 @@ async function demarrer() {
     controleQuotaCodex.abort();
     await sante.arreter();
     clearInterval(renouvellement);
+    clearInterval(presenceRag);
     if (serviceMaitre) await serviceMaitre.arreter();
     if (maitre) await maitre.arreter();
     store.attentes.libererBail(bail);

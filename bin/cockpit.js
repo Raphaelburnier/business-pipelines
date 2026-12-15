@@ -49,6 +49,7 @@ const api = require("../src/api-lecture");
 const catalogueModeles = require("../src/modeles");
 const conseiller = require("../src/conseiller");
 const { creerRouteurConseiller } = require("../src/api-conseiller");
+const { creerRouteurRag } = require("../src/api-rag");
 const equipe = require("../src/equipe");
 // Le dépôt du cockpit, où le publieur propose les fiches projet modifiées.
 const DEPOT_COCKPIT = process.env.COCKPIT_DEPOT || "Raphaelburnier/business-pipelines";
@@ -340,6 +341,7 @@ const traiterConseiller = creerRouteurConseiller({
   corpsAgent,
   erreurConfiguration: ERREUR_CONFIGURATION_CONSEILLER,
 });
+const traiterRag = creerRouteurRag({ store, jetonSha256: CONSEILLER_JETON_SHA256, erreurConfiguration: ERREUR_CONFIGURATION_CONSEILLER, json, corpsAgent });
 
 
 
@@ -375,6 +377,7 @@ async function traiter(req, res) {
   }
 
   const chemin = req.url.split("?")[0];
+  if (await traiterRag(req, res, chemin)) return undefined;
   // Un module de routes rend false quand la route n'est pas la sienne. Aucun chemin n'est
   // servi par deux familles : leur ordre ne change aucune réponse (test/rejeu-routes.test.js).
   if ((await routesWeb.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
