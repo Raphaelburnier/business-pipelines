@@ -280,7 +280,7 @@ class Telemetrie {
   // --- Lecture -----------------------------------------------------------------------------
 
   schema() {
-    const valeurs = (table, col, demo) => this.db.prepare(`SELECT DISTINCT ${col} AS v FROM ${table} WHERE ${col} IS NOT NULL ${demo ? "" : "AND source <> 'seed'"} ORDER BY 1`).all().map((r) => String(r.v));
+    const valeurs = (table, col, demo) => this.db.prepare(`SELECT DISTINCT ${col} AS v FROM ${table} WHERE ${col} IS NOT NULL AND source ${demo ? "=" : "<>"} 'seed' ORDER BY 1`).all().map((r) => String(r.v));
     const compte = (table, demo) => Number(this.db.prepare(`SELECT COUNT(*) AS n FROM ${table} ${demo ? "" : "WHERE source <> 'seed'"}`).get().n);
     const decrire = (defs) => Object.entries(defs).map(([cle, d]) => ({ cle, libelle: d.libelle, unite: d.unite || null, ...(d.masquee ? { masquee: true } : {}) }));
     const filtres = (demo) => ({
@@ -312,9 +312,11 @@ class Telemetrie {
     if (depuis) { conditions.push("timestamp >= ?"); parametres.push(depuis); }
     if (!d.demo) conditions.push("source <> 'seed'");
     else conditions.push("source = 'seed'");
+    const filtresIgnores = [];
     for (const [cle, liste] of Object.entries(d.filtres)) {
       const colonne = t.filtres[cle];
-      if (!colonne || !liste.length) continue;
+      if (!liste.length) continue;
+      if (!colonne) { filtresIgnores.push(cle); continue; }
       conditions.push(`${colonne} IN (${liste.map(() => "?").join(", ")})`);
       parametres.push(...liste);
     }
@@ -348,6 +350,7 @@ class Telemetrie {
       x: d.x ? { cle: d.x, libelle: d.x === "temps" ? "Temps" : t.dimensions[d.x].libelle, pas } : null,
       serie: d.serie ? { cle: d.serie, libelle: t.dimensions[d.serie].libelle } : null,
       periode: { cle: d.periode, depuis },
+      filtresIgnores,
       points: points.slice(0, 2000),
       total: agreger(metrique, lignes),
     };

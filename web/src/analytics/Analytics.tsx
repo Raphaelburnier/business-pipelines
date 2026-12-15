@@ -113,6 +113,9 @@ function WidgetCarte({ widget, controle, ordre, version }: { widget: Widget; con
         <Barres r={resultat} ordre={ordreSeries} />
       )}
       {widget.note && resultat !== null && !vide && <p className="text-xs text-douce">{widget.note}</p>}
+      {resultat?.filtresIgnores && resultat.filtresIgnores.length > 0 && (
+        <p className="text-xs text-douce">Filtre non applicable à cette mesure : {resultat.filtresIgnores.join(", ")}.</p>
+      )}
     </Carte>
   );
 }
