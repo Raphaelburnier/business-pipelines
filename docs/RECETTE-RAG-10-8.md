@@ -1,6 +1,6 @@
 # Lots et avancement dans le vault Agentic OS
 
-La cartographie locale est réalisée le 14 décembre 2026. Elle réunit 22 lots, 163 étapes et 47 défauts dans 233 fiches générées. Les statuts, les critères et les dépendances proviennent de la feuille active et de ses archives. Le graphe présente les objectifs, les phases et les preuves disponibles. Le suivi publié attend sa fusion, tandis que la mise en service de Demander reste couverte par 10.7.
+La cartographie locale est réalisée le 14 décembre 2026. Elle réunit 22 lots, 163 étapes et 47 défauts dans 233 fiches générées. Les statuts, les critères et les dépendances proviennent de la feuille active et de ses archives. Le graphe présente les objectifs, les phases et les preuves disponibles. Le code et le suivi sont fusionnés par #368 le 15 décembre ; 10.8 est clos. La mise en service de Demander reste couverte par 10.7.
 
 ## Sources et statut
 
@@ -28,3 +28,7 @@ L’explorateur HTML ajoute des filtres par vault, type de fiche, statut et phas
 Le code local est conservé dans un livrable séparé de la documentation privée. Son manifeste SHA-256 vaut `411428bdf0120d0c07dde335cb21f39300d41869914e58991eb5e53c249126ca`. L’archive de code vaut `861b391f05dff874a2489863599aa33906db17e3593954eef85abc30d1f75fd7`. Ces identifiants permettent de retrouver le code réellement testé, même si le projet local RAG n’est pas un dépôt distant.
 
 Les contrôles portent sur la récupération et le rendu. La fidélité d’une réponse de modèle et la recette après livraison restent à valider dans 10.7. Aucune livraison NAS n’est effectuée par cette cartographie.
+
+## Clôture du 15 décembre
+
+La PR [cockpit #368](https://github.com/Raphaelburnier/business-pipelines/pull/368) est fusionnée en `e443f997ebd84a69bf63e57245ec87f365d1959b`, après CI complète et revue approuvée sur `7a810a2`. La synchronisation depuis `946981f`, avec les deux propositions explicites, et les graphes bureau et mobile ont été vérifiés de nouveau. Le livrable local conserve le manifeste de code ci-dessus. La dispense de recette NAS prévue par le cadrage de 10.8 s’applique : les changements documentaires sont locaux. Le catalogue ne contient ni 10.7 ni 10.8, qui restent ainsi hors attribution. Aucune livraison NAS ni activation du client PC n’a été effectuée.

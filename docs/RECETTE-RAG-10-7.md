@@ -41,3 +41,9 @@ Les neuf tests ciblés passent, dont base corrompue, préservation des droits et
 5. Depuis Demander, vérifier le choix du run, une réponse sourcée, la date d’indexation et l’indisponibilité explicite quand le client PC est arrêté. Consigner ensuite la recette et les versions servies avant de clore 10.7.
 
 La recette de fidélité doit couvrir les dix situations fixées avant implémentation dans le projet local RAG, notamment les procédures absentes, les contradictions et les références inventées. Les tests automatisés de transport et de navigateur sont des preuves distinctes de cette recette.
+
+## État après fusion du 15 décembre
+
+Le moteur #144 est fusionné en `6b33d30135412fdb046ea843f31b71dd45319632`, le registre #60 en `16bec4a667ac66eb324ce7642b23d4c3d9511d08` et le cockpit #368 en `e443f997ebd84a69bf63e57245ec87f365d1959b`. Les six contrôles GitHub du cockpit sont verts sur `7a810a2`, dont la construction Docker ; le verdict de revue approuve cette même tête sans constat. Le NAS sert déjà le moteur et le registre, mais conserve le cockpit précédent au contrôle.
+
+10.7 reste en cours, en phase de recette attendue. Raphaël doit demander la livraison depuis le cockpit, puis le client PC préparé pourra être activé. La recette des dix situations et le comportement sans PC restent à consigner. Aucune livraison NAS ni activation du client n’a été effectuée par cette session.
