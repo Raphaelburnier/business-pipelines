@@ -327,3 +327,30 @@ Raphaël a validé la spec et les choix par défaut :
 
 Il a demandé une synchronisation événementielle à la place de la relecture toutes les 2 s :
 c'est la section B ci-dessus.
+
+## Précisions d'implémentation du module C (PR #382, à valider)
+
+Ces choix ne figuraient pas dans la spec validée. Ils sont codés dans la #382 et restent à
+confirmer :
+
+1. **Lien entre le run et la note.** La référence de la note (`id`, `chemin`, `empreinte`,
+   `empreinteMission`) passe dans `spec.contexte._tacheVault`. Aucun champ n'est ajouté au
+   schéma du moteur. Le suivi relit `commands`, `runs` et `deliveries` par cette référence.
+2. **Contrôle du runner.** Avant le départ, le runner recalcule `empreinteMission` (sha256 du
+   projet, de l'objectif, des critères, des fichiers et des dépendances) et la compare à la
+   note courante. Une modification du titre ou de la priorité ne bloque donc pas un run
+   accepté ; une modification de l'objectif ou des critères, si.
+3. **Contrôle par le PC.** Le NAS demande la relecture de la note sur le disque par une
+   requête que l'agent PC garde ouverte (`GET /api/taches/vault/controles`, 25 s). Sans
+   réponse dans les 10 s, le lancement est refusé.
+4. **Critères obligatoires.** Une note sans `criteres`, ou avec plus de 30 critères, est
+   refusée au lancement. Le cockpit n'invente aucun critère par défaut.
+5. **Réconciliation.** Toutes les 15 s, sur les bases locales du NAS, sans appel réseau.
+   Un statut posé à la main dans la note n'est pas réécrit tant que le run ne change pas
+   d'état.
+6. **Ordre affiché.** Une priorité demandée par le Planning, pas encore écrite dans la note,
+   passe avant celle de la note dans `GET /api/taches`. Sans cela, la liste revenait à
+   l'ancien ordre jusqu'au passage de l'agent PC.
+7. **Recette navigateur.** Les parcours serveur du lot 20.2 testaient le formulaire
+   « Planifier un run », qui disparaît. Ils testent maintenant l'écriture d'une priorité, avec
+   les trois mêmes cas (envoi unique, panne de base, absence d'identité).
