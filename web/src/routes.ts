@@ -23,6 +23,7 @@ export type Route =
   | { type: "decisions"; element: string | null }
   | { type: "systeme"; page: PageSysteme }
   | { type: "finance" }
+  | { type: "analytics" }
   | { type: "taskboard"; onglet: OngletPlanning }
   | { type: "approbations" }
   | { type: "ai-studio"; studio: AIStudioPage }
@@ -45,6 +46,7 @@ export function lireRoute(): Route {
   if (morceaux[0] === "pipelines" && morceaux.length <= 2) return { type: "pipelines", pipelineId: morceaux[1] ? segment(morceaux[1]) : null };
   if (morceaux[0] === "run" && morceaux.length <= 2) return { type: "run", runId: morceaux[1] ? segment(morceaux[1]) : null };
   if (morceaux[0] === "finance" && morceaux.length === 1) return { type: "finance" };
+  if (morceaux[0] === "analytics" && morceaux.length === 1) return { type: "analytics" };
   if (morceaux[0] === "missions" && morceaux[1] === "branches" && morceaux.length === 2) return { type: "branches" };
   if (morceaux[0] === "missions" && morceaux.length <= 2) return { type: "missions", projetId: morceaux[1] ? segment(morceaux[1]) : null, brouillonId: new URLSearchParams(window.location.search).get("brouillon") };
   if (morceaux[0] === "marketing" && morceaux.length <= 3) return { type: "marketing", projetId: morceaux[1] ? segment(morceaux[1]) : null, filId: morceaux[2] ? segment(morceaux[2]) : null };
@@ -89,7 +91,7 @@ export function adresseCanonique(chemin: string): string | null {
 export const adressePlanning = (onglet: OngletPlanning): string => (onglet === "calendrier" ? "/taskboard" : `/taskboard/${onglet}`);
 
 /** Les entrées du menu ; une route en allume au plus une. */
-export type CleNav = "accueil" | "decisions" | "runs" | "planning" | "missions" | "pipelines" | "agents" | "finance" | "marketing" | "ai-studio" | "demander" | "systeme";
+export type CleNav = "accueil" | "decisions" | "runs" | "planning" | "missions" | "analytics" | "pipelines" | "agents" | "finance" | "marketing" | "ai-studio" | "demander" | "systeme";
 
 export function cleActive(route: Route): CleNav | null {
   switch (route.type) {
@@ -113,6 +115,8 @@ export function cleActive(route: Route): CleNav | null {
       return "agents";
     case "finance":
       return "finance";
+    case "analytics":
+      return "analytics";
     case "marketing":
       return "marketing";
     case "ai-studio":
@@ -162,6 +166,8 @@ export function miettes(route: Route): Miette[] {
       return [{ libelle: "Configuration" }, { libelle: "Agents" }];
     case "finance":
       return [{ libelle: "Métiers" }, { libelle: "Finance" }];
+    case "analytics":
+      return [{ libelle: "Pilotage" }, { libelle: "Analyse" }];
     case "marketing":
       if (!route.projetId) return [{ libelle: "Métiers" }, { libelle: "Marketing" }];
       if (!route.filId) return [{ libelle: "Métiers" }, { libelle: "Marketing", href: "/marketing" }, { libelle: route.projetId, code: true }];
