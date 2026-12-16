@@ -120,8 +120,12 @@ async function lireClaude(fichier, proprietaires) {
       cache: usage.cache_read_input_tokens || 0,
     });
   }
-  return [...tranches.values()];
+  return duMoteur(cwd) ? [] : [...tranches.values()];
 }
+
+// Une session ouverte dans l'espace d'un run est déjà comptée par le moteur (`moteur:step:*`) :
+// la renvoyer doublerait ses tokens. Ses messages restent retenus, pour les reprises.
+const duMoteur = (cwd) => projetDe(cwd) === "runs-moteur";
 
 // Codex répète parfois un `token_count` identique : on ne compte un relevé que si le total
 // cumulé a bougé. `input_tokens` inclut la part lue en cache (convention OpenAI).
@@ -147,7 +151,7 @@ async function lireCodex(fichier) {
       project_id: projetDe(cwd), step_type: "session", model_name: nom,
     }, { entree: Math.max(0, (u.input_tokens || 0) - cache), sortie: u.output_tokens || 0, cache });
   }
-  return [...tranches.values()].map((t) => ({ ...t, project_id: t.project_id ?? projetDe(cwd) }));
+  return duMoteur(cwd) ? [] : [...tranches.values()].map((t) => ({ ...t, project_id: t.project_id ?? projetDe(cwd) }));
 }
 
 // Un relevé par modèle chargé ; Ollama ne garde aucun historique, on ne voit que l'instant.

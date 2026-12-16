@@ -65,7 +65,7 @@ export const VUES: ReadonlyArray<Vue> = [
     widgets: [
       { id: "q-tokens", titre: "Tokens consommés", table: "execution", metrique: "tokens_total", x: null, graphique: "kpi", taille: "S", note: NOTE_SESSIONS },
       { id: "q-arrets", titre: "Arrêts sur quota", table: "execution", metrique: "quota_atteint", x: null, graphique: "kpi", taille: "S" },
-      { id: "q-cache", titre: "Tokens lus en cache", table: "execution", metrique: "tokens_cache_read", x: null, graphique: "kpi", taille: "S", note: "Mesuré sur les sessions du PC ; le moteur ne le relève pas encore." },
+      { id: "q-cache", titre: "Tokens lus en cache", table: "execution", metrique: "tokens_cache_read", x: null, graphique: "kpi", taille: "S", note: "Mesuré sur les sessions du PC. Pour les runs, le moteur le compte dans l'entrée sans le séparer." },
       { id: "q-fenetres", titre: "Utilisation des fenêtres de quota", table: "quota", metrique: "utilisation_max", x: "temps", serie: "fenetre", graphique: "ligne", taille: "L" },
       { id: "q-source", titre: "Tokens par source", table: "execution", metrique: "tokens_total", x: "temps", serie: "source", graphique: "barres", taille: "L" },
       { id: "q-projet", titre: "Tokens par projet", table: "execution", metrique: "tokens_total", x: "projet", graphique: "barres", taille: "L" },
