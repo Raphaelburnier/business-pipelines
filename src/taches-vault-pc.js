@@ -21,6 +21,9 @@ const CORPS_MAX = 4_000_000;
 class Ecart extends Error {}
 
 /** Empreinte d'une note : sha256 du texte UTF-8, sans BOM, comme le calcule le plugin. */
+// Événements relayés par requête du plugin ; le plugin n'en envoie pas plus à la fois.
+const LOT_MAX = 500;
+
 function empreinteTexte(texte) {
   return crypto.createHash("sha256").update(String(texte).replace(/^﻿/, ""), "utf8").digest("hex");
 }
@@ -243,7 +246,12 @@ function creerGestionnaire({ vault, nas, journal = () => {} }) {
     }
     if (corps && corps.type === "evenements" && Array.isArray(corps.evenements)) {
       const resultats = [];
-      for (const ev of corps.evenements.slice(0, 500)) resultats.push(await relayerEvenement(ev));
+      // Au-delà du plafond, rien n'est relayé mais chaque événement reçoit un résultat à renvoyer :
+      // un lot tronqué en silence laisserait le NAS sur d'anciens chemins.
+      for (const [i, ev] of corps.evenements.entries()) {
+        resultats.push(i < LOT_MAX ? await relayerEvenement(ev)
+          : { chemin: ev && ev.chemin, ok: false, transitoire: true, erreur: `lot de plus de ${LOT_MAX} événements : à renvoyer` });
+      }
       return repondre(res, 200, { resultats });
     }
     if (corps && corps.type === "inventaire" && Array.isArray(corps.notes)) {

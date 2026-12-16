@@ -205,6 +205,17 @@ test("une panne passagère du NAS est marquée à renvoyer, un refus du NAS non"
   assert.strictEqual((await resultat(409)).transitoire, undefined);
 });
 
+test("au-delà de 500 événements, le reste n'est pas relayé mais marqué à renvoyer", async () => {
+  const relayes = [];
+  const g = pc.creerGestionnaire({ vault: dossier("vault"), nas: { note: async () => {}, retrait: async (r) => relayes.push(r), inventaire: async () => {} } });
+  const evenements = Array.from({ length: 501 }, (_, i) => ({ type: "retrait", chemin: `n${i}.md` }));
+  const { code, corps } = await appeler(g, { corps: { type: "evenements", evenements } });
+  assert.strictEqual(code, 200);
+  assert.strictEqual(corps.resultats.length, 501);
+  assert.deepStrictEqual(corps.resultats[500], { chemin: "n500.md", ok: false, transitoire: true, erreur: "lot de plus de 500 événements : à renvoyer" });
+  assert.ok(corps.resultats.slice(0, 500).every((r) => !r.transitoire));
+});
+
 // ---------- trajet complet ----------
 
 async function nasDeTest(base) {

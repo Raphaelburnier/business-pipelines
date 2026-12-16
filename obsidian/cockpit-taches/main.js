@@ -10,6 +10,8 @@ const TAG = "cockpit/tache";
 const REBOND_MS = 1000;
 // Seulement après un envoi en échec (agent arrêté) : sans échec, rien ne se répète.
 const NOUVEL_ESSAI_MS = 60_000;
+// Plafond d'un lot accepté par l'agent local ; le reste part à l'envoi suivant.
+const LOT_MAX = 500;
 const DEFAUTS = { port: 47811 };
 
 function tagsDe(frontmatter) {
@@ -154,8 +156,8 @@ module.exports = class CockpitTaches extends Plugin {
     this.minuteur = null;
     // Un inventaire refusé (par ex. id en double) ne doit pas bloquer les événements.
     if (this.inventaireEnAttente) await this.inventaire();
-    const lot = [...this.attente.entries()];
-    this.attente.clear();
+    const lot = [...this.attente.entries()].slice(0, LOT_MAX);
+    for (const [chemin] of lot) this.attente.delete(chemin);
     if (!lot.length) return undefined;
     const evenements = [];
     for (const [chemin, ev] of lot) {
@@ -190,8 +192,9 @@ module.exports = class CockpitTaches extends Plugin {
             // 60 s et non 1 s : un écart qui dure ne doit pas faire tourner une boucle serrée.
             this.relancer(NOUVEL_ESSAI_MS);
           }
-        } else if (r && r.transitoire) {
-          console.warn(`cockpit-taches : ${ev.chemin} non relayée (${r.erreur}), nouvel essai dans 60 s`);
+        } else if (!r || r.transitoire) {
+          // Sans résultat, l'agent n'a rien tranché : l'événement est renvoyé comme après une panne.
+          console.warn(`cockpit-taches : ${ev.chemin} non relayée (${r ? r.erreur : "aucun résultat"}), nouvel essai dans 60 s`);
           const avant = this.attente.get(ev.chemin);
           if (!avant) this.attente.set(ev.chemin, ev.type === "retrait" ? { type: "retrait" } : { type: "note", ...(ev.ancienChemin ? { ancienChemin: ev.ancienChemin } : {}) });
           else if (ev.type === "note" && ev.ancienChemin && avant.type === "note" && !avant.ancienChemin) this.attente.set(ev.chemin, { ...avant, ancienChemin: ev.ancienChemin });
@@ -205,6 +208,8 @@ module.exports = class CockpitTaches extends Plugin {
       for (const [chemin, ev] of lot) if (!this.attente.has(chemin)) this.attente.set(chemin, ev);
       this.relancer(NOUVEL_ESSAI_MS);
     }
+    // Un lot plafonné laisse des événements en attente : sans échec programmé, ils partent tout de suite.
+    if (this.attente.size && this.minuteur === null) this.relancer(REBOND_MS);
     return undefined;
   }
 };
