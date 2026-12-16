@@ -29,7 +29,7 @@ configuration. La route utilise le même contrôle d'identité que le cockpit.
 
 ```json
 {
-  "projectId": "steam-tierlist",
+  "projectId": "agent-secrets",
   "pipelineIndex": 0,
   "configuration": "empreinte SHA-256 du GET",
   "requestId": "UUID conservé lors d'une relance HTTP",
