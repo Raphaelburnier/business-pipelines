@@ -45,6 +45,7 @@ export interface Resultat {
   x: { cle: string; libelle: string; pas: "heure" | "jour" | "semaine" | null } | null;
   serie: { cle: string; libelle: string } | null;
   periode: { cle: Periode; depuis: string | null };
+  filtresIgnores?: string[];
   points: Point[];
   total: { valeur: number | null; n: number };
 }
