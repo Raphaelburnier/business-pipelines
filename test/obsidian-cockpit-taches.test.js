@@ -68,7 +68,10 @@ async function demarrer() {
   p.fichiers.set("a.md", "---\ntags: [cockpit/tache]\nid: T-0001\n---\ncorps\n");
   await p.plugin.onload();
   p.ecouteurs["cache:resolved"]();
-  for (let i = 0; i < 100 && p.plugin.inventaireEnAttente; i += 1) await new Promise((r) => setImmediate(r));
+  // Borné en temps et non en tours : l'empreinte est asynchrone, et un runner de CI chargé
+  // la rend plus tard qu'un poste.
+  const limite = Date.now() + 5000;
+  while (p.plugin.inventaireEnAttente && Date.now() < limite) await new Promise((r) => setTimeout(r, 5));
   assert.strictEqual(p.plugin.inventaireEnAttente, false, "inventaire du démarrage non envoyé");
   assert.deepStrictEqual(p.envois.map((e) => e.type), ["inventaire"]);
   p.envois.length = 0;

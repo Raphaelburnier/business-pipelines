@@ -39,7 +39,7 @@ function creerRouteurTaches({ base, jetonSha256, erreurConfiguration = null, jso
           return [r, r.retiree ? "retrait" : null];
         }
           : req.method === "PUT" && action === "" ? (corps) => [taches.remplacerInventaire(base, corps.notes), "inventaire"]
-            : req.method === "POST" && ecriture ? (corps) => [taches.rendreEcriture(base, Number(ecriture[1]), corps.resultat), "ecriture"]
+            : req.method === "POST" && ecriture ? (corps) => [taches.rendreEcriture(base, Number(ecriture[1]), corps.resultat, Date.now(), corps.empreinte ?? null), "ecriture"]
               : null;
     if (!traitement) return json(res, 404, { erreur: "route inconnue" });
     // Un inventaire porte toutes les tâches : plus large qu'une note seule.

@@ -129,6 +129,37 @@ test("écriture conditionnelle : appliquée sur la bonne version, conflit sinon,
   assert.deepStrictEqual(fs.readdirSync(path.join(vault, "Tâches")), ["a.md"]);
 });
 
+test("une demande arrivée pendant qu'une écriture est remise au PC attend derrière elle", async () => {
+  const base = path.join(dossier("nas"), "c.sqlite");
+  const vault = dossier("vault");
+  const texte = texteNote({ id: "T-0001" });
+  ecrire(vault, "Tâches/a.md", texte);
+  taches.recevoirNote(base, noteNas("Tâches/a.md", texte));
+  taches.demanderEcriture(base, "T-0001", { priorite: 20 });
+  // Le PC lit la file : l'écriture est remise, elle s'applique peut-être déjà.
+  const [remise] = taches.ecrituresEnAttente(base);
+  assert.deepStrictEqual(remise.champs, { priorite: 20 });
+  // Le cockpit demande un autre champ avant le retour du PC : rien n'est fusionné dans la remise.
+  taches.demanderEcriture(base, "T-0001", { statut: "en-cours" });
+  assert.deepStrictEqual(taches.ecrituresEnAttente(base).map((e) => [e.seq, e.champs]), [[remise.seq, { priorite: 20 }]]);
+  // Le PC applique la remise et rend l'empreinte écrite ; seul priorite compte comme écrit.
+  const nas = { ecritures: async () => ({ ecritures: [remise] }), rendre: async (seq, resultat, empreinte) => taches.rendreEcriture(base, seq, resultat, Date.now(), empreinte ?? null) };
+  assert.strictEqual(await pc.traiterEcritures({ vault, nas }), 1);
+  const ecrit = fs.readFileSync(path.join(vault, "Tâches/a.md"), "utf8");
+  assert.match(ecrit, /\npriorite: 20\n/);
+  assert.doesNotMatch(ecrit, /statut:/);
+  // La demande suivante est rebasée sur la version écrite, puis s'applique.
+  const [suivante] = taches.ecrituresEnAttente(base);
+  assert.deepStrictEqual(suivante.champs, { statut: "en-cours" });
+  assert.strictEqual(suivante.empreinteAttendue, pc.empreinteTexte(ecrit));
+  const nas2 = { ...nas, ecritures: async () => ({ ecritures: [suivante] }) };
+  assert.strictEqual(await pc.traiterEcritures({ vault, nas: nas2 }), 1);
+  assert.match(fs.readFileSync(path.join(vault, "Tâches/a.md"), "utf8"), /\nstatut: en-cours\n/);
+  assert.strictEqual(taches.nombreEcritures(base), 0);
+  // Une empreinte sans « ok » est refusée.
+  assert.throws(() => taches.rendreEcriture(base, suivante.seq, "conflit", Date.now(), "a".repeat(64)), (e) => e.code === 400);
+});
+
 test("une valeur sur plusieurs lignes ou un chemin hors du vault n'est jamais réécrit", () => {
   const vault = dossier("vault");
   const texte = texteNote({ extra: "phase:\n  - bloque\n" });
