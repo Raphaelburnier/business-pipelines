@@ -205,6 +205,19 @@ test("une panne passagère du NAS est marquée à renvoyer, un refus du NAS non"
   assert.strictEqual((await resultat(409)).transitoire, undefined);
 });
 
+test("le tag est reconnu sur le disque quelle que soit l'écriture de la liste", () => {
+  const vault = dossier("vault");
+  const formes = ["tags: cockpit/tache,autre", "tags: [cockpit/tache,autre]", "tags: [autre,cockpit/tache]", "tags: autre, cockpit/tache", "tags:\n  - autre\n  - cockpit/tache"];
+  for (const [i, forme] of formes.entries()) {
+    const texte = `---\n${forme}\nid: T-0001\n---\n# T\n\ncorps\n`;
+    ecrire(vault, `f${i}.md`, texte);
+    assert.doesNotThrow(() => pc.noteVerifiee(vault, { chemin: `f${i}.md`, empreinte: pc.empreinteTexte(texte), frontmatter: { tags: ["autre", "cockpit/tache"], id: "T-0001" } }), forme);
+  }
+  const sans = "---\ntags: cockpit/tacheX\n---\ncorps\n";
+  ecrire(vault, "x.md", sans);
+  assert.throws(() => pc.noteVerifiee(vault, { chemin: "x.md", empreinte: pc.empreinteTexte(sans), frontmatter: { tags: ["cockpit/tache"] } }));
+});
+
 test("au-delà de 500 événements, le reste n'est pas relayé mais marqué à renvoyer", async () => {
   const relayes = [];
   const g = pc.creerGestionnaire({ vault: dossier("vault"), nas: { note: async () => {}, retrait: async (r) => relayes.push(r), inventaire: async () => {} } });
