@@ -50,7 +50,7 @@ function creerRouteurTaches({ base, jetonSha256, erreurConfiguration = null, jso
           return [r, r.retiree ? "retrait" : null];
         }
           : req.method === "PUT" && action === "" ? (corps) => [taches.remplacerInventaire(base, corps.notes), "inventaire"]
-            : req.method === "POST" && ecriture ? (corps) => [taches.rendreEcriture(base, Number(ecriture[1]), corps.resultat), "ecriture"]
+            : req.method === "POST" && ecriture ? (corps) => [taches.rendreEcriture(base, Number(ecriture[1]), corps.resultat, Date.now(), corps.empreinte ?? null), "ecriture"]
               : req.method === "POST" && controle ? (corps) => {
                 const r = taches.rendreControle(base, Number(controle[1]), corps.resultat);
                 signal.emit(`controle:${r.seq}`);

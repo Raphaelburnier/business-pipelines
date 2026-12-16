@@ -129,6 +129,37 @@ test("écriture conditionnelle : appliquée sur la bonne version, conflit sinon,
   assert.deepStrictEqual(fs.readdirSync(path.join(vault, "Tâches")), ["a.md"]);
 });
 
+test("une demande arrivée pendant qu'une écriture est remise au PC attend derrière elle", async () => {
+  const base = path.join(dossier("nas"), "c.sqlite");
+  const vault = dossier("vault");
+  const texte = texteNote({ id: "T-0001" });
+  ecrire(vault, "Tâches/a.md", texte);
+  taches.recevoirNote(base, noteNas("Tâches/a.md", texte));
+  taches.demanderEcriture(base, "T-0001", { priorite: 20 });
+  // Le PC lit la file : l'écriture est remise, elle s'applique peut-être déjà.
+  const [remise] = taches.ecrituresEnAttente(base);
+  assert.deepStrictEqual(remise.champs, { priorite: 20 });
+  // Le cockpit demande un autre champ avant le retour du PC : rien n'est fusionné dans la remise.
+  taches.demanderEcriture(base, "T-0001", { statut: "en-cours" });
+  assert.deepStrictEqual(taches.ecrituresEnAttente(base).map((e) => [e.seq, e.champs]), [[remise.seq, { priorite: 20 }]]);
+  // Le PC applique la remise et rend l'empreinte écrite ; seul priorite compte comme écrit.
+  const nas = { ecritures: async () => ({ ecritures: [remise] }), rendre: async (seq, resultat, empreinte) => taches.rendreEcriture(base, seq, resultat, Date.now(), empreinte ?? null) };
+  assert.strictEqual(await pc.traiterEcritures({ vault, nas }), 1);
+  const ecrit = fs.readFileSync(path.join(vault, "Tâches/a.md"), "utf8");
+  assert.match(ecrit, /\npriorite: 20\n/);
+  assert.doesNotMatch(ecrit, /statut:/);
+  // La demande suivante est rebasée sur la version écrite, puis s'applique.
+  const [suivante] = taches.ecrituresEnAttente(base);
+  assert.deepStrictEqual(suivante.champs, { statut: "en-cours" });
+  assert.strictEqual(suivante.empreinteAttendue, pc.empreinteTexte(ecrit));
+  const nas2 = { ...nas, ecritures: async () => ({ ecritures: [suivante] }) };
+  assert.strictEqual(await pc.traiterEcritures({ vault, nas: nas2 }), 1);
+  assert.match(fs.readFileSync(path.join(vault, "Tâches/a.md"), "utf8"), /\nstatut: en-cours\n/);
+  assert.strictEqual(taches.nombreEcritures(base), 0);
+  // Une empreinte sans « ok » est refusée.
+  assert.throws(() => taches.rendreEcriture(base, suivante.seq, "conflit", Date.now(), "a".repeat(64)), (e) => e.code === 400);
+});
+
 test("une valeur sur plusieurs lignes ou un chemin hors du vault n'est jamais réécrit", () => {
   const vault = dossier("vault");
   const texte = texteNote({ extra: "phase:\n  - bloque\n" });
@@ -203,6 +234,30 @@ test("une panne passagère du NAS est marquée à renvoyer, un refus du NAS non"
   assert.strictEqual((await resultat(503)).transitoire, true);
   assert.strictEqual((await resultat(undefined)).transitoire, true);
   assert.strictEqual((await resultat(409)).transitoire, undefined);
+});
+
+test("le tag est reconnu sur le disque quelle que soit l'écriture de la liste", () => {
+  const vault = dossier("vault");
+  const formes = ["tags: cockpit/tache,autre", "tags: [cockpit/tache,autre]", "tags: [autre,cockpit/tache]", "tags: autre, cockpit/tache", "tags:\n  - autre\n  - cockpit/tache"];
+  for (const [i, forme] of formes.entries()) {
+    const texte = `---\n${forme}\nid: T-0001\n---\n# T\n\ncorps\n`;
+    ecrire(vault, `f${i}.md`, texte);
+    assert.doesNotThrow(() => pc.noteVerifiee(vault, { chemin: `f${i}.md`, empreinte: pc.empreinteTexte(texte), frontmatter: { tags: ["autre", "cockpit/tache"], id: "T-0001" } }), forme);
+  }
+  const sans = "---\ntags: cockpit/tacheX\n---\ncorps\n";
+  ecrire(vault, "x.md", sans);
+  assert.throws(() => pc.noteVerifiee(vault, { chemin: "x.md", empreinte: pc.empreinteTexte(sans), frontmatter: { tags: ["cockpit/tache"] } }));
+});
+
+test("au-delà de 500 événements, le reste n'est pas relayé mais marqué à renvoyer", async () => {
+  const relayes = [];
+  const g = pc.creerGestionnaire({ vault: dossier("vault"), nas: { note: async () => {}, retrait: async (r) => relayes.push(r), inventaire: async () => {} } });
+  const evenements = Array.from({ length: 501 }, (_, i) => ({ type: "retrait", chemin: `n${i}.md` }));
+  const { code, corps } = await appeler(g, { corps: { type: "evenements", evenements } });
+  assert.strictEqual(code, 200);
+  assert.strictEqual(corps.resultats.length, 501);
+  assert.deepStrictEqual(corps.resultats[500], { chemin: "n500.md", ok: false, transitoire: true, erreur: "lot de plus de 500 événements : à renvoyer" });
+  assert.ok(corps.resultats.slice(0, 500).every((r) => !r.transitoire));
 });
 
 // ---------- trajet complet ----------

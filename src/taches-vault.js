@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS taches_ecritures (
   champs              TEXT NOT NULL,
   etat                TEXT NOT NULL DEFAULT 'attente',
   cree_le             TEXT NOT NULL,
-  rendu_le            TEXT
+  rendu_le            TEXT,
+  remise_le           TEXT
 );
 CREATE TABLE IF NOT EXISTS taches_controles (
   seq                 INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -71,6 +72,10 @@ function avec(base, travail) {
     db = new DatabaseSync(base);
     db.exec("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;");
     db.exec(SCHEMA);
+    // Base créée avant la colonne remise_le : on l'ajoute, sans toucher aux lignes.
+    if (!db.prepare("PRAGMA table_info(taches_ecritures)").all().some((c) => c.name === "remise_le")) {
+      db.exec("ALTER TABLE taches_ecritures ADD COLUMN remise_le TEXT");
+    }
     return travail(db);
   } finally {
     if (db) {
@@ -217,6 +222,15 @@ function enfiler(db, id, champs, maintenant) {
   if (!ligne) throw new RefusTache(404, `tâche ${id} absente de l'instantané`);
   const enAttente = db.prepare("SELECT * FROM taches_ecritures WHERE id = ? AND etat = 'attente' ORDER BY seq DESC LIMIT 1").get(id);
   if (enAttente && enAttente.empreinte_attendue === ligne.empreinte) {
+    // Déjà remise au PC, elle s'applique peut-être en ce moment : y ajouter des champs les
+    // ferait compter comme écrits sans l'être. La demande attend derrière elle ; le retour
+    // « ok » du PC la rebase sur la version qu'il vient d'écrire.
+    if (enAttente.remise_le) {
+      const r = db
+        .prepare("INSERT INTO taches_ecritures (id, empreinte_attendue, champs, cree_le) VALUES (?, ?, ?, ?)")
+        .run(id, ligne.empreinte, JSON.stringify(champs), iso(maintenant));
+      return Number(r.lastInsertRowid);
+    }
     const fusion = { ...lireJson(enAttente.champs, {}), ...champs };
     db.prepare("UPDATE taches_ecritures SET champs = ? WHERE seq = ?").run(JSON.stringify(fusion), enAttente.seq);
     return enAttente.seq;
@@ -467,15 +481,26 @@ function demanderEcritures(base, demandes, maintenant = Date.now()) {
   return avec(base, (db) => transaction(db, () => demandes.map(({ id, champs }) => ({ id, seq: enfiler(db, id, champs, maintenant) }))));
 }
 
-function ecrituresEnAttente(base) {
+/**
+ * Les écritures à remettre au PC : la plus ancienne en attente de chaque tâche, jamais deux
+ * pour la même note, puisque la seconde dépend de la version écrite par la première.
+ * Chacune est marquée remise : plus aucun champ n'y sera fusionné.
+ */
+function ecrituresEnAttente(base, maintenant = Date.now()) {
   return avec(base, (db) =>
-    db
-      .prepare(
-        `SELECT e.seq, e.id, e.empreinte_attendue, e.champs, t.chemin FROM taches_ecritures e
-         JOIN taches_vault t ON t.id = e.id WHERE e.etat = 'attente' ORDER BY e.seq LIMIT 50`
-      )
-      .all()
-      .map((e) => ({ seq: e.seq, id: e.id, chemin: e.chemin, empreinteAttendue: e.empreinte_attendue, champs: lireJson(e.champs, {}) }))
+    transaction(db, () => {
+      const lignes = db
+        .prepare(
+          `SELECT e.seq, e.id, e.empreinte_attendue, e.champs, t.chemin FROM taches_ecritures e
+           JOIN taches_vault t ON t.id = e.id
+           WHERE e.etat = 'attente' AND e.seq = (SELECT MIN(seq) FROM taches_ecritures WHERE id = e.id AND etat = 'attente')
+           ORDER BY e.seq LIMIT 50`
+        )
+        .all();
+      const marquer = db.prepare("UPDATE taches_ecritures SET remise_le = ? WHERE seq = ? AND remise_le IS NULL");
+      for (const e of lignes) marquer.run(iso(maintenant), e.seq);
+      return lignes.map((e) => ({ seq: e.seq, id: e.id, chemin: e.chemin, empreinteAttendue: e.empreinte_attendue, champs: lireJson(e.champs, {}) }));
+    })
   );
 }
 
@@ -490,9 +515,12 @@ const RESULTATS = ["ok", "conflit", "absente"];
  * modification humaine des champs du cockpit. `conflit` et `absente` ne relancent rien : le
  * cockpit recalcule à partir de la prochaine version reçue de la note.
  */
-function rendreEcriture(base, seq, resultat, maintenant = Date.now()) {
+function rendreEcriture(base, seq, resultat, maintenant = Date.now(), empreinteEcrite = null) {
   if (!Number.isSafeInteger(seq) || seq <= 0) throw new RefusTache(400, "numéro d'écriture invalide");
   if (!RESULTATS.includes(resultat)) throw new RefusTache(400, "résultat attendu : ok, conflit ou absente");
+  if (empreinteEcrite != null && (resultat !== "ok" || !EMPREINTE.test(String(empreinteEcrite)))) {
+    throw new RefusTache(400, "empreinte écrite : sha256, et seulement avec ok");
+  }
   return avec(base, (db) =>
     transaction(db, () => {
       const e = db.prepare("SELECT * FROM taches_ecritures WHERE seq = ?").get(seq);
@@ -505,6 +533,12 @@ function rendreEcriture(base, seq, resultat, maintenant = Date.now()) {
         const ecrit = lireJson(ligne.cockpit_ecrit, {});
         for (const cle of CHAMPS_COCKPIT) if (cle in champs) ecrit[cle] = champs[cle];
         db.prepare("UPDATE taches_vault SET cockpit_ecrit = ? WHERE id = ?").run(JSON.stringify(ecrit), e.id);
+        // La version écrite par le PC devient la base des écritures qui attendaient derrière.
+        if (empreinteEcrite && ligne.empreinte === e.empreinte_attendue) {
+          db.prepare("UPDATE taches_ecritures SET empreinte_attendue = ? WHERE id = ? AND etat = 'attente' AND empreinte_attendue = ?")
+            .run(empreinteEcrite, e.id, e.empreinte_attendue);
+          db.prepare("UPDATE taches_vault SET empreinte = ? WHERE id = ?").run(empreinteEcrite, e.id);
+        }
       }
       return { seq, etat: resultat };
     })

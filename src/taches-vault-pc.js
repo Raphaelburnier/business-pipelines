@@ -21,6 +21,9 @@ const CORPS_MAX = 4_000_000;
 class Ecart extends Error {}
 
 /** Empreinte d'une note : sha256 du texte UTF-8, sans BOM, comme le calcule le plugin. */
+// Événements relayés par requête du plugin ; le plugin n'en envoie pas plus à la fois.
+const LOT_MAX = 500;
+
 function empreinteTexte(texte) {
   return crypto.createHash("sha256").update(String(texte).replace(/^﻿/, ""), "utf8").digest("hex");
 }
@@ -168,13 +171,18 @@ function remplacerFichier(absolu, contenu) {
  * @param {{ chemin: string, empreinteAttendue: string, champs: Record<string, unknown> }} e
  */
 function appliquerEcriture(vault, e) {
+  return appliquerEcritureDetaillee(vault, e).resultat;
+}
+
+/** Comme appliquerEcriture, avec l'empreinte du texte écrit quand le résultat est « ok ». */
+function appliquerEcritureDetaillee(vault, e) {
   const lue = lireNote(vault, e.chemin);
-  if (!lue) return "absente";
-  if (lue.empreinte !== e.empreinteAttendue) return "conflit";
+  if (!lue) return { resultat: "absente" };
+  if (lue.empreinte !== e.empreinteAttendue) return { resultat: "conflit" };
   const apres = avecChamps(lue.texte, e.champs || {});
-  if (apres === null) return "conflit";
+  if (apres === null) return { resultat: "conflit" };
   remplacerFichier(lue.absolu, apres);
-  return "ok";
+  return { resultat: "ok", empreinte: empreinteTexte(apres) };
 }
 
 // ---------- le relais local ----------
@@ -243,7 +251,12 @@ function creerGestionnaire({ vault, nas, journal = () => {} }) {
     }
     if (corps && corps.type === "evenements" && Array.isArray(corps.evenements)) {
       const resultats = [];
-      for (const ev of corps.evenements.slice(0, 500)) resultats.push(await relayerEvenement(ev));
+      // Au-delà du plafond, rien n'est relayé mais chaque événement reçoit un résultat à renvoyer :
+      // un lot tronqué en silence laisserait le NAS sur d'anciens chemins.
+      for (const [i, ev] of corps.evenements.entries()) {
+        resultats.push(i < LOT_MAX ? await relayerEvenement(ev)
+          : { chemin: ev && ev.chemin, ok: false, transitoire: true, erreur: `lot de plus de ${LOT_MAX} événements : à renvoyer` });
+      }
       return repondre(res, 200, { resultats });
     }
     if (corps && corps.type === "inventaire" && Array.isArray(corps.notes)) {
@@ -302,7 +315,7 @@ function clientNas({ cockpit, jeton, fetchImpl = fetch, delaiMs = 30_000 }) {
     retrait: ({ chemin }) => appel("DELETE", "/notes", { chemin }),
     inventaire: (notes) => appel("PUT", "", { notes }),
     ecritures: () => appel("GET", "/ecritures"),
-    rendre: (seq, resultat) => appel("POST", `/ecritures/${seq}`, { resultat }),
+    rendre: (seq, resultat, empreinte) => appel("POST", `/ecritures/${seq}`, empreinte ? { resultat, empreinte } : { resultat }),
     // Le NAS garde cette requête jusqu'à 25 s : le délai du client doit la dépasser.
     controles: () => appelLong("GET", "/controles"),
     rendreControle: (seq, resultat) => appel("POST", `/controles/${seq}`, { resultat }),
@@ -315,13 +328,14 @@ async function traiterEcritures({ vault, nas, journal = () => {} }) {
   let faites = 0;
   for (const e of ecritures || []) {
     let resultat;
+    let empreinte;
     try {
-      resultat = appliquerEcriture(vault, e);
+      ({ resultat, empreinte } = appliquerEcritureDetaillee(vault, e));
     } catch (err) {
       journal(`écriture ${e.seq} (${e.chemin}) refusée : ${err.message}`);
       resultat = "conflit";
     }
-    await nas.rendre(e.seq, resultat);
+    await nas.rendre(e.seq, resultat, empreinte);
     if (resultat !== "ok") journal(`écriture ${e.seq} (${e.chemin}) : ${resultat}`);
     faites += 1;
   }
