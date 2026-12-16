@@ -72,6 +72,7 @@ const routesRuns = require("../src/routes-runs");
 const routesEquipe = require("../src/routes-equipe");
 const routesChat = require("../src/routes-chat");
 const routesDecisions = require("../src/routes-decisions");
+const routesAnalytics = require("../src/routes-analytics");
 
 const RACINE = path.resolve(__dirname, "..");
 
@@ -389,6 +390,7 @@ async function traiter(req, res) {
   if ((await routesQuota.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
   if ((await routesLivraison.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
   if ((await routesDecisions.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
+  if ((await routesAnalytics.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
 
   if (await traiterAIStudio(req, res)) return undefined;
   if (await traiterFinance(req, res)) return undefined;

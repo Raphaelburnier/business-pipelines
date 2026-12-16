@@ -22,6 +22,7 @@ const E: Record<CleNav, Entree> = {
   missions: { cle: "missions", libelle: "Missions", icone: "mission", href: "/missions" },
   pipelines: { cle: "pipelines", libelle: "Pipelines", icone: "pipeline", href: "/pipelines" },
   agents: { cle: "agents", libelle: "Agents", icone: "agent", href: "/agents" },
+  analytics: { cle: "analytics", libelle: "Analyse", icone: "analyse", href: "/analytics" },
   finance: { cle: "finance", libelle: "Finance", icone: "finance", href: "/finance" },
   marketing: { cle: "marketing", libelle: "Marketing", icone: "marketing", href: "/marketing" },
   "ai-studio": { cle: "ai-studio", libelle: "AI Studio", icone: "studio", href: "/ai-studio" },
@@ -31,7 +32,7 @@ const E: Record<CleNav, Entree> = {
 
 const GROUPES: ReadonlyArray<{ titre: string | null; entrees: ReadonlyArray<Entree> }> = [
   { titre: null, entrees: [E.accueil, E.decisions] },
-  { titre: "Pilotage", entrees: [E.runs, E.planning, E.missions] },
+  { titre: "Pilotage", entrees: [E.runs, E.planning, E.missions, E.analytics] },
   { titre: "Configuration", entrees: [E.pipelines, E.agents] },
   { titre: "Métiers", entrees: [E.finance, E.marketing, E["ai-studio"]] },
 ];

@@ -1,0 +1,10 @@
+[Unit]
+Description=Relève la télémétrie du PC toutes les quinze minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+Unit=telemetrie-pc.service
+
+[Install]
+WantedBy=timers.target
