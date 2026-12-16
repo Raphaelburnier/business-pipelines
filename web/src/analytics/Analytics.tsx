@@ -149,7 +149,8 @@ export function Analytics() {
     url.searchParams.set("vue", cle);
     window.history.replaceState(null, "", url);
   }
-  const changer = (champ: keyof Controle) => (v: string | boolean) => setControle((c) => ({ ...c, [champ]: v }));
+  const changer = (champ: keyof Controle) => (v: string | boolean) =>
+    setControle((c) => (champ === "demo" ? { ...c, demo: v as boolean, pipeline: "", provider: "", modele: "" } : { ...c, [champ]: v }));
 
   const valeurs = schema ? (controle.demo ? schema.valeursDemo : schema.valeurs) : null;
   // L'ordre des couleurs suit la liste complète des valeurs connues : filtrer ne repeint pas.
@@ -221,11 +222,11 @@ export function Analytics() {
         </label>
         {schema?.operateur && (
           <div className="ml-auto flex gap-2">
-            <Bouton taille="petit" variante="fantome" libelleEnCours="Chargement…" onClick={async () => { await demo("charger").catch((err: unknown) => setErreur(err)); setControle((c) => ({ ...c, demo: true })); setVersion((v) => v + 1); }}>
+            <Bouton taille="petit" variante="fantome" libelleEnCours="Chargement…" onClick={async () => { await demo("charger").catch((err: unknown) => setErreur(err)); setControle((c) => ({ ...c, demo: true, pipeline: "", provider: "", modele: "" })); setVersion((v) => v + 1); }}>
               Charger la démo
             </Bouton>
             {schema.volumes.demo > 0 && (
-              <Bouton taille="petit" variante="fantome" libelleEnCours="Retrait…" onClick={async () => { await demo("purger").catch((err: unknown) => setErreur(err)); setControle((c) => ({ ...c, demo: false })); setVersion((v) => v + 1); }}>
+              <Bouton taille="petit" variante="fantome" libelleEnCours="Retrait…" onClick={async () => { await demo("purger").catch((err: unknown) => setErreur(err)); setControle((c) => ({ ...c, demo: false, pipeline: "", provider: "", modele: "" })); setVersion((v) => v + 1); }}>
                 Retirer la démo
               </Bouton>
             )}
