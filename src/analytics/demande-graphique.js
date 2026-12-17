@@ -73,6 +73,11 @@ function validerSql(brut) {
   if (!/^(select|with)\b/i.test(sql)) throw new RefusGraphique("seules les requêtes SELECT ou WITH sont acceptées");
   const interdit = sql.match(INTERDITS);
   if (interdit) throw new RefusGraphique(`mot refusé : ${interdit[1]}`);
+  // `*` donnerait la colonne en USD ; les identifiants entre guillemets et les jointures par
+  // virgule échappent au contrôle des noms de table.
+  if (/\*/.test(sql.replace(/\bcount\s*\(\s*\*\s*\)/gi, "count(1)"))) throw new RefusGraphique("l'étoile * est refusée : nommer les colonnes");
+  if (/["`\[]/.test(sql)) throw new RefusGraphique("les identifiants entre guillemets sont refusés");
+  if (/\b(?:from|join)\s+[A-Za-z_][\w.]*(?:\s+(?:as\s+)?[A-Za-z_]\w*)?\s*,/i.test(sql)) throw new RefusGraphique("les jointures par virgule sont refusées");
   const ctes = new Set([...sql.matchAll(/(?:\bwith\s+(?:recursive\s+)?|,\s*)([A-Za-z_]\w*)\s*(?:\([^)]*\)\s*)?as\s*\(/gi)].map((m) => m[1].toLowerCase()));
   for (const m of sql.matchAll(/\b(?:from|join)\s+([A-Za-z_][\w.]*)/gi)) {
     const nom = m[1].toLowerCase();
