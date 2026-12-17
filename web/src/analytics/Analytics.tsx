@@ -8,7 +8,8 @@ import { EtatErreur, EtatVide, Squelette } from "../composants/Etats";
 import { Onglets } from "../composants/Onglets";
 import { lireErreur } from "../donnees/erreurs";
 import { depuis } from "../format";
-import { demo, interroger, lireSchema, synchroniser, type Filtres, type Periode, type Resultat, type SchemaAnalyse } from "./api";
+import { demo, interroger, lireSchema, synchroniser, urlExport, type Filtres, type Periode, type Resultat, type SchemaAnalyse, type TableAnalyse } from "./api";
+import { Demander, Epingles } from "./Demander";
 import { Barres, Colonnes, estAdditive, Kpi, Ligne, Tableau } from "./graphiques";
 import { VUES, type CleVue, type Taille, type Widget } from "./presets";
 import "./analytics.css";
@@ -29,9 +30,17 @@ interface Controle {
   demo: boolean;
 }
 
-function lireVue(): CleVue {
+type Onglet = CleVue | "epingles";
+const ONGLETS: ReadonlyArray<{ cle: Onglet; libelle: string }> = [...VUES.map((v) => ({ cle: v.cle, libelle: v.libelle })), { cle: "epingles", libelle: "Épinglés" }];
+const EXPORTS: ReadonlyArray<{ table: TableAnalyse; libelle: string }> = [
+  { table: "execution", libelle: "Exécutions" },
+  { table: "gate", libelle: "Contrôles" },
+  { table: "quota", libelle: "Quota" },
+];
+
+function lireVue(): Onglet {
   const v = new URLSearchParams(window.location.search).get("vue");
-  return VUES.some((x) => x.cle === v) ? (v as CleVue) : "global";
+  return ONGLETS.some((x) => x.cle === v) ? (v as Onglet) : "global";
 }
 
 function fusionner(controle: Controle, propres: Filtres | undefined): Filtres {
@@ -121,7 +130,8 @@ function WidgetCarte({ widget, controle, ordre, version }: { widget: Widget; con
 }
 
 export function Analytics() {
-  const [vue, setVue] = useState<CleVue>(lireVue);
+  const [vue, setVue] = useState<Onglet>(lireVue);
+  const [versionEpingles, setVersionEpingles] = useState(0);
   const [schema, setSchema] = useState<SchemaAnalyse | null>(null);
   const [erreur, setErreur] = useState<unknown>(null);
   const [version, setVersion] = useState(0);
@@ -143,7 +153,7 @@ export function Analytics() {
     return () => abandon.abort();
   }, [charger, version]);
 
-  function choisirVue(cle: CleVue) {
+  function choisirVue(cle: Onglet) {
     setVue(cle);
     const url = new URL(window.location.href);
     url.searchParams.set("vue", cle);
@@ -182,6 +192,12 @@ export function Analytics() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-douce">Télécharger en CSV ({PERIODES.find((p) => p.cle === controle.periode)?.libelle}) :</span>
+          {EXPORTS.map((e) => (
+            <a key={e.table} href={urlExport(e.table, controle.periode)} download className="inline-flex h-8 items-center rounded-md px-2 text-[13px] text-accent hover:bg-carte">
+              {e.libelle}
+            </a>
+          ))}
           <Bouton
             icone="reessayer"
             libelleEnCours="Synchronisation…"
@@ -236,7 +252,7 @@ export function Analytics() {
       {controle.demo && <p className="rounded-md border border-alerte bg-alerte-fond px-3 py-2 text-[13px] text-encre">Données de démonstration générées : elles ne décrivent aucun run réel.</p>}
       {synchro?.erreur && <p className="rounded-md border border-danger bg-danger-fond px-3 py-2 text-[13px] text-encre">Dernière synchronisation en échec : {synchro.erreur}</p>}
 
-      <Onglets libelle="Vues" onglets={VUES.map((v) => ({ cle: v.cle, libelle: v.libelle }))} actif={vue} onChoisir={choisirVue} />
+      <Onglets libelle="Vues" onglets={ONGLETS} actif={vue} onChoisir={choisirVue} />
 
       {erreur !== null && <EtatErreur message={lireErreur(erreur).message} detail={lireErreur(erreur).detail} onReessayer={() => setVersion((v) => v + 1)} />}
       {schema === null && erreur === null && <Squelette lignes={6} />}
@@ -246,7 +262,14 @@ export function Analytics() {
           detail={schema?.operateur ? "Charge la démo pour juger la page, ou lance un run depuis le cockpit." : "Coche « Données de démo » pour juger la page."}
         />
       )}
-      {schema !== null && vueActive && (
+      {vue === "epingles" && schema !== null && (
+        <div className="flex flex-col gap-3">
+          <Demander operateur={schema.operateur} onEpingle={() => setVersionEpingles((v) => v + 1)} />
+          <p className="text-xs text-douce">Chaque graphique épinglé porte sa propre période dans son SQL : la barre de filtres ne s'y applique pas.</p>
+          <Epingles operateur={schema.operateur} version={version + versionEpingles} />
+        </div>
+      )}
+      {schema !== null && vue !== "epingles" && vueActive && (
         <div className="analyse-grille grid grid-cols-1 gap-3 md:grid-cols-6">
           {vueActive.widgets.map((w) => (
             <WidgetCarte key={`${vue}-${w.id}`} widget={w} controle={controle} ordre={ordrePourWidget} version={version} />

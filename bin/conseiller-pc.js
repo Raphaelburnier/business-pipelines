@@ -1,7 +1,12 @@
 #!/usr/bin/env node
 // Pont PC du vault : synchroniser l'index et archiver les décisions humaines.
 // Les noms de fichier et réglages CONSEILLER_* restent compatibles avec le service
-// installé. Aucun modèle n'est appelé, y compris face à un NAS plus ancien.
+// installé. Aucun modèle n'est appelé pour les approbations.
+//
+// Depuis 22.3, le pont traite aussi les questions de la page Analyse (travail « graphique ») :
+// Ollama, en local, rend une configuration JSON {sql, chartType, title, xLabel, yLabel, unit}.
+// Le NAS la valide et exécute le SQL lui-même ; le PC ne lit aucune donnée du cockpit. Chaque
+// appel est inscrit dans le journal Ollama que lit le collecteur de télémétrie.
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -33,6 +38,14 @@ const LOT_MAX = 1_500_000;
 // La limite du NAS (src/vault-index.js) : au-delà, la note est retirée de l'index.
 const TAILLE_MAX = 200_000;
 
+const OLLAMA = (ENV.ANALYTICS_OLLAMA_URL || ENV.CONSEILLER_OLLAMA_URL || "http://127.0.0.1:11434").replace(/\/$/, "");
+// Mesuré le 2026-12-17 sur trois questions : le 7B coder excluait les sessions sans raison
+// (deux réponses vides) ; le 14B instruct répond juste en 4 s à chaud, 29 s à froid.
+const MODELE_GRAPHIQUE = ENV.ANALYTICS_MODELE || "qwen2.5:14b-instruct-q4_K_M";
+// Couvre un chargement à froid du modèle (plus de 30 s mesurées pour un 12B).
+const DELAI_OLLAMA_MS = 150_000;
+const JOURNAL_OLLAMA = ENV.TELEMETRIE_OLLAMA || path.join(require("os").homedir(), ".local/state/telemetrie-ollama/appels.jsonl");
+
 const journal = (...m) => console.log(new Date().toISOString(), ...m);
 
 // ---------- le cockpit ----------
@@ -59,6 +72,82 @@ function appelAvec({ fetchImpl = fetch, cockpit = COCKPIT, jeton = JETON, delaiM
 }
 
 const appel = (requete, corps = {}) => appelAvec()(requete, corps);
+
+// ---------- question vers graphique (22.3) ----------
+
+const FORMAT_GRAPHIQUE = {
+  type: "object",
+  properties: {
+    sql: { type: "string" },
+    chartType: { type: "string", enum: ["kpi", "barres", "ligne", "tableau"] },
+    title: { type: "string" },
+    xLabel: { type: "string" },
+    yLabel: { type: "string" },
+    unit: { type: "string" },
+  },
+  required: ["sql", "chartType", "title", "xLabel", "yLabel", "unit"],
+};
+
+// Même format que le journal du harness : compteurs et durées, jamais la question ni la réponse.
+function journaliserOllama(ligne) {
+  try {
+    fs.mkdirSync(path.dirname(JOURNAL_OLLAMA), { recursive: true, mode: 0o700 });
+    fs.appendFileSync(JOURNAL_OLLAMA, `${JSON.stringify(ligne)}\n`, { mode: 0o600 });
+  } catch {}
+}
+
+function ligneOllama(modele, r, dureeMs) {
+  const n = (v) => (Number.isFinite(v) && v >= 0 ? v : null);
+  const sortie = n(r?.eval_count);
+  const evalNs = n(r?.eval_duration);
+  return {
+    ts: new Date().toISOString(),
+    modele,
+    tokens_in: n(r?.prompt_eval_count),
+    tokens_out: sortie,
+    duree_ms: n(r?.total_duration) !== null ? Math.round(r.total_duration / 1e6) : dureeMs,
+    ttft_ms: r ? Math.round(((n(r.load_duration) || 0) + (n(r.prompt_eval_duration) || 0)) / 1e6) : null,
+    tok_s: sortie !== null && sortie >= 2 && evalNs ? Math.round((sortie / (evalNs / 1e9)) * 100) / 100 : null,
+    statut: r ? "ok" : "erreur",
+  };
+}
+
+async function genererGraphique(demande, fetchImpl = fetch) {
+  const question = String(demande?.question || "").slice(0, 500);
+  if (!question) throw new Error("question vide");
+  const debut = Date.now();
+  let donnees = null;
+  try {
+    const reponse = await fetchImpl(`${OLLAMA}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: MODELE_GRAPHIQUE,
+        stream: false,
+        format: FORMAT_GRAPHIQUE,
+        options: { temperature: 0 },
+        messages: [
+          { role: "system", content: `Tu traduis une question en requête SQL SQLite et en graphique. Réponds uniquement par l'objet JSON demandé, libellés en français.\n\n${String(demande?.contexte || "")}` },
+          { role: "user", content: question },
+        ],
+      }),
+      signal: AbortSignal.timeout(DELAI_OLLAMA_MS),
+    });
+    if (!reponse.ok) throw new Error(`Ollama a répondu ${reponse.status} : ${(await reponse.text()).slice(0, 200)}`);
+    donnees = await reponse.json();
+  } catch (err) {
+    journaliserOllama(ligneOllama(MODELE_GRAPHIQUE, null, Date.now() - debut));
+    throw new Error(`Ollama (${MODELE_GRAPHIQUE}) : ${err.message}`);
+  }
+  journaliserOllama(ligneOllama(MODELE_GRAPHIQUE, donnees, Date.now() - debut));
+  let config;
+  try {
+    config = JSON.parse(donnees?.message?.content || "");
+  } catch {
+    throw new Error("le modèle n'a pas rendu de JSON lisible");
+  }
+  return { config, modele: MODELE_GRAPHIQUE };
+}
 
 // ---------- git dans le vault ----------
 
@@ -251,7 +340,12 @@ async function traiter(travail) {
       journal(`note du vault commitée et synchronisée : ${travail.note.chemin} (${commit.slice(0, 7)})`);
       return await appel("resultat", { id: travail.id, bail: travail.bail, commit });
     }
-    return await appel("resultat", { id: travail.id, bail: travail.bail, erreur: "conseiller retiré : seuls les travaux de note sont acceptés" });
+    if (travail.genre === "graphique") {
+      const resultat = await genererGraphique(travail.demande);
+      journal(`question de la page Analyse traitée par ${resultat.modele} (travail ${travail.id})`);
+      return await appel("resultat", { id: travail.id, bail: travail.bail, resultat });
+    }
+    return await appel("resultat", { id: travail.id, bail: travail.bail, erreur: "genre de travail inconnu : seuls les notes et les graphiques sont traités" });
   } catch (err) {
     journal(`travail ${travail.id} en échec : ${err.message}`);
     return appel("resultat", { id: travail.id, bail: travail.bail, erreur: err.message }).catch(() => undefined);
@@ -284,7 +378,7 @@ async function tour() {
     derniereSynchro = Date.now();
   }
   for (let i = 0; i < TRAVAUX_PAR_TOUR; i += 1) {
-    const travail = await appel("travail");
+    const travail = await appel("travail", { genres: ["note", "graphique"] });
     if (!travail) break;
     await avecBattement(() => traiter(travail));
     await appel("battement", { version: VERSION });
@@ -323,4 +417,4 @@ async function main() {
 
 if (require.main === module) main();
 
-module.exports = { lireEnv, noteValide, verifierConfiguration, appelAvec };
+module.exports = { lireEnv, noteValide, verifierConfiguration, appelAvec, genererGraphique, ligneOllama };
