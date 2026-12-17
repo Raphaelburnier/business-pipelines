@@ -34,6 +34,13 @@ const NOTE_VRAM = "Relevée par le collecteur du PC toutes les 15 minutes, quand
 // Les sessions Claude Code et Codex comptent dans les tokens ; les taux et décomptes d'étapes ne lisent que les runs.
 const NOTE_SESSIONS = "Inclut les sessions Claude Code et Codex du PC (collecteur 22.2).";
 
+/** Une vue personnelle (22.4) : même format de widget, gardée dans analytics-layouts.json. */
+export interface VuePerso {
+  id: string;
+  libelle: string;
+  widgets: Widget[];
+}
+
 export const VUES: ReadonlyArray<Vue> = [
   {
     cle: "global",
