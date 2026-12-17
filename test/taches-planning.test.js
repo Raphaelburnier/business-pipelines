@@ -178,6 +178,14 @@ test("les refus du lancement, chacun avec son motif", async () => {
   assert.match(await motif({ id: "T-0003", empreinte: dep }), /Dépendances pas encore terminées : T-0001/);
   const sansCritere = o.ecrire("d.md", texteNote({ id: "T-0004" }), fm("T-0004", { criteres: [] }));
   assert.match(await motif({ id: "T-0004", empreinte: sansCritere }), /aucun critère/);
+  // Le statut de la note est contrôlé par le serveur, pas seulement par l'écran.
+  const statut = (n, extra, plus) => o.ecrire(`s${n}.md`, texteNote({ id: `T-01${n}`, extra }), fm(`T-01${n}`, plus));
+  const fait = statut(10, "statut: fait\n", { statut: "fait" });
+  assert.match(await motif({ id: "T-0110", empreinte: fait }), /T-0110 est terminée/);
+  const recette = statut(11, "statut: en-cours\nphase: recette-attendue\n", { statut: "en-cours", phase: "recette-attendue" });
+  assert.match(await motif({ id: "T-0111", empreinte: recette }), /T-0111 est déjà en cours/);
+  const echec = statut(12, "statut: en-cours\nphase: bloque\nrun: \"r-12\"\n", { statut: "en-cours", phase: "bloque", run: "r-12" });
+  assert.match(await motif({ id: "T-0112", empreinte: echec }), /run de T-0112 est en échec : relance-le depuis la page Run/);
   assert.match(await motif({ id: "T-0001", empreinte: emp, planificateur: planificateurFactice({ statut: "degrade" }) }), /Pas de pipeline unique et sain.*Relais indisponible/);
   assert.match(await motif({ id: "T-0001", empreinte: emp, planificateur: planificateurFactice({ statut: "bloque" }) }), /Aucun pipeline attaché/);
   // Le PC ne répond pas : refus après le délai, et le contrôle est abandonné.

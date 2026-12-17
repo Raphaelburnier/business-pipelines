@@ -110,6 +110,10 @@ function verifierNote(base, store, id, empreinte) {
   const t = taches.tache(base, id);
   if (!t) throw new RefusLancement(`La note ${id} n'est plus dans le vault (supprimée ou sans le tag cockpit/tache).`);
   if (t.empreinte !== empreinte) throw new RefusLancement("La note a changé depuis son affichage : recharge le Planning et relis-la.");
+  // Mêmes règles que l'écran (raisonNonLancable) : un appel direct ou un onglet périmé ne relance pas un travail livré.
+  if (t.statut === "fait") throw new RefusLancement(`La tâche ${id} est terminée.`);
+  if (t.statut === "en-cours" && t.phase === "bloque" && t.run) throw new RefusLancement(`Le run de ${id} est en échec : relance-le depuis la page Run.`);
+  if (t.statut === "en-cours" && t.phase !== "bloque") throw new RefusLancement(`La tâche ${id} est déjà en cours.`);
   if (!t.idDansNote) throw new RefusLancement("L'id de la tâche n'est pas encore écrit dans la note : réessaie dans une minute.");
   if (t.anomalies?.length) throw new RefusLancement(`Le frontmatter de la note est hors contrat : ${t.anomalies.join(" ; ")}.`);
   if (!t.objectif.trim()) throw new RefusLancement("La note n'a pas de corps : l'objectif du run est vide.");
