@@ -1,6 +1,8 @@
 // La page Analyse (lot 22.1) : des vues préconfigurées sur la base `telemetry.db` du
 // cockpit. Une barre de filtres commune, des onglets de vues, une grille de widgets. Chaque
 // widget pose sa question au serveur ; le serveur ne connaît que des clés de sa liste blanche.
+// Lot 22.4 : vues personnelles (onglets `perso:<id>`), créées vides ou copiées d'une vue
+// préconfigurée, modifiées dans EditeurVue ; chaque widget se télécharge en CSV.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bouton } from "../composants/Bouton";
 import { Carte } from "../composants/Carte";
@@ -8,10 +10,12 @@ import { EtatErreur, EtatVide, Squelette } from "../composants/Etats";
 import { Onglets } from "../composants/Onglets";
 import { lireErreur } from "../donnees/erreurs";
 import { depuis } from "../format";
-import { demo, interroger, lireSchema, synchroniser, urlExport, type Filtres, type Periode, type Resultat, type SchemaAnalyse, type TableAnalyse } from "./api";
+import { demo, interroger, lireSchema, lireVuesPerso, supprimerVue, synchroniser, urlExport, type Filtres, type Periode, type Resultat, type SchemaAnalyse, type TableAnalyse } from "./api";
+import { csvResultat, nomFichier, telecharger } from "./csv";
 import { Demander, Epingles } from "./Demander";
+import { EditeurVue } from "./EditeurVue";
 import { Barres, Colonnes, estAdditive, Kpi, Ligne, Tableau } from "./graphiques";
-import { VUES, type CleVue, type Taille, type Widget } from "./presets";
+import { VUES, type Taille, type VuePerso, type Widget } from "./presets";
 import "./analytics.css";
 
 const PERIODES: ReadonlyArray<{ cle: Periode; libelle: string }> = [
@@ -30,8 +34,9 @@ interface Controle {
   demo: boolean;
 }
 
-type Onglet = CleVue | "epingles";
-const ONGLETS: ReadonlyArray<{ cle: Onglet; libelle: string }> = [...VUES.map((v) => ({ cle: v.cle, libelle: v.libelle })), { cle: "epingles", libelle: "Épinglés" }];
+// Une vue préconfigurée garde sa clé ; une vue personnelle est `perso:<id>`.
+type Onglet = string;
+const PREFIXE_PERSO = "perso:";
 const EXPORTS: ReadonlyArray<{ table: TableAnalyse; libelle: string }> = [
   { table: "execution", libelle: "Exécutions" },
   { table: "gate", libelle: "Contrôles" },
@@ -39,9 +44,10 @@ const EXPORTS: ReadonlyArray<{ table: TableAnalyse; libelle: string }> = [
 ];
 
 function lireVue(): Onglet {
-  const v = new URLSearchParams(window.location.search).get("vue");
-  return ONGLETS.some((x) => x.cle === v) ? (v as Onglet) : "global";
+  return new URLSearchParams(window.location.search).get("vue") || "global";
 }
+
+const nouvelId = () => (typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `v-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 function fusionner(controle: Controle, propres: Filtres | undefined): Filtres {
   const f: Filtres = { ...(propres ?? {}) };
@@ -97,11 +103,18 @@ function WidgetCarte({ widget, controle, ordre, version }: { widget: Widget; con
       titre={widget.titre}
       sousTitre={resultat && widget.graphique !== "kpi" ? `${resultat.metrique.libelle}${unite && !resultat.metrique.libelle.toLowerCase().includes(unite) ? ` (${unite})` : ""}${resultat.x ? ` par ${resultat.x.libelle.toLowerCase()}` : ""}${resultat.serie ? `, détail par ${resultat.serie.libelle.toLowerCase()}` : ""}` : undefined}
       actions={
-        widget.graphique !== "kpi" && widget.graphique !== "tableau" ? (
-          <Bouton taille="petit" variante="fantome" aria-pressed={tableau} onClick={() => setTableau((t) => !t)}>
-            {tableau ? "Graphique" : "Tableau"}
-          </Bouton>
-        ) : undefined
+        <>
+          {resultat !== null && !vide && (
+            <Bouton taille="petit" variante="fantome" aria-label={`Télécharger « ${widget.titre} » en CSV`} onClick={() => telecharger(nomFichier(widget.titre), csvResultat(resultat))}>
+              CSV
+            </Bouton>
+          )}
+          {widget.graphique !== "kpi" && widget.graphique !== "tableau" && (
+            <Bouton taille="petit" variante="fantome" aria-pressed={tableau} onClick={() => setTableau((t) => !t)}>
+              {tableau ? "Graphique" : "Tableau"}
+            </Bouton>
+          )}
+        </>
       }
     >
       {erreur !== null ? (
@@ -136,6 +149,10 @@ export function Analytics() {
   const [erreur, setErreur] = useState<unknown>(null);
   const [version, setVersion] = useState(0);
   const [controle, setControle] = useState<Controle>({ periode: "7j", pipeline: "", provider: "", modele: "", demo: false });
+  const [vuesPerso, setVuesPerso] = useState<VuePerso[] | null>(null);
+  const [edition, setEdition] = useState<VuePerso | null>(null);
+  const [aSupprimer, setASupprimer] = useState(false);
+  const [sourceExport, setSourceExport] = useState("");
 
   const charger = useCallback((signal?: AbortSignal) => {
     lireSchema(signal)
@@ -150,11 +167,18 @@ export function Analytics() {
   useEffect(() => {
     const abandon = new AbortController();
     charger(abandon.signal);
+    lireVuesPerso(abandon.signal)
+      .then((r) => setVuesPerso(r.vues))
+      .catch((err: unknown) => {
+        if (!abandon.signal.aborted) setErreur(err);
+      });
     return () => abandon.abort();
   }, [charger, version]);
 
   function choisirVue(cle: Onglet) {
     setVue(cle);
+    setEdition(null);
+    setASupprimer(false);
     const url = new URL(window.location.href);
     url.searchParams.set("vue", cle);
     window.history.replaceState(null, "", url);
@@ -177,7 +201,44 @@ export function Analytics() {
     return connu.length ? connu : [];
   }, [ordre]);
 
-  const vueActive = VUES.find((v) => v.cle === vue) ?? VUES[0];
+  const onglets = [
+    ...VUES.map((v) => ({ cle: v.cle as string, libelle: v.libelle })),
+    ...(vuesPerso ?? []).map((v) => ({ cle: `${PREFIXE_PERSO}${v.id}`, libelle: v.libelle })),
+    { cle: "epingles", libelle: "Épinglés" },
+  ];
+  const persoActive = vue.startsWith(PREFIXE_PERSO) ? (vuesPerso ?? []).find((v) => `${PREFIXE_PERSO}${v.id}` === vue) ?? null : null;
+  const presetActif = VUES.find((v) => v.cle === vue) ?? null;
+  // Une adresse vers une vue inconnue (supprimée, ou pas encore chargée) retombe sur la vue globale.
+  const ongletActif = onglets.some((o) => o.cle === vue) ? vue : vue.startsWith(PREFIXE_PERSO) && vuesPerso === null ? vue : "global";
+  const widgetsActifs: ReadonlyArray<Widget> | null = persoActive?.widgets ?? (presetActif ?? (ongletActif === "global" ? VUES[0] : null))?.widgets ?? null;
+  const operateur = schema?.operateur === true;
+
+  function apresEnregistrement(v: VuePerso) {
+    setVuesPerso((liste) => {
+      const l = liste ?? [];
+      return l.some((x) => x.id === v.id) ? l.map((x) => (x.id === v.id ? v : x)) : [...l, v];
+    });
+    setEdition(null);
+    choisirVue(`${PREFIXE_PERSO}${v.id}`);
+  }
+
+  async function supprimer(v: VuePerso) {
+    try {
+      const r = await supprimerVue(v.id);
+      setVuesPerso(r.vues);
+      choisirVue("global");
+    } catch (err) {
+      setErreur(err);
+    }
+  }
+
+  const grille = (widgets: ReadonlyArray<Widget>, cle: string) => (
+    <div className="analyse-grille grid grid-cols-1 gap-3 md:grid-cols-6">
+      {widgets.map((w) => (
+        <WidgetCarte key={`${cle}-${w.id}`} widget={w} controle={controle} ordre={ordrePourWidget} version={version} />
+      ))}
+    </div>
+  );
   const synchro = schema?.ingestion.find((i) => i.source === "moteur");
   const vide = schema !== null && !controle.demo && schema.volumes.execution === 0 && schema.volumes.gate === 0;
 
@@ -193,8 +254,19 @@ export function Analytics() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-douce">Télécharger en CSV ({PERIODES.find((p) => p.cle === controle.periode)?.libelle}) :</span>
+          <label className="sr-only" htmlFor="analyse-source-export">
+            Source de l'export
+          </label>
+          <select id="analyse-source-export" value={sourceExport} onChange={(e) => setSourceExport(e.target.value)} className="h-8 rounded-md border border-trait bg-surface px-2 text-[16px] text-encre md:text-[13px]">
+            <option value="">Toutes les sources</option>
+            {(schema?.valeurs.source ?? []).map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
           {EXPORTS.map((e) => (
-            <a key={e.table} href={urlExport(e.table, controle.periode)} download className="inline-flex h-8 items-center rounded-md px-2 text-[13px] text-accent hover:bg-carte">
+            <a key={e.table} href={urlExport(e.table, controle.periode, sourceExport)} download className="inline-flex h-8 items-center rounded-md px-2 text-[13px] text-accent hover:bg-carte">
               {e.libelle}
             </a>
           ))}
@@ -252,7 +324,42 @@ export function Analytics() {
       {controle.demo && <p className="rounded-md border border-alerte bg-alerte-fond px-3 py-2 text-[13px] text-encre">Données de démonstration générées : elles ne décrivent aucun run réel.</p>}
       {synchro?.erreur && <p className="rounded-md border border-danger bg-danger-fond px-3 py-2 text-[13px] text-encre">Dernière synchronisation en échec : {synchro.erreur}</p>}
 
-      <Onglets libelle="Vues" onglets={ONGLETS} actif={vue} onChoisir={choisirVue} />
+      <Onglets libelle="Vues" onglets={onglets} actif={ongletActif} onChoisir={choisirVue} />
+
+      {operateur && edition === null && ongletActif !== "epingles" && (
+        <div className="flex flex-wrap items-center gap-2">
+          {presetActif && (
+            <Bouton taille="petit" variante="fantome" onClick={() => setEdition({ id: nouvelId(), libelle: `${presetActif.libelle} (copie)`.slice(0, 40), widgets: presetActif.widgets.map((w) => ({ ...w, id: nouvelId() })) })}>
+              Copier dans mes vues
+            </Bouton>
+          )}
+          {persoActive && (
+            <>
+              <Bouton taille="petit" variante="fantome" onClick={() => setEdition(persoActive)}>
+                Modifier
+              </Bouton>
+              {aSupprimer ? (
+                <>
+                  <span className="text-xs text-douce">Supprimer « {persoActive.libelle} » définitivement ?</span>
+                  <Bouton taille="petit" variante="danger" libelleEnCours="Suppression…" onClick={() => supprimer(persoActive)}>
+                    Confirmer la suppression
+                  </Bouton>
+                  <Bouton taille="petit" variante="fantome" onClick={() => setASupprimer(false)}>
+                    Garder
+                  </Bouton>
+                </>
+              ) : (
+                <Bouton taille="petit" variante="fantome" onClick={() => setASupprimer(true)}>
+                  Supprimer la vue
+                </Bouton>
+              )}
+            </>
+          )}
+          <Bouton taille="petit" variante="fantome" className="ml-auto" disabled={(vuesPerso?.length ?? 0) >= 12} onClick={() => setEdition({ id: nouvelId(), libelle: "Ma vue", widgets: [] })}>
+            Nouvelle vue
+          </Bouton>
+        </div>
+      )}
 
       {erreur !== null && <EtatErreur message={lireErreur(erreur).message} detail={lireErreur(erreur).detail} onReessayer={() => setVersion((v) => v + 1)} />}
       {schema === null && erreur === null && <Squelette lignes={6} />}
@@ -262,20 +369,20 @@ export function Analytics() {
           detail={schema?.operateur ? "Charge la démo pour juger la page, ou lance un run depuis le cockpit." : "Coche « Données de démo » pour juger la page."}
         />
       )}
-      {vue === "epingles" && schema !== null && (
+      {ongletActif === "epingles" && schema !== null && (
         <div className="flex flex-col gap-3">
           <Demander operateur={schema.operateur} onEpingle={() => setVersionEpingles((v) => v + 1)} />
           <p className="text-xs text-douce">Chaque graphique épinglé porte sa propre période dans son SQL : la barre de filtres ne s'y applique pas.</p>
           <Epingles operateur={schema.operateur} version={version + versionEpingles} />
         </div>
       )}
-      {schema !== null && vue !== "epingles" && vueActive && (
-        <div className="analyse-grille grid grid-cols-1 gap-3 md:grid-cols-6">
-          {vueActive.widgets.map((w) => (
-            <WidgetCarte key={`${vue}-${w.id}`} widget={w} controle={controle} ordre={ordrePourWidget} version={version} />
-          ))}
-        </div>
+      {schema !== null && edition !== null && (
+        <EditeurVue key={edition.id} vue={edition} schema={schema} apercu={(w) => grille(w, "apercu")} onEnregistree={apresEnregistrement} onAnnuler={() => setEdition(null)} />
       )}
+      {schema !== null && edition === null && ongletActif !== "epingles" && persoActive && persoActive.widgets.length === 0 && (
+        <EtatVide message="Cette vue n'a pas encore de widget" detail={operateur ? "« Modifier » pour en ajouter." : undefined} />
+      )}
+      {schema !== null && edition === null && ongletActif !== "epingles" && widgetsActifs && grille(widgetsActifs, ongletActif)}
     </div>
   );
 }
