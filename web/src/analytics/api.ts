@@ -66,3 +66,53 @@ export const lireSchema = (signal?: AbortSignal) => requete<SchemaAnalyse>("sche
 export const interroger = (demande: Demande, signal?: AbortSignal) => requete<Resultat>("query", demande, signal);
 export const synchroniser = () => requete<{ synchronisation: unknown }>("sync", {});
 export const demo = (action: "charger" | "purger") => requete<Record<string, unknown>>("demo", { action });
+
+// --- Question vers graphique (22.3) et export CSV ---------------------------------------------
+
+export type TypeLibre = "kpi" | "barres" | "ligne" | "tableau";
+
+export interface ConfigGraphique {
+  sql: string;
+  chartType: TypeLibre;
+  title: string;
+  xLabel: string;
+  yLabel: string;
+  unit: string | null;
+}
+
+export interface DonneesGraphique {
+  colonnes: string[];
+  lignes: Record<string, string | number | null>[];
+  tronque: boolean;
+}
+
+/** Une configuration revalidée par le NAS : soit des données, soit la raison du refus. */
+export interface GraphiqueValide {
+  config: ConfigGraphique | null;
+  donnees?: DonneesGraphique;
+  refus?: string;
+}
+
+export interface EtatQuestion extends Partial<GraphiqueValide> {
+  id: number;
+  statut: "a_faire" | "en_cours" | "fait" | "echec" | "expire" | "abandonne";
+  question: string;
+  creeLe: string;
+  finiLe: string | null;
+  erreur: string | null;
+  pcVuLe: string | null;
+  modele?: string | null;
+}
+
+export interface Epingle extends GraphiqueValide {
+  id: string;
+  question: string;
+  epingleLe: string;
+}
+
+export const demanderGraphique = (question: string) => requete<{ id: number }>("demander", { question });
+export const lireQuestion = (id: number, signal?: AbortSignal) => requete<EtatQuestion>(`demande?id=${id}`, undefined, signal);
+export const lireEpingles = (signal?: AbortSignal) => requete<{ epingles: Epingle[] }>("epingles", undefined, signal);
+export const epingler = (demande: number) => requete<{ epingles: number }>("epingles", { action: "ajouter", demande });
+export const retirerEpingle = (id: string) => requete<{ epingles: number }>("epingles", { action: "retirer", id });
+export const urlExport = (table: TableAnalyse, periode: Periode) => `/api/analytics/export?table=${table}&periode=${periode}`;

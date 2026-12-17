@@ -370,7 +370,23 @@ class Telemetrie {
       total: agreger(metrique, lignes),
     };
   }
+
+  /** Les lignes brutes d'une table pour l'export CSV : sans démo ni montant en dollars. */
+  exporter(cleTable, periode) {
+    if (!Object.hasOwn(EXPORTS, cleTable)) throw new RefusRequete("table attendue : execution, gate ou quota");
+    const colonnes = EXPORTS[cleTable];
+    if (!Object.hasOwn(PERIODES, periode)) throw new RefusRequete(`période attendue : ${Object.keys(PERIODES).join(", ")}`);
+    const depuis = PERIODES[periode] ? new Date(Date.now() - PERIODES[periode]).toISOString() : null;
+    const sql = `SELECT ${colonnes.join(", ")} FROM ${TABLES[cleTable].nom} WHERE source <> 'seed'${depuis ? " AND timestamp >= ?" : ""} ORDER BY timestamp`;
+    return { colonnes, lignes: this.db.prepare(sql).all(...(depuis ? [depuis] : [])) };
+  }
 }
+
+const EXPORTS = {
+  execution: COLONNES_EXECUTION.filter((c) => c !== "cout_equivalent_usd"),
+  gate: COLONNES_GATE,
+  quota: COLONNES_QUOTA,
+};
 
 // --- Catalogue des dimensions et métriques --------------------------------------------------
 

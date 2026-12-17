@@ -9,6 +9,10 @@
 // Ce qui part : des compteurs (tokens, modèle, heure, nom court du projet). Jamais le texte d'un
 // prompt, ni un chemin complet, ni un identifiant de compte.
 //
+// Appels Ollama : le harness (et plus tard le pont d'ask-to-chart) ajoute une ligne JSON par appel
+// à ~/.local/state/telemetrie-ollama/appels.jsonl (modèle, compteurs, durées, jamais le texte).
+// Le collecteur lit ce journal à partir d'un repère d'octet, une ligne devenant une ligne `ollama`.
+//
 // Agrégation : Claude Code et Codex par session, modèle et heure (leurs journaux ne donnent
 // aucune latence par appel). Un fichier modifié est relu en entier et toutes ses tranches sont
 // renvoyées : l'`event_uid` est stable, le cockpit remplace donc les totaux au lieu d'ajouter.
@@ -28,6 +32,7 @@ const ENV = process.env;
 const ETAT = ENV.TELEMETRIE_ETAT || path.join(MAISON, ".local/state/collecteur-telemetrie/etat.json");
 const RACINE_CLAUDE = ENV.TELEMETRIE_CLAUDE || path.join(MAISON, ".claude/projects");
 const RACINE_CODEX = ENV.TELEMETRIE_CODEX || path.join(MAISON, ".codex/sessions");
+const JOURNAL_OLLAMA = ENV.TELEMETRIE_OLLAMA || path.join(MAISON, ".local/state/telemetrie-ollama/appels.jsonl");
 const OLLAMA = (ENV.OLLAMA_HOST || "http://127.0.0.1:11434").replace(/\/$/, "");
 const TAILLE_LOT = 500;
 const MACHINE = (ENV.TELEMETRIE_MACHINE || os.hostname()).replace(/[^\w.-]/g, "-").slice(0, 64);
@@ -171,6 +176,46 @@ async function releverVram() {
   }
 }
 
+// Journal des appels Ollama : relu à partir du dernier octet envoyé, lignes complètes seulement.
+// Une ligne illisible ou hors format est ignorée sans bloquer les suivantes.
+const nombre = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
+const entier = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : undefined);
+
+function ligneOllama(brut) {
+  let j;
+  try { j = JSON.parse(brut); } catch { return null; }
+  if (!j || typeof j !== "object" || typeof j.modele !== "string" || !Number.isFinite(Date.parse(j.ts))) return null;
+  const ligne = {
+    event_uid: `ollama:appel:${propre(MACHINE)}:${crypto.createHash("sha1").update(brut).digest("hex").slice(0, 20)}`,
+    source: "ollama", timestamp: new Date(j.ts).toISOString(), step_type: "appel",
+    status: j.statut === "ok" ? "success" : "tool_error", model_name: j.modele.slice(0, 200),
+  };
+  for (const [cle, valeur] of [["tokens_in", entier(j.tokens_in)], ["tokens_out", entier(j.tokens_out)],
+    ["duration_ms", nombre(j.duree_ms)], ["ttft_ms", nombre(j.ttft_ms)], ["tokens_per_sec", nombre(j.tok_s)]]) {
+    if (valeur !== undefined) ligne[cle] = valeur;
+  }
+  return ligne;
+}
+
+function lireJournalOllama(etat) {
+  let taille;
+  try { taille = fs.statSync(JOURNAL_OLLAMA).size; } catch { return { lignes: [], octet: 0 }; }
+  let debut = etat.journalOllama?.octet || 0;
+  // Fichier remplacé ou vidé : on repart du début, les identifiants stables évitent les doublons.
+  if (taille < debut) debut = 0;
+  if (taille === debut) return { lignes: [], octet: debut };
+  const fd = fs.openSync(JOURNAL_OLLAMA, "r");
+  try {
+    const tampon = Buffer.alloc(taille - debut);
+    fs.readSync(fd, tampon, 0, tampon.length, debut);
+    const fin = tampon.lastIndexOf(0x0a) + 1;
+    const lignes = tampon.subarray(0, fin).toString("utf8").split("\n").filter(Boolean).map(ligneOllama).filter(Boolean);
+    return { lignes, octet: debut + fin };
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 function lireEtat() {
   try { return { messages: {}, ...JSON.parse(fs.readFileSync(ETAT, "utf8")) }; } catch { return { fichiers: {}, messages: {} }; }
 }
@@ -225,8 +270,12 @@ async function main() {
       if (etat.fichiers[f] !== signature) modifies.push({ fichier: f, signature, ne: s.birthtimeMs || s.ctimeMs });
     }
     modifies.sort((a, b) => a.ne - b.ne || a.fichier.localeCompare(b.fichier));
-    for (const x of modifies) aRelire.push({ fichier: x.fichier, signature: x.signature, lignes: await lire(x.fichier, etat.messages) });
+    for (const x of modifies) {
+      aRelire.push({ lignes: await lire(x.fichier, etat.messages), retenir: () => { etat.fichiers[x.fichier] = x.signature; } });
+    }
   }
+  const journal = lireJournalOllama(etat);
+  aRelire.push({ lignes: journal.lignes, retenir: () => { etat.journalOllama = { octet: journal.octet }; } });
   const vram = await releverVram();
 
   const total = aRelire.reduce((n, x) => n + x.lignes.length, 0) + vram.length;
@@ -237,7 +286,7 @@ async function main() {
     s.tokens += (l.tokens_in || 0) + (l.tokens_out || 0);
   }
   if (essai) {
-    console.log(JSON.stringify({ machine: MACHINE, fichiersModifies: aRelire.length, lignes: total, parSource, exemple: aRelire.find((x) => x.lignes.length)?.lignes[0] || vram[0] || null }, null, 2));
+    console.log(JSON.stringify({ machine: MACHINE, fichiersModifies: aRelire.length - 1, lignes: total, parSource, exemple: aRelire.find((x) => x.lignes.length)?.lignes[0] || vram[0] || null }, null, 2));
     return;
   }
 
@@ -250,17 +299,17 @@ async function main() {
     fin.set(x, position);
   }
   let envoyees = 0;
-  for (const x of aRelire) if (!x.lignes.length) etat.fichiers[x.fichier] = x.signature;
+  for (const x of aRelire) if (!x.lignes.length) x.retenir();
   try {
     for (let i = 0; i < file.length; i += TAILLE_LOT) {
       await envoyer(config, file.slice(i, i + TAILLE_LOT));
       envoyees = Math.min(file.length, i + TAILLE_LOT);
-      for (const x of aRelire) if (fin.get(x) <= envoyees) etat.fichiers[x.fichier] = x.signature;
+      for (const x of aRelire) if (fin.get(x) <= envoyees) x.retenir();
     }
   } finally {
     ecrireEtat(etat);
   }
-  console.log(`télémétrie : ${envoyees} ligne(s) envoyée(s), ${aRelire.length} fichier(s) relu(s)`);
+  console.log(`télémétrie : ${envoyees} ligne(s) envoyée(s), ${aRelire.length - 1} fichier(s) relu(s)`);
 }
 
 main().catch((err) => {
