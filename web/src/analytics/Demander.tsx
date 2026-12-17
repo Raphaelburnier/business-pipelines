@@ -102,6 +102,7 @@ export function Demander({ operateur, onEpingle }: { operateur: boolean; onEping
   const [etat, setEtat] = useState<EtatQuestion | null>(null);
   const [erreur, setErreur] = useState<unknown>(null);
   const [epinglee, setEpinglee] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
 
   useEffect(() => {
     if (!etat || !EN_ATTENTE.has(etat.statut)) return undefined;
@@ -112,20 +113,27 @@ export function Demander({ operateur, onEpingle }: { operateur: boolean; onEping
     return () => { clearTimeout(t); abandon.abort(); };
   }, [etat]);
 
+  const enAttente = envoi || (etat !== null && EN_ATTENTE.has(etat.statut));
+
+  // La touche Entrée soumet le formulaire même quand le bouton est bloqué : sans ce garde, une
+  // seconde question partirait vers Ollama pendant que la première attend.
   async function envoyer(e?: FormEvent) {
     e?.preventDefault();
+    if (enAttente) return;
     setErreur(null);
     setEpinglee(false);
+    setEnvoi(true);
     try {
       const { id } = await demanderGraphique(question);
       setEtat(await lireQuestion(id));
     } catch (err) {
       setErreur(err);
+    } finally {
+      setEnvoi(false);
     }
   }
 
   if (!operateur) return <p className="text-[13px] text-douce">Poser une question est réservé à l'opérateur. Les graphiques épinglés restent visibles ci-dessous.</p>;
-  const enAttente = etat !== null && EN_ATTENTE.has(etat.statut);
   return (
     <section aria-label="Demander un graphique" className="flex flex-col gap-3 rounded-xl border border-trait bg-surface p-3">
       <form onSubmit={envoyer} className="flex flex-wrap items-end gap-2">

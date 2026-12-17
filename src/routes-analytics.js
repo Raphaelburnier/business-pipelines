@@ -41,14 +41,28 @@ function ecrireVues(t, vues) {
 
 // Une configuration est revalidée et réexécutée à chaque lecture : rien de ce que le PC a
 // rendu, ni de ce qui a été épinglé, n'est cru sur parole.
-function avecDonnees(t, config) {
+async function avecDonnees(t, config) {
   try {
     const propre = graphique.validerConfig(config);
-    return { config: propre, donnees: graphique.executer(t.fichier, propre) };
+    return { config: propre, donnees: await graphique.executer(t.fichier, propre) };
   } catch (err) {
     if (err instanceof graphique.RefusGraphique) return { config: config ?? null, refus: err.message };
     throw err;
   }
+}
+
+// Chaque graphique tourne dans son propre processus : trois à la fois au plus sur le NAS.
+async function parLots(elements, fn, largeur = 3) {
+  const resultats = new Array(elements.length);
+  let suivant = 0;
+  const ouvrier = async () => {
+    while (suivant < elements.length) {
+      const i = suivant++;
+      resultats[i] = await fn(elements[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(largeur, elements.length) }, ouvrier));
+  return resultats;
 }
 
 function enCsv(colonnes, lignes) {
@@ -153,11 +167,12 @@ async function traiter(req, res, chemin, qui, c) {
     if (!d) return json(res, 404, { erreur: "question inconnue" });
     const { resultat, ...etat } = d;
     if (d.statut !== "fait") return json(res, 200, etat);
-    return json(res, 200, { ...etat, modele: typeof resultat?.modele === "string" ? resultat.modele : null, ...avecDonnees(t, resultat?.config) });
+    return json(res, 200, { ...etat, modele: typeof resultat?.modele === "string" ? resultat.modele : null, ...(await avecDonnees(t, resultat?.config)) });
   }
   if (chemin === "/api/analytics/epingles" && req.method === "GET") {
     const vues = lireVues(t);
-    return json(res, 200, { epingles: vues.epingles.map((e) => ({ id: e.id, question: e.question, epingleLe: e.epingleLe, ...avecDonnees(t, e.config) })) });
+    const epingles = await parLots(vues.epingles, async (e) => ({ id: e.id, question: e.question, epingleLe: e.epingleLe, ...(await avecDonnees(t, e.config)) }));
+    return json(res, 200, { epingles });
   }
   if (chemin === "/api/analytics/epingles" && req.method === "POST") {
     if (!operateur) return json(res, 403, { erreur: "Épingles réservées à l'opérateur" });

@@ -206,9 +206,14 @@ function rendre(base, id, corps, { maintenant = Date.now() } = {}) {
     if (!GENRES.includes(t.genre)) return { ignore: "conseiller retiré" };
     if (t.statut !== 'en_cours') return { ignore: `travail ${t.statut}` };
     if (typeof corps?.bail !== 'string' || corps.bail !== t.bail) return { ignore: "bail expiré ou remplacé" };
-    const erreur = corps?.erreur ? String(corps.erreur).slice(0, 500) : null;
+    let erreur = corps?.erreur ? String(corps.erreur).slice(0, 500) : null;
     // La configuration rendue par le PC n'est qu'une proposition : le NAS la valide à la lecture.
-    const resultat = !erreur && t.genre === "graphique" ? JSON.stringify(corps?.resultat ?? null).slice(0, 20_000) : null;
+    // Trop longue, elle est refusée entière : la couper rendrait un JSON illisible.
+    let resultat = !erreur && t.genre === "graphique" ? JSON.stringify(corps?.resultat ?? null) : null;
+    if (resultat && resultat.length > 20_000) {
+      erreur = "résultat du PC trop volumineux (plus de 20 000 caractères)";
+      resultat = null;
+    }
     db.prepare("UPDATE travaux SET statut = ?, fini_le = ?, erreur = ?, resultat = ? WHERE id = ?").run(erreur ? 'echec' : 'fait', iso(maintenant), erreur, resultat, t.id);
     return { statut: erreur ? 'echec' : 'fait' };
   });

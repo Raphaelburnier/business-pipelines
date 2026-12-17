@@ -1,13 +1,19 @@
 // Question en langage naturel vers graphique (lot 22.3, spécification validée le 2026-12-17).
 //
 // Le PC génère la configuration avec Ollama ; le NAS ne lui fait pas confiance. Le SQL rendu
-// par le modèle passe trois barrières avant de toucher une ligne :
+// par le modèle passe ces barrières avant de toucher une ligne :
 //   1. un contrôle de texte : une seule instruction SELECT ou WITH, sans commentaire, sans mot
-//      qui écrit, attache une base ou lit le catalogue, sur les trois tables de mesures ;
-//   2. une connexion SQLite ouverte en lecture seule sur telemetry.db, et sur elle seule ;
-//   3. un enrobage `SELECT * FROM (…) LIMIT 500`, qui borne le volume rendu à la page.
+//      qui écrit, attache une base ou lit le catalogue, sans préfixe de schéma ni guillemets,
+//      sur les trois tables de mesures ;
+//   2. un processus fils (execution-graphique.js), tué après 5 s : node:sqlite est synchrone et
+//      ne sait pas interrompre une requête, qui bloquerait sinon tout le cockpit ;
+//   3. dans ce fils, une connexion en lecture seule sur telemetry.db, une mémoire SQLite bornée,
+//      et des vues TEMP qui masquent les tables sans la colonne en USD ;
+//   4. un enrobage `SELECT * FROM (…) LIMIT 500`, qui borne le volume rendu à la page.
 // Le contrôle de texte est volontairement trop strict : un mot interdit dans une chaîne
 // refuse la requête. Un refus affiche la raison et le SQL ; rien ne se rejoue tout seul.
+const { spawn } = require("node:child_process");
+const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
 
 class RefusGraphique extends Error {}
@@ -16,7 +22,9 @@ const TABLES = ["execution_events", "gate_events", "quota_samples"];
 const GRAPHIQUES = ["kpi", "barres", "ligne", "tableau"];
 const MAX_LIGNES = 500;
 const MAX_SQL = 4000;
-const MAX_JOINTURES = 2;
+const DELAI_MS = 5000;
+const MAX_SORTIE = 8 * 1024 * 1024;
+const FILS = path.join(__dirname, "execution-graphique.js");
 const INTERDITS = /\b(pragma|attach|detach|insert|update|delete|replace|upsert|create|drop|alter|vacuum|reindex|analyze|savepoint|release|begin|commit|rollback|load_extension|readfile|writefile|ingestion|cout_equivalent_usd|sqlite_\w*)\b/i;
 
 const DESCRIPTION = `Base SQLite. Les horodatages sont des textes ISO en UTC, par exemple 2026-12-17T12:00:00.000Z.
@@ -92,23 +100,13 @@ function validerSql(brut) {
   if (!/^(select|with)\b/i.test(sql)) throw new RefusGraphique("seules les requêtes SELECT ou WITH sont acceptées");
   const interdit = sql.match(INTERDITS);
   if (interdit) throw new RefusGraphique(`mot refusé : ${interdit[1]}`);
-  // `*` donnerait la colonne en USD ; les identifiants entre guillemets et les jointures par
-  // virgule échappent au contrôle des noms de table.
-  if (/\*/.test(sql.replace(/\bcount\s*\(\s*\*\s*\)/gi, "count(1)"))) throw new RefusGraphique("l'étoile * est refusée : nommer les colonnes");
+  // Un préfixe de schéma (`main.`) ou un identifiant entre guillemets contournerait les vues TEMP
+  // qui masquent la colonne en USD ; une jointure par virgule échapperait à la liste des tables.
+  if (/\b(?:main|temp|temporary)\s*\./i.test(sql)) throw new RefusGraphique("les préfixes de schéma sont refusés");
   if (/["`\[]/.test(sql)) throw new RefusGraphique("les identifiants entre guillemets sont refusés");
   if (virguleDansFrom(sql)) throw new RefusGraphique("les jointures par virgule sont refusées");
-  // `DatabaseSync` est synchrone : aucune borne de temps n'existe, donc on borne la forme.
+  // Aucun graphique n'en a besoin, et une récursion n'aboutirait qu'à l'arrêt après 5 s.
   if (/\brecursive\b/i.test(sql)) throw new RefusGraphique("WITH RECURSIVE est refusé");
-  const jointures = (sql.match(/\bjoin\b/gi) || []).length;
-  if (jointures > MAX_JOINTURES) throw new RefusGraphique(`au plus ${MAX_JOINTURES} jointures sont acceptées`);
-  if ((sql.match(/\b(?:on|using)\b/gi) || []).length < jointures || /\bcross\b|\bnatural\b/i.test(sql)) throw new RefusGraphique("chaque jointure exige une condition ON ou USING");
-  // Une condition constante (ON 1=1) ferait un produit cartésien : le ON doit égaler des colonnes
-  // de deux alias différents, sans OR.
-  for (const m of sql.matchAll(/\bon\b([\s\S]*?)(?=\b(?:left|right|full|inner|outer|join|where|group|order|limit|having|union)\b|\)|$)/gi)) {
-    const cond = m[1];
-    const colonnes = cond.match(/^\s*\(?\s*([A-Za-z_]\w*)\.[A-Za-z_]\w*\s*=\s*([A-Za-z_]\w*)\.[A-Za-z_]\w*/);
-    if (!colonnes || colonnes[1].toLowerCase() === colonnes[2].toLowerCase() || /\bor\b/i.test(cond)) throw new RefusGraphique("chaque jointure doit comparer des colonnes de deux tables, sans OR");
-  }
   const ctes = new Set([...sql.matchAll(/(?:\bwith\s+(?:recursive\s+)?|,\s*)([A-Za-z_]\w*)\s*(?:\([^)]*\)\s*)?as\s*\(/gi)].map((m) => m[1].toLowerCase()));
   for (const m of sql.matchAll(/\b(?:from|join)\s+([A-Za-z_][\w.]*)/gi)) {
     const nom = m[1].toLowerCase();
@@ -131,23 +129,43 @@ function validerConfig(brut) {
   };
 }
 
-/** Exécute une configuration validée, en lecture seule, 500 lignes au plus. */
-function executer(fichier, config) {
+/** Exécute une configuration validée dans un processus fils tué après 5 s ; 500 lignes au plus. */
+function executer(fichier, config, { delaiMs = DELAI_MS } = {}) {
   const sql = validerSql(config.sql);
-  const db = new DatabaseSync(fichier, { readOnly: true, timeout: 5000 });
-  try {
-    let lignes;
-    try {
-      lignes = db.prepare(`SELECT * FROM (${sql}) LIMIT ${MAX_LIGNES}`).all();
-    } catch (err) {
-      throw new RefusGraphique(`SQLite a refusé la requête : ${String(err.message).slice(0, 200)}`);
-    }
-    // Les colonnes sans alias x et y se lisent par position dans la page.
-    const colonnes = lignes.length ? Object.keys(lignes[0]) : [];
-    return { colonnes, lignes: lignes.map((l) => ({ ...l })), tronque: lignes.length === MAX_LIGNES };
-  } finally {
-    db.close();
-  }
+  return new Promise((resolve, reject) => {
+    const fils = spawn(process.execPath, ["--no-warnings", FILS], { stdio: ["pipe", "pipe", "ignore"] });
+    const morceaux = [];
+    let taille = 0;
+    let arret = null;
+    const tuer = (raison) => {
+      if (arret) return;
+      arret = raison;
+      fils.kill("SIGKILL");
+    };
+    const minuteur = setTimeout(() => tuer(`requête arrêtée après ${delaiMs / 1000} s : trop longue`), delaiMs);
+    fils.stdout.on("data", (b) => {
+      taille += b.length;
+      if (taille > MAX_SORTIE) tuer("résultat trop volumineux");
+      else morceaux.push(b);
+    });
+    fils.stdin.on("error", () => {});
+    fils.on("error", (err) => { clearTimeout(minuteur); reject(err); });
+    fils.on("close", (code) => {
+      clearTimeout(minuteur);
+      if (arret) return reject(new RefusGraphique(arret));
+      let sortie;
+      try {
+        sortie = JSON.parse(Buffer.concat(morceaux).toString("utf8"));
+      } catch {
+        return reject(new Error(`exécution du graphique : processus terminé en code ${code}`));
+      }
+      if (sortie.erreur) return reject(new RefusGraphique(`SQLite a refusé la requête : ${String(sortie.erreur).slice(0, 200)}`));
+      const lignes = Array.isArray(sortie.lignes) ? sortie.lignes : [];
+      // Les colonnes sans alias x et y se lisent par position dans la page.
+      resolve({ colonnes: lignes.length ? Object.keys(lignes[0]) : [], lignes, tronque: lignes.length === MAX_LIGNES });
+    });
+    fils.stdin.end(JSON.stringify({ fichier, sql, max: MAX_LIGNES }));
+  });
 }
 
 module.exports = { RefusGraphique, contexte, validerSql, validerConfig, executer, TABLES, MAX_LIGNES };
