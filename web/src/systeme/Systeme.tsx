@@ -218,7 +218,7 @@ function Boucle() {
   return (
     <div className="sy-boucle">
       <p className="sy-intro">
-        Le trajet réel d'un run <b>improve-app@4</b> sur Steam TierList, de la décision jusqu'au retour de <code>main</code> sur le NAS. Budget : 3 $ par run,
+        Le trajet réel d'un run <b>improve-app@4</b> sur un projet de développement, de la décision jusqu'au retour de <code>main</code> sur le NAS. Budget : 3 $ par run,
         80 tours au total, 35 par agent. Le seul cycle, <code>correction</code>, couvre implement, verify et verdict avec <code>maxLoops: 1</code>.
       </p>
       <div className="sy-genres" aria-label="Nature des étapes">

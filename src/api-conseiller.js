@@ -48,7 +48,9 @@ function creerRouteurConseiller({ base, jetonSha256, erreurConfiguration = null,
             taches: { ecritures: ecrituresTaches(base) },
           });
         case "travail": {
-          const travail = conseiller.prendre(base);
+          // Un pont ancien n'envoie pas `genres` : il ne reçoit que des notes.
+          const genres = Array.isArray(corps.genres) ? corps.genres.filter((g) => conseiller.GENRES.includes(g)) : ["note"];
+          const travail = conseiller.prendre(base, { genres });
           if (!travail) {
             res.writeHead(204, { "Cache-Control": "no-store" });
             return res.end();

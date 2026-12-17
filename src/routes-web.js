@@ -28,6 +28,7 @@ async function traiter(req, res, chemin, qui, c) {
     // La page Run et ses liens directs /run/<runId> sont servis par le front ; /runs/<id> reste ci-dessous.
     /^\/run(?:\/[^/]+)?\/?$/.test(chemin) ||
     chemin === "/finance" || chemin === "/finance/" ||
+    chemin === "/analytics" || chemin === "/analytics/" ||
     chemin === "/missions" || chemin.startsWith("/missions/") ||
     chemin === "/marketing" || chemin.startsWith("/marketing/") ||
     chemin === "/systeme" || chemin === "/systeme/" ||

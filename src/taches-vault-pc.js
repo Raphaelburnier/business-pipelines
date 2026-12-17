@@ -178,9 +178,14 @@ function appliquerEcriture(vault, e) {
 function appliquerEcritureDetaillee(vault, e) {
   const lue = lireNote(vault, e.chemin);
   if (!lue) return { resultat: "absente" };
-  if (lue.empreinte !== e.empreinteAttendue) return { resultat: "conflit" };
   const apres = avecChamps(lue.texte, e.champs || {});
   if (apres === null) return { resultat: "conflit" };
+  if (lue.empreinte !== e.empreinteAttendue) {
+    // Écriture déjà appliquée dont l'acquittement s'est perdu : la note porte exactement les
+    // champs demandés. Un champ changé à la main entre-temps laisse le texte différent : conflit.
+    if (apres === lue.texte) return { resultat: "ok", empreinte: lue.empreinte };
+    return { resultat: "conflit" };
+  }
   remplacerFichier(lue.absolu, apres);
   return { resultat: "ok", empreinte: empreinteTexte(apres) };
 }
@@ -335,7 +340,13 @@ async function traiterEcritures({ vault, nas, journal = () => {} }) {
       journal(`écriture ${e.seq} (${e.chemin}) refusée : ${err.message}`);
       resultat = "conflit";
     }
-    await nas.rendre(e.seq, resultat, empreinte);
+    try {
+      await nas.rendre(e.seq, resultat, empreinte);
+    } catch (err) {
+      // Le NAS redonnera cette écriture au tour suivant ; si elle est appliquée, elle sera reconnue.
+      journal(`écriture ${e.seq} (${e.chemin}) : ${resultat} non rendu au NAS : ${err.message}`);
+      continue;
+    }
     if (resultat !== "ok") journal(`écriture ${e.seq} (${e.chemin}) : ${resultat}`);
     faites += 1;
   }
