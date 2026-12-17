@@ -64,6 +64,24 @@ function contexte(fichier) {
 
 const texte = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
+/** Vrai si une virgule se trouve au niveau racine d'une clause FROM (jointure implicite). */
+function virguleDansFrom(sql) {
+  const re = /\bfrom\b/gi;
+  let m;
+  while ((m = re.exec(sql))) {
+    let profondeur = 0;
+    const reste = sql.slice(m.index + 4);
+    for (let i = 0; i < reste.length; i++) {
+      const c = reste[i];
+      if (c === "(") profondeur++;
+      else if (c === ")") { if (profondeur === 0) break; profondeur--; }
+      else if (profondeur === 0 && c === ",") return true;
+      else if (profondeur === 0 && /\W/.test(reste[i - 1] ?? " ") && /^(?:where|group|order|limit|having|union|except|intersect)\b/i.test(reste.slice(i))) break;
+    }
+  }
+  return false;
+}
+
 /** Contrôle du SQL. Rend la requête nettoyée ou lève RefusGraphique avec la raison. */
 function validerSql(brut) {
   if (typeof brut !== "string" || !brut.trim()) throw new RefusGraphique("le modèle n'a pas rendu de SQL");
@@ -78,12 +96,19 @@ function validerSql(brut) {
   // virgule échappent au contrôle des noms de table.
   if (/\*/.test(sql.replace(/\bcount\s*\(\s*\*\s*\)/gi, "count(1)"))) throw new RefusGraphique("l'étoile * est refusée : nommer les colonnes");
   if (/["`\[]/.test(sql)) throw new RefusGraphique("les identifiants entre guillemets sont refusés");
-  if (/\b(?:from|join)\s+[A-Za-z_][\w.]*(?:\s+(?:as\s+)?[A-Za-z_]\w*)?\s*,/i.test(sql)) throw new RefusGraphique("les jointures par virgule sont refusées");
+  if (virguleDansFrom(sql)) throw new RefusGraphique("les jointures par virgule sont refusées");
   // `DatabaseSync` est synchrone : aucune borne de temps n'existe, donc on borne la forme.
   if (/\brecursive\b/i.test(sql)) throw new RefusGraphique("WITH RECURSIVE est refusé");
   const jointures = (sql.match(/\bjoin\b/gi) || []).length;
   if (jointures > MAX_JOINTURES) throw new RefusGraphique(`au plus ${MAX_JOINTURES} jointures sont acceptées`);
   if ((sql.match(/\b(?:on|using)\b/gi) || []).length < jointures || /\bcross\b|\bnatural\b/i.test(sql)) throw new RefusGraphique("chaque jointure exige une condition ON ou USING");
+  // Une condition constante (ON 1=1) ferait un produit cartésien : le ON doit égaler des colonnes
+  // de deux alias différents, sans OR.
+  for (const m of sql.matchAll(/\bon\b([\s\S]*?)(?=\b(?:left|right|full|inner|outer|join|where|group|order|limit|having|union)\b|\)|$)/gi)) {
+    const cond = m[1];
+    const colonnes = cond.match(/^\s*\(?\s*([A-Za-z_]\w*)\.[A-Za-z_]\w*\s*=\s*([A-Za-z_]\w*)\.[A-Za-z_]\w*/);
+    if (!colonnes || colonnes[1].toLowerCase() === colonnes[2].toLowerCase() || /\bor\b/i.test(cond)) throw new RefusGraphique("chaque jointure doit comparer des colonnes de deux tables, sans OR");
+  }
   const ctes = new Set([...sql.matchAll(/(?:\bwith\s+(?:recursive\s+)?|,\s*)([A-Za-z_]\w*)\s*(?:\([^)]*\)\s*)?as\s*\(/gi)].map((m) => m[1].toLowerCase()));
   for (const m of sql.matchAll(/\b(?:from|join)\s+([A-Za-z_][\w.]*)/gi)) {
     const nom = m[1].toLowerCase();

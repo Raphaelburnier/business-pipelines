@@ -373,8 +373,8 @@ class Telemetrie {
 
   /** Les lignes brutes d'une table pour l'export CSV : sans démo ni montant en dollars. */
   exporter(cleTable, periode) {
+    if (!Object.hasOwn(EXPORTS, cleTable)) throw new RefusRequete("table attendue : execution, gate ou quota");
     const colonnes = EXPORTS[cleTable];
-    if (!colonnes) throw new RefusRequete("table attendue : execution, gate ou quota");
     if (!Object.hasOwn(PERIODES, periode)) throw new RefusRequete(`période attendue : ${Object.keys(PERIODES).join(", ")}`);
     const depuis = PERIODES[periode] ? new Date(Date.now() - PERIODES[periode]).toISOString() : null;
     const sql = `SELECT ${colonnes.join(", ")} FROM ${TABLES[cleTable].nom} WHERE source <> 'seed'${depuis ? " AND timestamp >= ?" : ""} ORDER BY timestamp`;
