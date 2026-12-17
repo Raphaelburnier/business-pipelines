@@ -69,7 +69,6 @@ export const VUES: ReadonlyArray<Vue> = [
       { id: "q-fenetres", titre: "Utilisation des fenêtres de quota", table: "quota", metrique: "utilisation_max", x: "temps", serie: "fenetre", graphique: "ligne", taille: "L" },
       { id: "q-source", titre: "Tokens par source", table: "execution", metrique: "tokens_total", x: "temps", serie: "source", graphique: "barres", taille: "L" },
       { id: "q-projet", titre: "Tokens par projet", table: "execution", metrique: "tokens_total", x: "projet", graphique: "barres", taille: "L" },
-      { id: "q-provider", titre: "Tokens par fournisseur", table: "execution", metrique: "tokens_total", x: "temps", serie: "provider", graphique: "barres", taille: "L" },
       { id: "q-modele-in", titre: "Tokens d'entrée par modèle", table: "execution", metrique: "tokens_in", x: "modele", graphique: "barres", taille: "M" },
       { id: "q-modele-out", titre: "Tokens de sortie par modèle", table: "execution", metrique: "tokens_out", x: "modele", graphique: "barres", taille: "M" },
     ],
