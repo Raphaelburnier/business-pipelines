@@ -129,6 +129,43 @@ test("écriture conditionnelle : appliquée sur la bonne version, conflit sinon,
   assert.deepStrictEqual(fs.readdirSync(path.join(vault, "Tâches")), ["a.md"]);
 });
 
+test("un acquittement perdu ne transforme pas une écriture appliquée en conflit", async () => {
+  const base = path.join(dossier("nas"), "c.sqlite");
+  const vault = dossier("vault");
+  const texteA = texteNote({ id: "T-0001" });
+  const texteB = texteNote({ id: "T-0002" });
+  ecrire(vault, "Tâches/a.md", texteA);
+  ecrire(vault, "Tâches/b.md", texteB);
+  taches.recevoirNote(base, noteNas("Tâches/a.md", texteA));
+  taches.recevoirNote(base, noteNas("Tâches/b.md", texteB));
+  taches.demanderEcriture(base, "T-0001", { statut: "en-cours", run: "r1" });
+  taches.demanderEcriture(base, "T-0002", { priorite: 5 });
+  const rendus = [];
+  const rendreNas = async (seq, resultat, empreinte) => {
+    rendus.push([seq, resultat]);
+    return taches.rendreEcriture(base, seq, resultat, Date.now(), empreinte ?? null);
+  };
+  // Premier tour : la note a est écrite, mais son acquittement n'atteint pas le NAS.
+  const [ea, eb] = taches.ecrituresEnAttente(base);
+  const perdu = { ecritures: async () => ({ ecritures: [ea, eb] }), rendre: async (seq, ...r) => { if (seq === ea.seq) throw new Error("NAS injoignable"); return rendreNas(seq, ...r); } };
+  assert.strictEqual(await pc.traiterEcritures({ vault, nas: perdu }), 1);
+  // L'écriture suivante du lot a quand même été traitée.
+  assert.deepStrictEqual(rendus, [[eb.seq, "ok"]]);
+  const ecritA = fs.readFileSync(path.join(vault, "Tâches/a.md"), "utf8");
+  assert.match(ecritA, /\nstatut: en-cours\n/);
+  // Tour suivant : le NAS redonne l'écriture, le PC la reconnaît appliquée et rend « ok ».
+  const [redonnee] = taches.ecrituresEnAttente(base);
+  assert.strictEqual(redonnee.seq, ea.seq);
+  const nas = { ecritures: async () => ({ ecritures: [redonnee] }), rendre: rendreNas };
+  assert.strictEqual(await pc.traiterEcritures({ vault, nas }), 1);
+  assert.deepStrictEqual(rendus.at(-1), [ea.seq, "ok"]);
+  assert.strictEqual(fs.readFileSync(path.join(vault, "Tâches/a.md"), "utf8"), ecritA);
+  assert.strictEqual(taches.nombreEcritures(base), 0);
+  // Une écriture dont un champ a été changé à la main reste un conflit.
+  ecrire(vault, "Tâches/a.md", ecritA.replace("statut: en-cours", "statut: fait"));
+  assert.strictEqual(pc.appliquerEcriture(vault, { chemin: "Tâches/a.md", empreinteAttendue: redonnee.empreinteAttendue, champs: { statut: "en-cours", run: "r1" } }), "conflit");
+});
+
 test("une demande arrivée pendant qu'une écriture est remise au PC attend derrière elle", async () => {
   const base = path.join(dossier("nas"), "c.sqlite");
   const vault = dossier("vault");
