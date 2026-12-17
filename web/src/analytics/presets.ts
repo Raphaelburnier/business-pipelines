@@ -29,7 +29,7 @@ export interface Vue {
 }
 
 const LOCAUX: Filtres = { provider: ["ollama", "local_pytorch", "local_lmstudio"] };
-const NOTE_HARNESS = "Mesuré par Harness une fois instrumenté (PR à venir dans le dépôt harness) ; vide en attendant.";
+const NOTE_HARNESS = "Mesuré sur les appels Ollama du harness et de « Demander un graphique ». Le harness ne génère qu'un jeton : sa vitesse reste vide.";
 const NOTE_VRAM = "Relevée par le collecteur du PC toutes les 15 minutes, quand un modèle Ollama est chargé.";
 // Les sessions Claude Code et Codex comptent dans les tokens ; les taux et décomptes d'étapes ne lisent que les runs.
 const NOTE_SESSIONS = "Inclut les sessions Claude Code et Codex du PC (collecteur 22.2).";

@@ -11,6 +11,10 @@ const vault = require("./vault-index");
 const PRIS_MAX_MS = 5 * 60_000;
 // Une note n’est distribuée qu’à concurrence de trois prises après interruption.
 const ESSAIS_MAX = 3;
+// Une question de la page Analyse (22.3) attend quelqu'un devant l'écran : sans réponse en
+// trois minutes, elle expire, sans nouvel essai.
+const GRAPHIQUE_MAX_MS = 3 * 60_000;
+const GENRES = ["note", "graphique"];
 
 class RefusConseiller extends Error {
   constructor(code, message) {
@@ -54,6 +58,9 @@ function avec(base, travail) {
     // pas `ADD COLUMN IF NOT EXISTS`, donc la migration idempotente ignore le doublon.
     try {
       db.exec("ALTER TABLE travaux ADD COLUMN bail TEXT");
+    } catch {}
+    try {
+      db.exec("ALTER TABLE travaux ADD COLUMN resultat TEXT");
     } catch {}
     vault.preparer(db);
     return travail(db);
@@ -156,20 +163,34 @@ function vaultPourChat(base) {
   };
 }
 
+function expirerGraphiques(db, maintenant) {
+  db.prepare(
+    `UPDATE travaux SET statut = 'expire', fini_le = ?, bail = NULL, erreur = 'PC injoignable : aucune réponse en 3 minutes'
+     WHERE genre = 'graphique' AND statut IN ('a_faire', 'en_cours') AND cree_le < ?`
+  ).run(iso(maintenant), iso(maintenant - GRAPHIQUE_MAX_MS));
+}
+
 // Le nom de fichier, les variables et les routes restent ceux du pont installé.
-// Seules les notes sont distribuées : conserver les anciens avis en base n'autorise
+// Seuls les genres connus sont distribués : conserver les anciens avis en base n'autorise
 // ni leur reprise par un ancien PC ni leur affichage après une livraison progressive.
-function prendre(base, { maintenant = Date.now() } = {}) {
+// Un PC ne reçoit que les genres qu'il annonce ; un pont plus ancien n'annonce rien et ne
+// voit donc que les notes. Une question en attente passe avant les notes.
+function prendre(base, { genres = ["note"], maintenant = Date.now() } = {}) {
+  const acceptes = GENRES.filter((g) => genres.includes(g));
   return avec(base, (db) => {
     db.exec("BEGIN IMMEDIATE");
     try {
-      db.prepare("UPDATE travaux SET statut = 'abandonne', fini_le = ?, bail = NULL WHERE genre != 'note' AND statut IN ('a_faire', 'en_cours')").run(iso(maintenant));
+      db.prepare("UPDATE travaux SET statut = 'abandonne', fini_le = ?, bail = NULL WHERE genre NOT IN ('note', 'graphique') AND statut IN ('a_faire', 'en_cours')").run(iso(maintenant));
       db.prepare("UPDATE travaux SET statut = 'a_faire', pris_le = NULL, bail = NULL WHERE genre = 'note' AND statut = 'en_cours' AND pris_le < ?").run(iso(maintenant - PRIS_MAX_MS));
-      const t = db.prepare("SELECT * FROM travaux WHERE genre = 'note' AND statut = 'a_faire' AND essais < ? ORDER BY id LIMIT 1").get(ESSAIS_MAX);
+      expirerGraphiques(db, maintenant);
+      let t = null;
+      if (acceptes.includes("graphique")) t = db.prepare("SELECT * FROM travaux WHERE genre = 'graphique' AND statut = 'a_faire' ORDER BY id LIMIT 1").get();
+      if (!t && acceptes.includes("note")) t = db.prepare("SELECT * FROM travaux WHERE genre = 'note' AND statut = 'a_faire' AND essais < ? ORDER BY id LIMIT 1").get(ESSAIS_MAX);
       if (!t) { db.exec("COMMIT"); return null; }
       const bail = crypto.randomUUID();
       db.prepare("UPDATE travaux SET statut = 'en_cours', pris_le = ?, bail = ?, essais = essais + 1 WHERE id = ?").run(iso(maintenant), bail, t.id);
       db.exec("COMMIT");
+      if (t.genre === "graphique") return { id: t.id, genre: "graphique", demande: json(t.charge, {}), bail };
       return { id: t.id, genre: 'note', note: json(t.charge, {}), bail };
     } catch (err) {
       try { db.exec("ROLLBACK"); } catch {}
@@ -182,12 +203,39 @@ function rendre(base, id, corps, { maintenant = Date.now() } = {}) {
   return avec(base, (db) => {
     const t = db.prepare("SELECT * FROM travaux WHERE id = ?").get(Number(id));
     if (!t) throw new RefusConseiller(404, "travail inconnu");
-    if (t.genre !== 'note') return { ignore: "conseiller retiré" };
+    if (!GENRES.includes(t.genre)) return { ignore: "conseiller retiré" };
     if (t.statut !== 'en_cours') return { ignore: `travail ${t.statut}` };
     if (typeof corps?.bail !== 'string' || corps.bail !== t.bail) return { ignore: "bail expiré ou remplacé" };
     const erreur = corps?.erreur ? String(corps.erreur).slice(0, 500) : null;
-    db.prepare("UPDATE travaux SET statut = ?, fini_le = ?, erreur = ? WHERE id = ?").run(erreur ? 'echec' : 'fait', iso(maintenant), erreur, t.id);
+    // La configuration rendue par le PC n'est qu'une proposition : le NAS la valide à la lecture.
+    const resultat = !erreur && t.genre === "graphique" ? JSON.stringify(corps?.resultat ?? null).slice(0, 20_000) : null;
+    db.prepare("UPDATE travaux SET statut = ?, fini_le = ?, erreur = ?, resultat = ? WHERE id = ?").run(erreur ? 'echec' : 'fait', iso(maintenant), erreur, resultat, t.id);
     return { statut: erreur ? 'echec' : 'fait' };
+  });
+}
+
+/** Une question de la page Analyse : un travail « graphique » pour le PC. Rend son identifiant. */
+function demanderGraphique(base, { question, contexte }, maintenant = Date.now()) {
+  return avec(base, (db) => {
+    const uid = crypto.randomUUID();
+    const r = db.prepare(
+      `INSERT INTO travaux (cle, genre, dossier, empreinte, charge, cree_le) VALUES (?, 'graphique', 'analytics', ?, ?, ?)`
+    ).run(`graphique:${uid}`, uid, JSON.stringify({ question, contexte }), iso(maintenant));
+    return Number(r.lastInsertRowid);
+  });
+}
+
+/** L'état d'une question, avec la configuration brute du PC une fois rendue. */
+function lireGraphique(base, id, maintenant = Date.now()) {
+  return avec(base, (db) => {
+    expirerGraphiques(db, maintenant);
+    const t = db.prepare("SELECT * FROM travaux WHERE id = ? AND genre = 'graphique'").get(Number(id));
+    if (!t) return null;
+    const pc = db.prepare("SELECT vu_le FROM agent WHERE cle = 'pc'").get();
+    return {
+      id: t.id, statut: t.statut, question: json(t.charge, {}).question ?? "", creeLe: t.cree_le, finiLe: t.fini_le,
+      erreur: t.erreur, resultat: t.resultat ? json(t.resultat, null) : null, pcVuLe: pc?.vu_le ?? null,
+    };
   });
 }
 
@@ -266,4 +314,4 @@ function noter(base, dossier, maintenant = Date.now()) {
 
 module.exports = { RefusConseiller, erreurConfiguration, jetonValide, battement,
   inventaireVault, recevoirVault, chercherVault, lireVault, vaultPourChat,
-  prendre, rendre, etatNotes, noter, entreeVault };
+  prendre, rendre, etatNotes, noter, entreeVault, demanderGraphique, lireGraphique, GENRES };
