@@ -89,7 +89,8 @@ function WidgetCarte({ widget, controle, ordre, version }: { widget: Widget; con
         if (!abandon.signal.aborted) setErreur(err);
       });
     return () => abandon.abort();
-  }, [widget, controle.periode, controle.demo, filtres, version]);
+    // Pas l'objet widget entier : changer son titre dans l'éditeur ne relance pas la requête.
+  }, [widget.table, widget.metrique, widget.x, widget.serie, controle.periode, controle.demo, filtres, version]);
 
   const vide = resultat !== null && (resultat.total.n === 0 || (widget.graphique !== "kpi" && resultat.points.length === 0));
   const ordreSeries = widget.serie ? ordre(widget.serie) : ["Total"];

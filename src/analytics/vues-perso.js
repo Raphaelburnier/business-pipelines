@@ -2,7 +2,7 @@
 //
 // Une vue est { id, libelle, widgets } ; un widget a le format des vues préconfigurées
 // (web/src/analytics/presets.ts) : { id, titre, table, metrique, x, serie, graphique, taille,
-// filtres }. Le navigateur propose, le serveur valide : chaque widget passe par le même contrôle
+// filtres, note }. Le navigateur propose, le serveur valide : chaque widget passe par le même contrôle
 // qu'une requête de la page (validerDemande), donc une métrique ou une dimension inconnue est
 // refusée à l'enregistrement, avec sa raison.
 const crypto = require("crypto");
@@ -12,6 +12,7 @@ const MAX_VUES = 12;
 const MAX_WIDGETS = 24;
 const MAX_TITRE = 80;
 const MAX_LIBELLE = 40;
+const MAX_NOTE = 300;
 const GRAPHIQUES = ["ligne", "barres", "tableau", "kpi"];
 const TAILLES = ["S", "M", "L"];
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -49,6 +50,8 @@ function validerWidget(brut, rang) {
     taille: brut.taille,
   };
   if (!kpi && d.serie) widget.serie = d.serie;
+  // La note d'une vue préconfigurée (source manquante, approximation) suit sa copie.
+  if (typeof brut.note === "string" && brut.note.trim()) widget.note = brut.note.trim().slice(0, MAX_NOTE);
   if (Object.keys(d.filtres).length) widget.filtres = d.filtres;
   return widget;
 }
