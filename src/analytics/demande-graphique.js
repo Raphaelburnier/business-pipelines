@@ -16,6 +16,7 @@ const TABLES = ["execution_events", "gate_events", "quota_samples"];
 const GRAPHIQUES = ["kpi", "barres", "ligne", "tableau"];
 const MAX_LIGNES = 500;
 const MAX_SQL = 4000;
+const MAX_JOINTURES = 2;
 const INTERDITS = /\b(pragma|attach|detach|insert|update|delete|replace|upsert|create|drop|alter|vacuum|reindex|analyze|savepoint|release|begin|commit|rollback|load_extension|readfile|writefile|ingestion|cout_equivalent_usd|sqlite_\w*)\b/i;
 
 const DESCRIPTION = `Base SQLite. Les horodatages sont des textes ISO en UTC, par exemple 2026-12-17T12:00:00.000Z.
@@ -78,6 +79,11 @@ function validerSql(brut) {
   if (/\*/.test(sql.replace(/\bcount\s*\(\s*\*\s*\)/gi, "count(1)"))) throw new RefusGraphique("l'étoile * est refusée : nommer les colonnes");
   if (/["`\[]/.test(sql)) throw new RefusGraphique("les identifiants entre guillemets sont refusés");
   if (/\b(?:from|join)\s+[A-Za-z_][\w.]*(?:\s+(?:as\s+)?[A-Za-z_]\w*)?\s*,/i.test(sql)) throw new RefusGraphique("les jointures par virgule sont refusées");
+  // `DatabaseSync` est synchrone : aucune borne de temps n'existe, donc on borne la forme.
+  if (/\brecursive\b/i.test(sql)) throw new RefusGraphique("WITH RECURSIVE est refusé");
+  const jointures = (sql.match(/\bjoin\b/gi) || []).length;
+  if (jointures > MAX_JOINTURES) throw new RefusGraphique(`au plus ${MAX_JOINTURES} jointures sont acceptées`);
+  if ((sql.match(/\b(?:on|using)\b/gi) || []).length < jointures || /\bcross\b|\bnatural\b/i.test(sql)) throw new RefusGraphique("chaque jointure exige une condition ON ou USING");
   const ctes = new Set([...sql.matchAll(/(?:\bwith\s+(?:recursive\s+)?|,\s*)([A-Za-z_]\w*)\s*(?:\([^)]*\)\s*)?as\s*\(/gi)].map((m) => m[1].toLowerCase()));
   for (const m of sql.matchAll(/\b(?:from|join)\s+([A-Za-z_][\w.]*)/gi)) {
     const nom = m[1].toLowerCase();
