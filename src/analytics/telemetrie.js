@@ -297,6 +297,7 @@ class Telemetrie {
       pipeline: [...new Set([...valeurs("execution_events", "pipeline_name", demo), ...valeurs("gate_events", "pipeline_name", demo)])].sort(),
       provider: valeurs("execution_events", "provider", demo),
       modele: valeurs("execution_events", "model_name", demo),
+      source: valeurs("execution_events", "source", demo),
     });
     return {
       tables: Object.fromEntries(Object.entries(TABLES).map(([cle, t]) => [cle, { libelle: t.libelle, dimensions: decrire(t.dimensions), metriques: decrire(t.metriques) }])),
@@ -372,13 +373,18 @@ class Telemetrie {
   }
 
   /** Les lignes brutes d'une table pour l'export CSV : sans démo ni montant en dollars. */
-  exporter(cleTable, periode) {
+  exporter(cleTable, periode, source = null) {
     if (!Object.hasOwn(EXPORTS, cleTable)) throw new RefusRequete("table attendue : execution, gate ou quota");
     const colonnes = EXPORTS[cleTable];
     if (!Object.hasOwn(PERIODES, periode)) throw new RefusRequete(`période attendue : ${Object.keys(PERIODES).join(", ")}`);
+    if (source !== null && (typeof source !== "string" || !/^[a-z_]{1,40}$/.test(source) || source === "seed")) throw new RefusRequete("source attendue : moteur, claude_code, codex, ollama…");
     const depuis = PERIODES[periode] ? new Date(Date.now() - PERIODES[periode]).toISOString() : null;
-    const sql = `SELECT ${colonnes.join(", ")} FROM ${TABLES[cleTable].nom} WHERE source <> 'seed'${depuis ? " AND timestamp >= ?" : ""} ORDER BY timestamp`;
-    return { colonnes, lignes: this.db.prepare(sql).all(...(depuis ? [depuis] : [])) };
+    const conditions = ["source <> 'seed'"];
+    const parametres = [];
+    if (depuis) { conditions.push("timestamp >= ?"); parametres.push(depuis); }
+    if (source) { conditions.push("source = ?"); parametres.push(source); }
+    const sql = `SELECT ${colonnes.join(", ")} FROM ${TABLES[cleTable].nom} WHERE ${conditions.join(" AND ")} ORDER BY timestamp`;
+    return { colonnes, lignes: this.db.prepare(sql).all(...parametres) };
   }
 }
 
@@ -570,4 +576,4 @@ function tranche(iso, pas) {
   return d.toISOString().slice(0, 10);
 }
 
-module.exports = { Telemetrie, RefusRequete, TABLES, PERIODES, statutExecution };
+module.exports = { Telemetrie, RefusRequete, TABLES, PERIODES, statutExecution, validerDemande };

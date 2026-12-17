@@ -7,7 +7,11 @@
 // Question vers graphique (22.3) : /demander crée un travail « graphique » dans la file du pont
 // du PC, /demande le relit ; le SQL rendu par le PC est validé et exécuté ici, en lecture seule
 // (src/analytics/demande-graphique.js). /epingles garde les graphiques retenus dans
-// analytics-layouts.json, à côté de telemetry.db. /export rend une table en CSV pour Jupyter.
+// analytics-layouts.json, à côté de telemetry.db. /export rend une table en CSV pour Jupyter,
+// filtrable par source.
+//
+// Vues personnelles (22.4) : /vues lit et écrit la clé `vues` du même fichier ; chaque widget est
+// validé contre le catalogue des métriques (src/analytics/vues-perso.js).
 //
 // Lecture : /schema et /query synchronisent d'abord l'event store si la dernière ingestion
 // date de plus d'une minute, pour qu'un rechargement montre le dernier run sans bouton.
@@ -20,6 +24,7 @@ const demo = require("./analytics/demo");
 const lotPc = require("./analytics/lot-pc");
 const conseiller = require("./conseiller");
 const graphique = require("./analytics/demande-graphique");
+const vuesPerso = require("./analytics/vues-perso");
 
 const MAX_EPINGLES = 30;
 const fichierVues = (t) => path.join(path.dirname(t.fichier), "analytics-layouts.json");
@@ -27,9 +32,9 @@ const fichierVues = (t) => path.join(path.dirname(t.fichier), "analytics-layouts
 function lireVues(t) {
   try {
     const v = JSON.parse(fs.readFileSync(fichierVues(t), "utf8"));
-    if (v && Array.isArray(v.epingles)) return v;
+    if (v && Array.isArray(v.epingles)) return { ...v, vues: Array.isArray(v.vues) ? v.vues : [] };
   } catch {}
-  return { version: 1, epingles: [] };
+  return { version: 1, epingles: [], vues: [] };
 }
 
 function ecrireVues(t, vues) {
@@ -137,7 +142,7 @@ async function traiter(req, res, chemin, qui, c) {
     const periode = parametres.get("periode") || "tout";
     let export_;
     try {
-      export_ = t.exporter(table, periode);
+      export_ = t.exporter(table, periode, parametres.get("source") || null);
     } catch (err) {
       if (err instanceof RefusRequete) return json(res, 400, { erreur: err.message });
       throw err;
@@ -145,7 +150,7 @@ async function traiter(req, res, chemin, qui, c) {
     const jour = new Date().toISOString().slice(0, 10);
     res.writeHead(200, {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="telemetrie-${table}-${periode}-${jour}.csv"`,
+      "Content-Disposition": `attachment; filename="telemetrie-${table}${parametres.get("source") ? `-${parametres.get("source")}` : ""}-${periode}-${jour}.csv"`,
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
     });
@@ -199,6 +204,31 @@ async function traiter(req, res, chemin, qui, c) {
     vues.epingles.push({ id: crypto.randomUUID(), question: d.question, config, epingleLe: new Date().toISOString() });
     ecrireVues(t, vues);
     return json(res, 201, { epingles: vues.epingles.length });
+  }
+
+  if (chemin === "/api/analytics/vues" && req.method === "GET") {
+    return json(res, 200, { vues: lireVues(t).vues });
+  }
+  if (chemin === "/api/analytics/vues" && req.method === "POST") {
+    if (!operateur) return json(res, 403, { erreur: "Vues personnelles réservées à l'opérateur" });
+    const demande = await corpsJson(req, res, 64_000);
+    if (demande === null) return undefined;
+    const fichier = lireVues(t);
+    if (demande.action === "supprimer") {
+      fichier.vues = fichier.vues.filter((v) => v.id !== demande.id);
+      ecrireVues(t, fichier);
+      return json(res, 200, { vues: fichier.vues });
+    }
+    if (demande.action !== "enregistrer") return json(res, 400, { erreur: "action attendue : enregistrer ou supprimer" });
+    try {
+      const vue = vuesPerso.validerVue(demande.vue);
+      fichier.vues = vuesPerso.enregistrer(fichier.vues, vue);
+      ecrireVues(t, fichier);
+      return json(res, 200, { vue, vues: fichier.vues });
+    } catch (err) {
+      if (err instanceof RefusRequete) return json(res, 400, { erreur: err.message });
+      throw err;
+    }
   }
 
   if (chemin === "/api/analytics/sync" && req.method === "POST") {

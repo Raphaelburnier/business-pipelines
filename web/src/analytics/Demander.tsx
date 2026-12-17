@@ -20,6 +20,7 @@ import {
   type Resultat,
 } from "./api";
 import { Barres, Colonnes, estAdditive, Kpi, Ligne, Tableau } from "./graphiques";
+import { enCsv, nomFichier, telecharger } from "./csv";
 
 const EN_ATTENTE = new Set(["a_faire", "en_cours"]);
 const JOUR = /^\d{4}-\d{2}-\d{2}$/;
@@ -69,7 +70,26 @@ function GraphiqueLibre({ config, donnees }: { config: ConfigGraphique; donnees:
 
 function CarteGraphique({ titre, question, config, donnees, refus, actions }: { titre: string; question: string; config: ConfigGraphique | null; donnees?: DonneesGraphique; refus?: string; actions?: ReactNode }) {
   return (
-    <Carte className="col-span-1 md:col-span-3" titre={titre} sousTitre={`« ${question} »`} actions={actions}>
+    <Carte
+      className="col-span-1 md:col-span-3"
+      titre={titre}
+      sousTitre={`« ${question} »`}
+      actions={
+        <>
+          {donnees && donnees.lignes.length > 0 && (
+            <Bouton
+              taille="petit"
+              variante="fantome"
+              aria-label={`Télécharger « ${titre} » en CSV`}
+              onClick={() => telecharger(nomFichier(titre), enCsv(donnees.colonnes, donnees.lignes.map((l) => donnees.colonnes.map((c) => l[c]))))}
+            >
+              CSV
+            </Bouton>
+          )}
+          {actions}
+        </>
+      }
+    >
       {refus ? <EtatErreur titre="Requête refusée" message={refus} /> : config && donnees ? <GraphiqueLibre config={config} donnees={donnees} /> : null}
       {donnees?.tronque && <p className="text-xs text-douce">Résultat limité aux 500 premières lignes.</p>}
       {config?.sql && (
