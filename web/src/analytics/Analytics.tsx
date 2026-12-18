@@ -10,6 +10,7 @@ import { Bouton } from "../composants/Bouton";
 import { Carte } from "../composants/Carte";
 import { EtatErreur, EtatVide, Squelette } from "../composants/Etats";
 import { Onglets } from "../composants/Onglets";
+import { ecrireBrouillon, lireBrouillon } from "../donnees/brouillons";
 import { lireErreur } from "../donnees/erreurs";
 import { depuis } from "../format";
 import { demo, enregistrerVue, interroger, lireDonneesWidget, lireSchema, lireVuesPerso, supprimerVue, synchroniser, urlExport, type Filtres, type GraphiqueValide, type Periode, type Resultat, type SchemaAnalyse, type TableAnalyse } from "./api";
@@ -46,8 +47,13 @@ const EXPORTS: ReadonlyArray<{ table: TableAnalyse; libelle: string }> = [
   { table: "quota", libelle: "Quota" },
 ];
 
+// Le menu ouvre /analytics sans vue : sans cette mémoire, un widget en cours de génération dans
+// une vue personnelle semblerait perdu au retour.
+const CLE_VUE = "analyse:vue";
+const CLE_AJOUTS = "analyse:ajouts-ouverts";
+
 function lireVue(): Onglet {
-  return new URLSearchParams(window.location.search).get("vue") || "global";
+  return new URLSearchParams(window.location.search).get("vue") || lireBrouillon<string>(CLE_VUE) || "global";
 }
 
 const nouvelId = () => (typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `v-${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -267,7 +273,7 @@ export function Analytics() {
   const [edition, setEdition] = useState<VuePerso | null>(null);
   const [aSupprimer, setASupprimer] = useState(false);
   const [sourceExport, setSourceExport] = useState("");
-  const [ajout, setAjout] = useState(false);
+  const [ajoutsOuverts, setAjoutsOuverts] = useState<string[]>(() => lireBrouillon<string[]>(CLE_AJOUTS) ?? []);
   const [tagActif, setTagActif] = useState<string | null>(null);
 
   const charger = useCallback((signal?: AbortSignal) => {
@@ -295,8 +301,8 @@ export function Analytics() {
     setVue(cle);
     setEdition(null);
     setASupprimer(false);
-    setAjout(false);
     setTagActif(null);
+    ecrireBrouillon(CLE_VUE, cle, (v) => v === "global");
     const url = new URL(window.location.href);
     url.searchParams.set("vue", cle);
     window.history.replaceState(null, "", url);
@@ -325,6 +331,7 @@ export function Analytics() {
     { cle: "epingles", libelle: "Épinglés" },
   ];
   const persoActive = vue.startsWith(PREFIXE_PERSO) ? (vuesPerso ?? []).find((v) => `${PREFIXE_PERSO}${v.id}` === vue) ?? null : null;
+  const ajout = persoActive !== null && ajoutsOuverts.includes(persoActive.id);
   const presetActif = VUES.find((v) => v.cle === vue) ?? null;
   // Une adresse vers une vue inconnue (supprimée, ou pas encore chargée) retombe sur la vue globale.
   const ongletActif = onglets.some((o) => o.cle === vue) ? vue : vue.startsWith(PREFIXE_PERSO) && vuesPerso === null ? vue : "global";
@@ -344,6 +351,14 @@ export function Analytics() {
     choisirVue(`${PREFIXE_PERSO}${v.id}`);
   }
 
+  /** Ouvre ou ferme l'ajout d'une vue. Écrit tout de suite : l'ajout peut finir page quittée. */
+  function basculerAjout(vueId: string, ouvert: boolean) {
+    const autres = (lireBrouillon<string[]>(CLE_AJOUTS) ?? ajoutsOuverts).filter((id) => id !== vueId);
+    const suivants = ouvert ? [...autres, vueId] : autres;
+    ecrireBrouillon(CLE_AJOUTS, suivants, (l) => l.length === 0);
+    setAjoutsOuverts(suivants);
+  }
+
   /** Enregistre la vue personnelle modifiée hors de l'éditeur (ajout ou retrait d'un widget). */
   async function remplacerWidgets(v: VuePerso, widgets: WidgetPerso[]) {
     const { vue: enregistree } = await enregistrerVue({ ...v, widgets });
@@ -354,6 +369,7 @@ export function Analytics() {
     try {
       const r = await supprimerVue(v.id);
       setVuesPerso(r.vues);
+      basculerAjout(v.id, false);
       choisirVue("global");
     } catch (err) {
       setErreur(err);
@@ -476,10 +492,10 @@ export function Analytics() {
           )}
           {persoActive && (
             <>
-              <Bouton taille="petit" variante="primaire" disabled={ajout || persoActive.widgets.length >= 24} onClick={() => setAjout(true)}>
+              <Bouton taille="petit" variante="primaire" disabled={ajout || persoActive.widgets.length >= 24} onClick={() => basculerAjout(persoActive.id, true)}>
                 Ajouter un widget
               </Bouton>
-              <Bouton taille="petit" variante="fantome" onClick={() => { setAjout(false); setEdition(persoActive); }}>
+              <Bouton taille="petit" variante="fantome" onClick={() => setEdition(persoActive)}>
                 Modifier
               </Bouton>
               {aSupprimer ? (
@@ -526,11 +542,9 @@ export function Analytics() {
       {operateur && edition === null && persoActive && ajout && (
         <AjoutWidget
           key={persoActive.id}
-          onFermer={() => setAjout(false)}
-          onAjouter={async (w) => {
-            await remplacerWidgets(persoActive, [...persoActive.widgets, w]);
-            setAjout(false);
-          }}
+          vueId={persoActive.id}
+          onFermer={() => basculerAjout(persoActive.id, false)}
+          onAjouter={(w) => remplacerWidgets(persoActive, [...persoActive.widgets, w])}
         />
       )}
       {schema !== null && edition === null && ongletActif !== "epingles" && persoActive && persoActive.widgets.length === 0 && !ajout && (

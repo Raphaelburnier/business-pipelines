@@ -1,11 +1,12 @@
 // Question en langage naturel vers graphique (lot 22.3). La question part au PC par le pont ;
 // Ollama y écrit une configuration, que le NAS valide et exécute en lecture seule. La page
 // interroge l'état toutes les 2 s et affiche le graphique, ou la raison d'un refus avec le SQL.
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Bouton } from "../composants/Bouton";
 import { Carte } from "../composants/Carte";
 import { EtatErreur, EtatVide, Squelette } from "../composants/Etats";
-import { lireErreur } from "../donnees/erreurs";
+import { effacerBrouillon, ecrireBrouillon, lireBrouillon, useTexteBrouillon } from "../donnees/brouillons";
+import { ErreurApi, lireErreur } from "../donnees/erreurs";
 import { depuis } from "../format";
 import {
   demanderGraphique,
@@ -120,11 +121,33 @@ export function Attente({ etat }: { etat: EtatQuestion }) {
 /**
  * Une question au modèle local : envoi, puis relecture de l'état toutes les 2 s jusqu'à la
  * réponse. Partagé par « Demander un graphique » (22.3) et l'ajout de widget (22.5).
+ *
+ * Le PC travaille et le NAS garde la réponse même si la page est quittée : seul le numéro de la
+ * question est retenu dans le navigateur, sous `cle`, pour reprendre le suivi au retour.
  */
-export function useQuestion() {
+export function useQuestion(cle: string) {
+  const cleReprise = `analyse:question:${cle}`;
   const [etat, setEtat] = useState<EtatQuestion | null>(null);
   const [erreur, setErreur] = useState<unknown>(null);
   const [envoi, setEnvoi] = useState(false);
+  const [reprise, setReprise] = useState<number | null>(() => lireBrouillon<number>(cleReprise));
+  // Annuler pendant l'envoi ne doit pas laisser l'ancienne question réapparaître ensuite.
+  const tour = useRef(0);
+
+  useEffect(() => {
+    if (reprise === null) return undefined;
+    const abandon = new AbortController();
+    lireQuestion(reprise, abandon.signal)
+      .then((e) => { setEtat(e); setReprise(null); })
+      .catch((err: unknown) => {
+        if (abandon.signal.aborted) return;
+        // Question disparue du NAS : rien à reprendre. Autre erreur : le prochain passage réessaie.
+        if (err instanceof ErreurApi && err.code === 404) effacerBrouillon(cleReprise);
+        else setErreur(err);
+        setReprise(null);
+      });
+    return () => abandon.abort();
+  }, [reprise, cleReprise]);
 
   useEffect(() => {
     if (!etat || !EN_ATTENTE.has(etat.statut)) return undefined;
@@ -135,7 +158,7 @@ export function useQuestion() {
     return () => { clearTimeout(t); abandon.abort(); };
   }, [etat]);
 
-  const enAttente = envoi || (etat !== null && EN_ATTENTE.has(etat.statut));
+  const enAttente = envoi || reprise !== null || (etat !== null && EN_ATTENTE.has(etat.statut));
 
   // La touche Entrée soumet le formulaire même quand le bouton est bloqué : sans ce garde, une
   // seconde question partirait vers Ollama pendant que la première attend.
@@ -143,8 +166,12 @@ export function useQuestion() {
     if (enAttente) return;
     setErreur(null);
     setEnvoi(true);
+    const monTour = ++tour.current;
     try {
       const { id } = await demanderGraphique(question);
+      if (monTour !== tour.current) return;
+      // Avant la première lecture : la page peut être quittée à tout moment.
+      ecrireBrouillon(cleReprise, id, () => false);
       setEtat(await lireQuestion(id));
     } catch (err) {
       setErreur(err);
@@ -153,7 +180,9 @@ export function useQuestion() {
     }
   }
   const echec = etat !== null && (etat.statut === "echec" || etat.statut === "expire" || etat.statut === "abandonne");
-  return { etat, erreur, setErreur, enAttente, echec, poser, oublier: () => { setEtat(null); setErreur(null); } };
+  /** La question est traitée ou annulée : elle ne reviendra pas au prochain passage. */
+  const clore = () => { tour.current++; effacerBrouillon(cleReprise); };
+  return { etat, erreur, setErreur, enAttente, echec, poser, clore };
 }
 
 /** L'état d'une question : attente du PC, échec ou erreur. Rien une fois la réponse arrivée. */
@@ -169,9 +198,9 @@ export function SuiviQuestion({ q }: { q: ReturnType<typeof useQuestion> }) {
 }
 
 export function Demander({ operateur, onEpingle }: { operateur: boolean; onEpingle: () => void }) {
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion, effacerQuestion] = useTexteBrouillon("analyse:epingles");
   const [epinglee, setEpinglee] = useState(false);
-  const q = useQuestion();
+  const q = useQuestion("epingles");
   const { etat, enAttente, setErreur } = q;
 
   function envoyer(e?: FormEvent) {
@@ -211,7 +240,7 @@ export function Demander({ operateur, onEpingle }: { operateur: boolean; onEping
             refus={etat.refus}
             actions={
               etat.donnees && !epinglee ? (
-                <Bouton taille="petit" variante="secondaire" libelleEnCours="Épinglage…" onClick={async () => { await epingler(etat.id).then(() => { setEpinglee(true); onEpingle(); }).catch((err: unknown) => setErreur(err)); }}>
+                <Bouton taille="petit" variante="secondaire" libelleEnCours="Épinglage…" onClick={async () => { await epingler(etat.id).then(() => { q.clore(); effacerQuestion(); setEpinglee(true); onEpingle(); }).catch((err: unknown) => setErreur(err)); }}>
                   Épingler à ma vue
                 </Bouton>
               ) : epinglee ? <span className="text-xs text-douce">Épinglé</span> : undefined
