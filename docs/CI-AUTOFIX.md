@@ -336,6 +336,11 @@ restent contrôlées par le validateur. Sans secret, le verdict reste indisponib
 publication indique « Relais Codex non configuré ». La relance manuelle
 `workflow_dispatch` accepte `relecteur: codex` pour la recette du relais.
 
+L'action Codex doit rester en v1.14 ou plus : depuis qu'`ubuntu-latest` désigne Ubuntu 26.04,
+`drop-sudo` échoue en v1.13 sur `/run/dbus/system_bus_socket`
+([ticket 188](https://github.com/openai/codex-action/issues/188)). Claude dispose de 80 tours :
+au-delà de la limite, l'action rejette même une revue terminée, qui sort en `provider_error`.
+
 Le verdict porte `relecteur` (`claude` ou `codex`) et, pour Codex, `relais_de` (motif de
 Claude) et `relais_codex` (`non_configure`, `indisponible` ou `invalide`) quand il n'a pas
 abouti. Sans résultat de Codex, `reason` garde le motif de Claude : le hook Stop local
