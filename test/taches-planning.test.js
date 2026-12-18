@@ -59,6 +59,8 @@ test("transitions de statut à partir du run et de la livraison", () => {
   assert.deepStrictEqual(planning.transition(t, { runId: "r1", runStatut: "succeeded", livraison: { statut: "merged", pr: 12 } }), { statut: "en-cours", phase: "recette-attendue", run: "r1", pr: 12 });
   assert.deepStrictEqual(planning.transition({ recette: false }, { runId: "r1", runStatut: "succeeded", livraison: { statut: "merged", pr: 12 } }), { statut: "fait", phase: null, run: "r1", pr: 12 });
   assert.strictEqual(planning.transition(t, { runId: "r1", runStatut: "succeeded", livraison: { statut: "failed", pr: 12 } }).phase, "bloque");
+  // Un run documentaire n'a jamais de livraison : il attend sa recette, pas une fusion.
+  assert.deepStrictEqual(planning.transition(t, { runId: "r1", runStatut: "succeeded", livraison: null }), { statut: "en-cours", phase: "recette-attendue", run: "r1", pr: null });
 });
 
 test("le suivi de toutes les tâches, en une lecture, rend le dernier lancement de chacune", () => {
@@ -273,6 +275,14 @@ test("par HTTP : opérateur exigé, contrôle par l'agent PC en requête gardée
   const poster = (chemin, corps, entetes = {}) => fetch(`${url}${chemin}`, { method: "POST", headers: { "content-type": "application/json", origin: "https://cockpit", "x-qui": "op", ...entetes }, body: JSON.stringify(corps) });
   assert.strictEqual((await poster("/api/taches/T-0001/lancer", { empreinte: emp }, { "x-qui": "visiteur" })).status, 403);
   assert.strictEqual((await poster("/api/taches/T-0001/lancer", { empreinte: emp }, { origin: "https://autre" })).status, 403);
+
+  // Réordonner écrit aussi dans les notes : un visiteur du tailnet ne le peut pas.
+  for (const action of ["/api/taches/priorites", "/api/taches/T-0001/recette"]) {
+    assert.strictEqual((await poster(action, { ordre: ["T-0001"], empreinte: emp }, { "x-qui": "visiteur" })).status, 403, action);
+  }
+  assert.strictEqual(taches.nombreEcritures(o.base), 0);
+  const ordonnee = await poster("/api/taches/priorites", { ordre: ["T-0001"] });
+  assert.deepStrictEqual([ordonnee.status, await ordonnee.json()], [200, { ecrites: 1 }]);
 
   const nas = pc.clientNas({ cockpit: url, jeton: JETON });
   const boucle = pc.suivreControles({ vault: o.vault, nas, continuer: () => continuer, pauseMs: 50 });

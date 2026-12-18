@@ -75,6 +75,8 @@ function transition(t, s) {
   if (actif(s)) return { statut: "en-cours", phase: "developpement", run, pr: null };
   if (!run) return bloque;
   if (s.runStatut !== "succeeded") return bloque;
+  // Le moteur ouvre la livraison avant de passer le run à succeeded : sans livraison, ce run ne
+  // publie rien (pipeline documentaire), même si son projet publie. Attendre une fusion le bloquerait.
   if (!s.livraison) return recetteOuFait(null);
   if (s.livraison.statut === "merged") return recetteOuFait(s.livraison.pr);
   if (s.livraison.statut === "failed") return bloque;

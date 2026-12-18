@@ -55,6 +55,8 @@ function preparerFixture() {
   ecrire("equipe/agents.json", { agents: [
     { id: "ada", nom: "Ada", role: "Rédactrice", famille: "claude", llm: { via: "claude", model: "sonnet" }, registre: ["redacteur"], budgetMensuelUsd: null },
   ] });
+  // L'identité injectée par le relais est l'opérateur : écrire dans les notes lui est réservé.
+  ecrire("livraison.json", { autorises: [IDENTITE.login] });
   for (const dossier of ["approvals", "etat", "home"]) fs.mkdirSync(path.join(ETAT, dossier), { recursive: true });
   fs.writeFileSync(path.join(ETAT, "jeton-agent"), JETON_AGENT, { mode: 0o600 });
 }
@@ -88,6 +90,7 @@ function demarrerCockpit(dist) {
     COCKPIT_EQUIPE_ROSTER: path.join(ETAT, "equipe/agents.json"),
     ORCH_REGISTRE: path.join(ETAT, "registre"),
     ORCH_EVENT_STORE: path.join(ETAT, "etat/etat.sqlite"),
+    LIVRAISON_AUTORISES_FICHIER: path.join(ETAT, "livraison.json"),
     APPROVALS_DIR: path.join(ETAT, "approvals"),
     CONSEILLER_BASE: path.join(ETAT, "etat/conseiller.sqlite"),
     CONSEILLER_JETON_SHA256: crypto.createHash("sha256").update(JETON_AGENT).digest("hex"),

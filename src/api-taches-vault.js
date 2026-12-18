@@ -104,7 +104,8 @@ function creerRouteurTaches({ base, jetonSha256, erreurConfiguration = null, jso
     if (!magasin) return json(res, 503, { erreur: "event store indisponible" });
     const lancement = chemin.match(/^\/api\/taches\/(T-\d{4,6})\/lancer$/);
     const recette = chemin.match(/^\/api\/taches\/(T-\d{4,6})\/recette$/);
-    if ((lancement || recette) && !dependances.operateur(qui)) return json(res, 403, { erreur: "Action réservée à l'opérateur identifié par le tailnet" });
+    // Les trois actions écrivent dans les notes, l'ordre des priorités compris.
+    if (!dependances.operateur(qui)) return json(res, 403, { erreur: "Action réservée à l'opérateur identifié par le tailnet" });
     const corps = await dependances.corpsJson(req, res);
     if (corps === null) return undefined;
     try {
