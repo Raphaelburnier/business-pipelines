@@ -93,7 +93,7 @@ export function RevueLocale({
   const revue = travail?.statut === "fait" ? travail.resultat?.review : null;
   return (
     <section
-      className="flex min-w-0 flex-col gap-2 border-t border-[var(--bordure)] pt-2"
+      className="flex min-w-0 flex-col gap-2 border-t border-trait pt-2"
       aria-label="Revue locale de la PR"
     >
       <p className="m-0 text-[12px] text-douce">

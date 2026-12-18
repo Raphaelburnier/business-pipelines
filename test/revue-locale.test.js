@@ -334,3 +334,13 @@ test("authentification du pont avant lecture du corps ; erreurs brutes masquées
     "Contexte trop long : revue complète indisponible.",
   );
 });
+
+test("désactivation : même un pont authentifié ne prend pas une revue en file", async t => {
+  const {base}=fixture(t);
+  conseiller.demanderRevue(base, CHARGE);
+  let status;
+  const route=creerRouteur({base,jetonSha256:crypto.createHash('sha256').update('jeton-synthetique').digest('hex'),json:(_r,c)=>{status=c;},corpsAgent:async()=>({genres:['revue-code']})});
+  await route({method:'POST',headers:{authorization:'Bearer jeton-synthetique'}},{writeHead:c=>{status=c;},end:()=>{}},'/api/conseiller/travail',{});
+  assert.equal(status,204);
+  assert.equal(conseiller.prendre(base,{genres:['revue-code']}).genre,'revue-code');
+});

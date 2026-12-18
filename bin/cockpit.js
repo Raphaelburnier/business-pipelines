@@ -338,6 +338,7 @@ async function traiterFinance(req, res) {
 
 const traiterConseiller = creerRouteurConseiller({
   base: CONSEILLER_BASE,
+  revueLocaleActive: ENV.REVUE_LOCALE_ACTIVE === "1",
   jetonSha256: CONSEILLER_JETON_SHA256,
   json,
   corpsAgent,

@@ -2,9 +2,8 @@
 
 Résumé : ajouter une revue consultative des PR depuis le cockpit, exécutée sur le
 PC par Ollama. Le modèle de base est déjà installé ; aucun modèle affiné n'est
-encore produit. Le contrat proposé ci-dessous attend la validation de Raphaël.
-Prochaine étape : après validation, implémenter le client autonome, le travail du
-pont PC et l'affichage du résultat dans le cockpit.
+encore produit. Le contrat ci-dessous a été validé explicitement par Raphaël dans la conversation.
+Implémentation et procédure de préparation : [REVUE-LOCALE-QWEN.md](REVUE-LOCALE-QWEN.md).
 
 ## État vérifié le 17 décembre 2026
 
@@ -58,7 +57,7 @@ son empreinte et des résultats d'évaluation ; aucune substitution automatique.
 Aucun nouveau transport n'est proposé. Les routes authentifiées
 `POST /api/conseiller/travail` et `POST /api/conseiller/resultat` sont conservées.
 L'extension de leur contenu et les nouvelles routes ci-dessous constituent le
-contrat à valider, avant tout code.
+contrat validé par Raphaël.
 
 ## Contrat proposé, version 1
 
@@ -169,8 +168,8 @@ calcul Ollama actif. Un verrou PC limite les revues locales à une simultanémen
 Dans Q-lora_llm : extraire les validateurs du notebook dans un module Python
 importable ; le notebook l'utilisera aussi pour éviter deux implémentations.
 Le client autonome sépare construction d'entrée, contrôle du modèle, appel HTTP
-et validation. Sa commande d'installation/exécution sera fixée dans le plan après
-approbation ; aucune commande de production n'est inventée dans cette spec.
+et validation. Les commandes d'installation et de sonde figurent dans
+[la procédure de préparation](REVUE-LOCALE-QWEN.md).
 
 Dans le cockpit : étendre `src/conseiller.js`, `src/api-conseiller.js` et
 `bin/conseiller-pc.js`, ajouter un routeur de revue locale et le panneau de PR.
@@ -211,9 +210,9 @@ Les tests du pont et du cockpit passent. Les PR de code restent soumises aux con
 habituels. La mise en production est demandée par Raphaël depuis le cockpit, puis la
 recette réelle est consignée avant de clôturer le suivi.
 
-## Décision attendue
+## Décision validée
 
-Valider le raccordement consultatif par le pont PC, avec le modèle de base déjà
+Raphaël a validé le raccordement consultatif par le pont PC, avec le modèle de base déjà
 installé pour le premier essai, puis un remplacement explicite lorsque le modèle
 QLoRA sera disponible et évalué. Ni entraînement ni changement des règles de fusion
 ne sont couverts par cette approbation.
