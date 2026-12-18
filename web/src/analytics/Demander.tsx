@@ -56,7 +56,7 @@ export function versResultat(config: ConfigGraphique, donnees: DonneesGraphique)
   };
 }
 
-function GraphiqueLibre({ config, donnees }: { config: ConfigGraphique; donnees: DonneesGraphique }) {
+export function GraphiqueLibre({ config, donnees }: { config: ConfigGraphique; donnees: DonneesGraphique }) {
   const r = versResultat(config, donnees);
   if (!donnees.lignes.length || (!r.points.length && config.chartType !== "tableau")) {
     return <EtatVide message="La requête ne rend aucune ligne" detail="Le SQL est valide mais ne trouve rien : vérifie la période ou les sources qu'il filtre." />;
@@ -102,7 +102,7 @@ function CarteGraphique({ titre, question, config, donnees, refus, actions }: { 
   );
 }
 
-function Attente({ etat }: { etat: EtatQuestion }) {
+export function Attente({ etat }: { etat: EtatQuestion }) {
   const [, battre] = useState(0);
   useEffect(() => {
     const t = setInterval(() => battre((n) => n + 1), 1000);
@@ -117,11 +117,13 @@ function Attente({ etat }: { etat: EtatQuestion }) {
   );
 }
 
-export function Demander({ operateur, onEpingle }: { operateur: boolean; onEpingle: () => void }) {
-  const [question, setQuestion] = useState("");
+/**
+ * Une question au modèle local : envoi, puis relecture de l'état toutes les 2 s jusqu'à la
+ * réponse. Partagé par « Demander un graphique » (22.3) et l'ajout de widget (22.5).
+ */
+export function useQuestion() {
   const [etat, setEtat] = useState<EtatQuestion | null>(null);
   const [erreur, setErreur] = useState<unknown>(null);
-  const [epinglee, setEpinglee] = useState(false);
   const [envoi, setEnvoi] = useState(false);
 
   useEffect(() => {
@@ -137,11 +139,9 @@ export function Demander({ operateur, onEpingle }: { operateur: boolean; onEping
 
   // La touche Entrée soumet le formulaire même quand le bouton est bloqué : sans ce garde, une
   // seconde question partirait vers Ollama pendant que la première attend.
-  async function envoyer(e?: FormEvent) {
-    e?.preventDefault();
+  async function poser(question: string) {
     if (enAttente) return;
     setErreur(null);
-    setEpinglee(false);
     setEnvoi(true);
     try {
       const { id } = await demanderGraphique(question);
@@ -151,6 +151,34 @@ export function Demander({ operateur, onEpingle }: { operateur: boolean; onEping
     } finally {
       setEnvoi(false);
     }
+  }
+  const echec = etat !== null && (etat.statut === "echec" || etat.statut === "expire" || etat.statut === "abandonne");
+  return { etat, erreur, setErreur, enAttente, echec, poser, oublier: () => { setEtat(null); setErreur(null); } };
+}
+
+/** L'état d'une question : attente du PC, échec ou erreur. Rien une fois la réponse arrivée. */
+export function SuiviQuestion({ q }: { q: ReturnType<typeof useQuestion> }) {
+  const { etat, erreur, enAttente, echec } = q;
+  return (
+    <>
+      {erreur !== null && <EtatErreur message={lireErreur(erreur).message} detail={lireErreur(erreur).detail} />}
+      {etat && enAttente && <Attente etat={etat} />}
+      {etat && echec && <EtatErreur titre={etat.statut === "expire" ? "PC injoignable" : "Le PC n'a pas pu répondre"} message={etat.erreur ?? etat.statut} />}
+    </>
+  );
+}
+
+export function Demander({ operateur, onEpingle }: { operateur: boolean; onEpingle: () => void }) {
+  const [question, setQuestion] = useState("");
+  const [epinglee, setEpinglee] = useState(false);
+  const q = useQuestion();
+  const { etat, enAttente, setErreur } = q;
+
+  function envoyer(e?: FormEvent) {
+    e?.preventDefault();
+    if (enAttente) return;
+    setEpinglee(false);
+    void q.poser(question);
   }
 
   if (!operateur) return <p className="text-[13px] text-douce">Poser une question est réservé à l'opérateur. Les graphiques épinglés restent visibles ci-dessous.</p>;
@@ -172,11 +200,7 @@ export function Demander({ operateur, onEpingle }: { operateur: boolean; onEping
         </Bouton>
       </form>
       <p className="text-xs text-douce">Ollama écrit la requête sur le PC (25 à 60 s, plus au premier appel) ; le NAS la vérifie et l'exécute en lecture seule.</p>
-      {erreur !== null && <EtatErreur message={lireErreur(erreur).message} detail={lireErreur(erreur).detail} />}
-      {etat && enAttente && <Attente etat={etat} />}
-      {etat && (etat.statut === "echec" || etat.statut === "expire" || etat.statut === "abandonne") && (
-        <EtatErreur titre={etat.statut === "expire" ? "PC injoignable" : "Le PC n'a pas pu répondre"} message={etat.erreur ?? etat.statut} />
-      )}
+      <SuiviQuestion q={q} />
       {etat?.statut === "fait" && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-6">
           <CarteGraphique

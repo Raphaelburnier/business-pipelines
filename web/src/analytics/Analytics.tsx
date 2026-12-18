@@ -3,19 +3,22 @@
 // widget pose sa question au serveur ; le serveur ne connaît que des clés de sa liste blanche.
 // Lot 22.4 : vues personnelles (onglets `perso:<id>`), créées vides ou copiées d'une vue
 // préconfigurée, modifiées dans EditeurVue ; chaque widget se télécharge en CSV.
-import { useCallback, useEffect, useMemo, useState } from "react";
+// Lot 22.5 : un widget s'ajoute par une question au modèle local (AjoutWidget), se supprime depuis
+// sa carte après confirmation ; ses tags filtrent la vue.
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Bouton } from "../composants/Bouton";
 import { Carte } from "../composants/Carte";
 import { EtatErreur, EtatVide, Squelette } from "../composants/Etats";
 import { Onglets } from "../composants/Onglets";
 import { lireErreur } from "../donnees/erreurs";
 import { depuis } from "../format";
-import { demo, interroger, lireSchema, lireVuesPerso, supprimerVue, synchroniser, urlExport, type Filtres, type Periode, type Resultat, type SchemaAnalyse, type TableAnalyse } from "./api";
-import { csvResultat, nomFichier, telecharger } from "./csv";
-import { Demander, Epingles } from "./Demander";
+import { demo, enregistrerVue, interroger, lireDonneesWidget, lireSchema, lireVuesPerso, supprimerVue, synchroniser, urlExport, type Filtres, type GraphiqueValide, type Periode, type Resultat, type SchemaAnalyse, type TableAnalyse } from "./api";
+import { AjoutWidget } from "./AjoutWidget";
+import { csvResultat, enCsv, nomFichier, telecharger } from "./csv";
+import { Demander, Epingles, GraphiqueLibre } from "./Demander";
 import { EditeurVue } from "./EditeurVue";
 import { Barres, Colonnes, estAdditive, Kpi, Ligne, Tableau } from "./graphiques";
-import { VUES, type Taille, type VuePerso, type Widget } from "./presets";
+import { estQuestion, VUES, type Taille, type VuePerso, type Widget, type WidgetPerso, type WidgetQuestion } from "./presets";
 import "./analytics.css";
 
 const PERIODES: ReadonlyArray<{ cle: Periode; libelle: string }> = [
@@ -74,7 +77,115 @@ function SelectFiltre({ libelle, valeur, options, onChange }: { libelle: string;
   );
 }
 
-function WidgetCarte({ widget, controle, ordre, version }: { widget: Widget; controle: Controle; ordre: (dimension: string | undefined) => ReadonlyArray<string>; version: number }) {
+/** Ce qu'une carte d'une vue personnelle ajoute : suppression et tags. */
+interface ActionsPerso {
+  onSupprimer: () => Promise<void>;
+  onTag: (tag: string) => void;
+  tagActif: string | null;
+}
+
+function Supprimer({ titre, onSupprimer }: { titre: string; onSupprimer: () => Promise<void> }) {
+  const [confirmer, setConfirmer] = useState(false);
+  if (!confirmer) {
+    return (
+      <Bouton taille="petit" variante="fantome" aria-label={`Supprimer « ${titre} »`} onClick={() => setConfirmer(true)}>
+        Supprimer
+      </Bouton>
+    );
+  }
+  return (
+    <>
+      <Bouton taille="petit" variante="danger" libelleEnCours="Suppression…" aria-label={`Confirmer la suppression de « ${titre} »`} onClick={onSupprimer}>
+        Confirmer
+      </Bouton>
+      <Bouton taille="petit" variante="fantome" onClick={() => setConfirmer(false)}>
+        Garder
+      </Bouton>
+    </>
+  );
+}
+
+function Pied({ widget, perso }: { widget: WidgetPerso; perso?: ActionsPerso }) {
+  if (!widget.description && !widget.tags?.length) return null;
+  return (
+    <>
+      {widget.description && <p className="text-xs text-douce">{widget.description}</p>}
+      {widget.tags && widget.tags.length > 0 && (
+        <ul className="flex flex-wrap gap-1" aria-label="Tags">
+          {widget.tags.map((t) => (
+            <li key={t}>
+              {perso ? (
+                <button
+                  type="button"
+                  aria-pressed={perso.tagActif === t}
+                  onClick={() => perso.onTag(t)}
+                  className={`min-h-7 cursor-pointer rounded-full border px-2 text-xs ${perso.tagActif === t ? "border-accent bg-accent-doux text-encre" : "border-trait text-douce hover:text-encre"}`}
+                >
+                  {t}
+                </button>
+              ) : (
+                <span className="rounded-full border border-trait px-2 text-xs text-douce">{t}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function WidgetQuestionCarte({ widget, vueId, version, perso }: { widget: WidgetQuestion; vueId: string; version: number; perso?: ActionsPerso }) {
+  const [r, setR] = useState<GraphiqueValide | null>(null);
+  const [erreur, setErreur] = useState<unknown>(null);
+  useEffect(() => {
+    const abandon = new AbortController();
+    setErreur(null);
+    lireDonneesWidget(vueId, widget.id, abandon.signal)
+      .then(setR)
+      .catch((err: unknown) => {
+        if (!abandon.signal.aborted) setErreur(err);
+      });
+    return () => abandon.abort();
+    // Le SQL ne change pas après l'ajout : seuls la vue, le widget et « Synchroniser » relancent.
+  }, [vueId, widget.id, version]);
+  const donnees = r?.donnees;
+  return (
+    <Carte
+      className={`col-span-1 ${TAILLES[widget.taille]}`}
+      titre={widget.titre}
+      sousTitre={`« ${widget.question} »`}
+      actions={
+        <>
+          {donnees && donnees.lignes.length > 0 && (
+            <Bouton
+              taille="petit"
+              variante="fantome"
+              aria-label={`Télécharger « ${widget.titre} » en CSV`}
+              onClick={() => telecharger(nomFichier(widget.titre), enCsv(donnees.colonnes, donnees.lignes.map((l) => donnees.colonnes.map((c) => l[c]))))}
+            >
+              CSV
+            </Bouton>
+          )}
+          {perso && <Supprimer titre={widget.titre} onSupprimer={perso.onSupprimer} />}
+        </>
+      }
+    >
+      {erreur !== null ? (
+        <EtatErreur message={lireErreur(erreur).message} detail={lireErreur(erreur).detail} />
+      ) : r === null ? (
+        <Squelette lignes={4} />
+      ) : r.refus ? (
+        <EtatErreur titre="Requête refusée" message={r.refus} />
+      ) : r.config && donnees ? (
+        <GraphiqueLibre config={r.config} donnees={donnees} />
+      ) : null}
+      {donnees?.tronque && <p className="text-xs text-douce">Résultat limité aux 500 premières lignes.</p>}
+      <Pied widget={widget} perso={perso} />
+    </Carte>
+  );
+}
+
+function WidgetCarte({ widget, controle, ordre, version, perso }: { widget: Widget; controle: Controle; ordre: (dimension: string | undefined) => ReadonlyArray<string>; version: number; perso?: ActionsPerso }) {
   const [resultat, setResultat] = useState<Resultat | null>(null);
   const [erreur, setErreur] = useState<unknown>(null);
   const [tableau, setTableau] = useState(widget.graphique === "tableau");
@@ -115,6 +226,7 @@ function WidgetCarte({ widget, controle, ordre, version }: { widget: Widget; con
               {tableau ? "Graphique" : "Tableau"}
             </Bouton>
           )}
+          {perso && <Supprimer titre={widget.titre} onSupprimer={perso.onSupprimer} />}
         </>
       }
     >
@@ -139,6 +251,7 @@ function WidgetCarte({ widget, controle, ordre, version }: { widget: Widget; con
       {resultat?.filtresIgnores && resultat.filtresIgnores.length > 0 && (
         <p className="text-xs text-douce">Filtre non applicable à cette mesure : {resultat.filtresIgnores.join(", ")}.</p>
       )}
+      <Pied widget={widget} perso={perso} />
     </Carte>
   );
 }
@@ -154,6 +267,8 @@ export function Analytics() {
   const [edition, setEdition] = useState<VuePerso | null>(null);
   const [aSupprimer, setASupprimer] = useState(false);
   const [sourceExport, setSourceExport] = useState("");
+  const [ajout, setAjout] = useState(false);
+  const [tagActif, setTagActif] = useState<string | null>(null);
 
   const charger = useCallback((signal?: AbortSignal) => {
     lireSchema(signal)
@@ -180,6 +295,8 @@ export function Analytics() {
     setVue(cle);
     setEdition(null);
     setASupprimer(false);
+    setAjout(false);
+    setTagActif(null);
     const url = new URL(window.location.href);
     url.searchParams.set("vue", cle);
     window.history.replaceState(null, "", url);
@@ -211,7 +328,11 @@ export function Analytics() {
   const presetActif = VUES.find((v) => v.cle === vue) ?? null;
   // Une adresse vers une vue inconnue (supprimée, ou pas encore chargée) retombe sur la vue globale.
   const ongletActif = onglets.some((o) => o.cle === vue) ? vue : vue.startsWith(PREFIXE_PERSO) && vuesPerso === null ? vue : "global";
-  const widgetsActifs: ReadonlyArray<Widget> | null = persoActive?.widgets ?? (presetActif ?? (ongletActif === "global" ? VUES[0] : null))?.widgets ?? null;
+  const tagsVue = persoActive ? [...new Set(persoActive.widgets.flatMap((w) => w.tags ?? []))] : [];
+  const tagFiltre = tagActif && tagsVue.includes(tagActif) ? tagActif : null;
+  const widgetsActifs: ReadonlyArray<WidgetPerso> | null = persoActive
+    ? persoActive.widgets.filter((w) => !tagFiltre || (w.tags ?? []).includes(tagFiltre))
+    : (presetActif ?? (ongletActif === "global" ? VUES[0] : null))?.widgets ?? null;
   const operateur = schema?.operateur === true;
 
   function apresEnregistrement(v: VuePerso) {
@@ -221,6 +342,12 @@ export function Analytics() {
     });
     setEdition(null);
     choisirVue(`${PREFIXE_PERSO}${v.id}`);
+  }
+
+  /** Enregistre la vue personnelle modifiée hors de l'éditeur (ajout ou retrait d'un widget). */
+  async function remplacerWidgets(v: VuePerso, widgets: WidgetPerso[]) {
+    const { vue: enregistree } = await enregistrerVue({ ...v, widgets });
+    setVuesPerso((liste) => (liste ?? []).map((x) => (x.id === enregistree.id ? enregistree : x)));
   }
 
   async function supprimer(v: VuePerso) {
@@ -233,11 +360,24 @@ export function Analytics() {
     }
   }
 
-  const grille = (widgets: ReadonlyArray<Widget>, cle: string) => (
+  const grille = (widgets: ReadonlyArray<WidgetPerso>, cle: string, vuePerso?: VuePerso): ReactNode => (
     <div className="analyse-grille grid grid-cols-1 gap-3 md:grid-cols-6">
-      {widgets.map((w) => (
-        <WidgetCarte key={`${cle}-${w.id}`} widget={w} controle={controle} ordre={ordrePourWidget} version={version} />
-      ))}
+      {widgets.map((w) => {
+        const perso: ActionsPerso | undefined = vuePerso && operateur
+          ? {
+              onSupprimer: () => remplacerWidgets(vuePerso, vuePerso.widgets.filter((x) => x.id !== w.id)).catch((err: unknown) => setErreur(err)),
+              onTag: (t) => setTagActif((actif) => (actif === t ? null : t)),
+              tagActif: tagFiltre,
+            }
+          : undefined;
+        // Dans l'aperçu de l'éditeur, la vue est celle en cours d'édition.
+        const idVue = vuePerso?.id ?? edition?.id;
+        return estQuestion(w) ? (
+          idVue ? <WidgetQuestionCarte key={`${cle}-${w.id}`} widget={w} vueId={idVue} version={version} perso={perso} /> : null
+        ) : (
+          <WidgetCarte key={`${cle}-${w.id}`} widget={w} controle={controle} ordre={ordrePourWidget} version={version} perso={perso} />
+        );
+      })}
     </div>
   );
   const synchro = schema?.ingestion.find((i) => i.source === "moteur");
@@ -336,7 +476,10 @@ export function Analytics() {
           )}
           {persoActive && (
             <>
-              <Bouton taille="petit" variante="fantome" onClick={() => setEdition(persoActive)}>
+              <Bouton taille="petit" variante="primaire" disabled={ajout || persoActive.widgets.length >= 24} onClick={() => setAjout(true)}>
+                Ajouter un widget
+              </Bouton>
+              <Bouton taille="petit" variante="fantome" onClick={() => { setAjout(false); setEdition(persoActive); }}>
                 Modifier
               </Bouton>
               {aSupprimer ? (
@@ -378,12 +521,30 @@ export function Analytics() {
         </div>
       )}
       {schema !== null && edition !== null && (
-        <EditeurVue key={edition.id} vue={edition} schema={schema} apercu={(w) => grille(w, "apercu")} onEnregistree={apresEnregistrement} onAnnuler={() => setEdition(null)} />
+        <EditeurVue key={edition.id} vue={edition} apercu={(w) => grille(w, "apercu")} onEnregistree={apresEnregistrement} onAnnuler={() => setEdition(null)} />
       )}
-      {schema !== null && edition === null && ongletActif !== "epingles" && persoActive && persoActive.widgets.length === 0 && (
-        <EtatVide message="Cette vue n'a pas encore de widget" detail={operateur ? "« Modifier » pour en ajouter." : undefined} />
+      {operateur && edition === null && persoActive && ajout && (
+        <AjoutWidget
+          key={persoActive.id}
+          onFermer={() => setAjout(false)}
+          onAjouter={async (w) => {
+            await remplacerWidgets(persoActive, [...persoActive.widgets, w]);
+            setAjout(false);
+          }}
+        />
       )}
-      {schema !== null && edition === null && ongletActif !== "epingles" && widgetsActifs && grille(widgetsActifs, ongletActif)}
+      {schema !== null && edition === null && ongletActif !== "epingles" && persoActive && persoActive.widgets.length === 0 && !ajout && (
+        <EtatVide message="Cette vue n'a pas encore de widget" detail={operateur ? "« Ajouter un widget » pour demander une statistique au modèle local." : undefined} />
+      )}
+      {edition === null && tagFiltre && (
+        <p className="flex flex-wrap items-center gap-2 text-[13px] text-douce">
+          Widgets avec le tag « {tagFiltre} »
+          <Bouton taille="petit" variante="fantome" onClick={() => setTagActif(null)}>
+            Retirer le filtre
+          </Bouton>
+        </p>
+      )}
+      {schema !== null && edition === null && ongletActif !== "epingles" && widgetsActifs && grille(widgetsActifs, ongletActif, persoActive ?? undefined)}
     </div>
   );
 }
