@@ -271,7 +271,7 @@ diff incomplet produit une indisponibilité explicite, sans appel modèle : au p
 Le relecteur utilise la base de l'action Claude épinglée, sans plugin ni jeton GitHub
 d'écriture/OIDC. Ses seuls outils sont Read, Glob et Grep en mode restreint ; hooks,
 MCP, shell, réseau, écriture et délégation sont désactivés. Les limites restent
-40 tours et 30 minutes pour le job (25 minutes pour l'étape modèle).
+80 tours et 30 minutes pour le job (25 minutes pour l'étape modèle).
 
 Le résultat structuré distingue `approved`, `changes_requested` et une revue incomplète.
 Une approbation exige tous les fichiers déclarés relus et aucun constat. Une demande de
