@@ -132,8 +132,9 @@ function creerRouteurTaches({ base, jetonSha256, erreurConfiguration = null, jso
   /** Les tâches et, si l'event store est là, l'état de leur dernier lancement. */
   function listerAvecSuivi() {
     const magasin = dependances ? dependances.store() : null;
+    const parTache = magasin ? planning.suivis(magasin) : new Map();
     return taches.lister(base).map(({ cockpitEcrit: _ecrit, ...t }) => {
-      const s = magasin ? planning.suivi(magasin, t.id) : null;
+      const s = parTache.get(t.id) ?? null;
       return { ...t, lancement: s ? { actif: planning.actif(s), runId: s.runId, runStatut: s.runStatut, commandeStatut: s.commandeStatut, livraison: s.livraison } : null };
     });
   }

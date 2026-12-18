@@ -61,6 +61,25 @@ test("transitions de statut à partir du run et de la livraison", () => {
   assert.strictEqual(planning.transition(t, { runId: "r1", runStatut: "succeeded", livraison: { statut: "failed", pr: 12 } }).phase, "bloque");
 });
 
+test("le suivi de toutes les tâches, en une lecture, rend le dernier lancement de chacune", () => {
+  const store = magasin();
+  store.commande("T-0001", { statut: "done", runId: "r1" });
+  store.run("r1", "failed");
+  store.commande("T-0002", { statut: "done", runId: "r2" });
+  store.run("r2", "succeeded");
+  store.livraison("r2", "pr_open", 7);
+  store.commande("T-0001", { statut: "done", runId: "r3" });
+  store.run("r3", "running");
+  // Une commande lancée hors du Planning n'est rattachée à aucune tâche.
+  store.db.prepare("INSERT INTO commands VALUES ('autre', 'run.start', 'done', 'r9', ?, '2026-12-14T01:00:00.000Z')").run(JSON.stringify({ mission: { objectif: "x" } }));
+  const parTache = planning.suivis(store);
+  assert.deepStrictEqual([...parTache.keys()].sort(), ["T-0001", "T-0002"]);
+  for (const id of ["T-0001", "T-0002"]) assert.deepStrictEqual(parTache.get(id), planning.suivi(store, id));
+  assert.strictEqual(parTache.get("T-0001").runId, "r3");
+  assert.deepStrictEqual(parTache.get("T-0002").livraison, { statut: "pr_open", pr: 7 });
+  assert.strictEqual(planning.suivi(store, "T-0003"), null);
+});
+
 test("réconciliation : une vraie transition s'écrit, une valeur posée à la main reste, la recette clôt", () => {
   const base = path.join(dossier("rec"), "c.sqlite");
   const store = magasin();

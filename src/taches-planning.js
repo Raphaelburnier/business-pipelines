@@ -19,22 +19,45 @@ class RefusLancement extends Error {
   }
 }
 
+const CHEMIN_TACHE = "$.mission.resolution.spec._tacheVault.id";
+
+// Le filtre texte écarte sans analyse JSON les commandes qui ne viennent pas du Planning :
+// leur payload porte la mission et le plan entiers.
+const SELECTION_SUIVI = `
+    SELECT json_extract(c.payload_json, '${CHEMIN_TACHE}') AS tache,
+      c.id AS commande_id, c.status AS commande_statut, c.run_id AS run_id, r.status AS run_statut,
+      d.status AS livraison_statut, d.pr_number AS pr
+    FROM commands c
+    LEFT JOIN runs r ON r.id = c.run_id
+    LEFT JOIN deliveries d ON d.run_id = c.run_id
+    WHERE c.kind = 'run.start' AND instr(c.payload_json, '_tacheVault') > 0`;
+
+function versSuivi(l) {
+  return { commandeId: l.commande_id, commandeStatut: l.commande_statut, runId: l.run_id || null, runStatut: l.run_statut || null,
+    livraison: l.livraison_statut ? { statut: l.livraison_statut, pr: l.pr === null ? null : Number(l.pr) } : null };
+}
+
 /**
  * La dernière commande de lancement d'une tâche, avec son run et sa livraison. null si la tâche
  * n'a jamais été lancée depuis le cockpit.
  */
 function suivi(store, id) {
-  const l = store.db.prepare(`
-    SELECT c.id AS commande_id, c.status AS commande_statut, c.run_id AS run_id, r.status AS run_statut,
-      d.status AS livraison_statut, d.pr_number AS pr
-    FROM commands c
-    LEFT JOIN runs r ON r.id = c.run_id
-    LEFT JOIN deliveries d ON d.run_id = c.run_id
-    WHERE c.kind = 'run.start' AND json_extract(c.payload_json, '$.mission.resolution.spec._tacheVault.id') = ?
+  const l = store.db.prepare(`${SELECTION_SUIVI} AND json_extract(c.payload_json, '${CHEMIN_TACHE}') = ?
     ORDER BY c.created_at DESC, c.rowid DESC LIMIT 1`).get(id);
-  if (!l) return null;
-  return { commandeId: l.commande_id, commandeStatut: l.commande_statut, runId: l.run_id || null, runStatut: l.run_statut || null,
-    livraison: l.livraison_statut ? { statut: l.livraison_statut, pr: l.pr === null ? null : Number(l.pr) } : null };
+  return l ? versSuivi(l) : null;
+}
+
+/**
+ * Le suivi de toutes les tâches en une seule lecture des commandes : la liste et la
+ * réconciliation ne relisent pas les commandes une fois par tâche.
+ * @returns {Map<string, NonNullable<ReturnType<typeof suivi>>>}
+ */
+function suivis(store) {
+  const parTache = new Map();
+  for (const l of store.db.prepare(`${SELECTION_SUIVI} ORDER BY c.created_at DESC, c.rowid DESC`).all()) {
+    if (typeof l.tache === "string" && !parTache.has(l.tache)) parTache.set(l.tache, versSuivi(l));
+  }
+  return parTache;
 }
 
 const actif = (s) => Boolean(s && (s.runId ? RUNS_VIVANTS.has(s.runStatut) : ["pending", "taken"].includes(s.commandeStatut)));
@@ -69,8 +92,9 @@ const egaux = (a, b) => CHAMPS.every((c) => (a[c] ?? null) === (b[c] ?? null));
  */
 function reconcilier({ base, store }) {
   const ecrites = [];
+  const parTache = suivis(store);
   for (const t of taches.lister(base)) {
-    const souhait = transition(t, suivi(store, t.id));
+    const souhait = transition(t, parTache.get(t.id) ?? null);
     if (!souhait) continue;
     const dejaEcrit = t.cockpitEcrit || {};
     // « Recette validée » a clos ce run : il ne rouvre pas la tâche.
@@ -216,4 +240,4 @@ function verifierDepart(mission, base) {
   if (t.empreinteMission !== v.empreinteMission) throw new Error(`La note de la tâche ${v.id} a changé depuis son lancement : relance-la depuis le Planning.`);
 }
 
-module.exports = { RefusLancement, suivi, actif, transition, reconcilier, ordonner, specDe, verifierNote, controler, lancer, validerRecette, verifierDepart };
+module.exports = { RefusLancement, suivi, suivis, actif, transition, reconcilier, ordonner, specDe, verifierNote, controler, lancer, validerRecette, verifierDepart };
