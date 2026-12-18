@@ -1,4 +1,5 @@
 import { ErreurApi } from "../donnees/erreurs";
+import type { VuePerso } from "./presets";
 
 export type TableAnalyse = "execution" | "gate" | "quota";
 export type Periode = "24h" | "7j" | "30j" | "tout";
@@ -15,8 +16,8 @@ export interface Descripteur {
 export interface SchemaAnalyse {
   tables: Record<TableAnalyse, { libelle: string; dimensions: Descripteur[]; metriques: Descripteur[] }>;
   periodes: Periode[];
-  valeurs: Record<"pipeline" | "provider" | "modele", string[]>;
-  valeursDemo: Record<"pipeline" | "provider" | "modele", string[]>;
+  valeurs: Record<"pipeline" | "provider" | "modele" | "source", string[]>;
+  valeursDemo: Record<"pipeline" | "provider" | "modele" | "source", string[]>;
   volumes: { execution: number; gate: number; quota: number; demo: number };
   ingestion: { source: string; synchroLe: string | null; lignes: number; erreur: string | null }[];
   operateur: boolean;
@@ -115,4 +116,14 @@ export const lireQuestion = (id: number, signal?: AbortSignal) => requete<EtatQu
 export const lireEpingles = (signal?: AbortSignal) => requete<{ epingles: Epingle[] }>("epingles", undefined, signal);
 export const epingler = (demande: number) => requete<{ epingles: number }>("epingles", { action: "ajouter", demande });
 export const retirerEpingle = (id: string) => requete<{ epingles: number }>("epingles", { action: "retirer", id });
-export const urlExport = (table: TableAnalyse, periode: Periode) => `/api/analytics/export?table=${table}&periode=${periode}`;
+export const urlExport = (table: TableAnalyse, periode: Periode, source = "") =>
+  `/api/analytics/export?table=${table}&periode=${periode}${source ? `&source=${encodeURIComponent(source)}` : ""}`;
+
+// --- Vues personnelles (22.4) -------------------------------------------------------------------
+
+export const lireVuesPerso = (signal?: AbortSignal) => requete<{ vues: VuePerso[] }>("vues", undefined, signal);
+export const enregistrerVue = (vue: VuePerso) => requete<{ vue: VuePerso; vues: VuePerso[] }>("vues", { action: "enregistrer", vue });
+export const supprimerVue = (id: string) => requete<{ vues: VuePerso[] }>("vues", { action: "supprimer", id });
+/** Données d'un widget « question » (22.5) : le NAS revalide et réexécute son SQL. */
+export const lireDonneesWidget = (vue: string, widget: string, signal?: AbortSignal) =>
+  requete<GraphiqueValide>(`vues/donnees?vue=${encodeURIComponent(vue)}&widget=${encodeURIComponent(widget)}`, undefined, signal);

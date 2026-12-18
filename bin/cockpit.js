@@ -49,6 +49,7 @@ const api = require("../src/api-lecture");
 const catalogueModeles = require("../src/modeles");
 const conseiller = require("../src/conseiller");
 const { creerRouteurConseiller } = require("../src/api-conseiller");
+const { creerRouteurTaches } = require("../src/api-taches-vault");
 const { creerRouteurRag } = require("../src/api-rag");
 const equipe = require("../src/equipe");
 // Le dépôt du cockpit, où le publieur propose les fiches projet modifiées.
@@ -342,6 +343,14 @@ const traiterConseiller = creerRouteurConseiller({
   corpsAgent,
   erreurConfiguration: ERREUR_CONFIGURATION_CONSEILLER,
 });
+// Tâches du vault Agentic OS (module B) : même base et même jeton que le pont vault.
+const routesTaches = creerRouteurTaches({
+  base: CONSEILLER_BASE,
+  jetonSha256: CONSEILLER_JETON_SHA256,
+  json,
+  corpsAgent,
+  erreurConfiguration: ERREUR_CONFIGURATION_CONSEILLER,
+});
 const traiterRag = creerRouteurRag({ store, jetonSha256: CONSEILLER_JETON_SHA256, erreurConfiguration: ERREUR_CONFIGURATION_CONSEILLER, json, corpsAgent });
 
 
@@ -387,6 +396,9 @@ async function traiter(req, res) {
   // Pont vault : routes historiques de l’agent PC ; les anciens fils répondent 410.
   if (chemin.startsWith("/api/conseiller/")) {
     if (await traiterConseiller(req, res, chemin, qui)) return undefined;
+  }
+  if (chemin === "/api/taches" || chemin.startsWith("/api/taches/")) {
+    if (await routesTaches.router(req, res, chemin)) return undefined;
   }
   if ((await routesQuota.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
   if ((await routesLivraison.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;

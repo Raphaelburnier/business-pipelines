@@ -1,0 +1,20 @@
+[Unit]
+Description=Relais des tâches du vault Agentic OS vers le cockpit (plugin Obsidian cockpit-taches)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/code/Raphaelburnier/business-pipelines
+# Même fichier que conseiller-pc.service (chmod 600) : CONSEILLER_JETON, CONSEILLER_COCKPIT_URL,
+# TACHES_VAULT et, si besoin, TACHES_PC_PORT (47811 par défaut).
+EnvironmentFile=%h/code/Raphaelburnier/business-pipelines/.env
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ExecStart=/usr/bin/node bin/taches-vault-pc.js
+Restart=always
+RestartSec=20
+
+[Install]
+WantedBy=default.target

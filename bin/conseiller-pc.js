@@ -12,6 +12,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFileSyncBorne, configuration: delaiConfigure, sousDelaiHttp } = require("../src/operations-bornees");
 const { dansPerimetre } = require("../src/vault-index");
+const tachesPc = require("../src/taches-vault-pc");
 
 const RACINE = path.resolve(__dirname, "..");
 
@@ -31,6 +32,8 @@ const JETON = (ENV.CONSEILLER_JETON || "").trim();
 const VAULT = ENV.CONSEILLER_VAULT || "";
 const PERIODE_MS = Number(ENV.CONSEILLER_PERIODE_S || 20) * 1000;
 const SYNCHRO_MS = Number(ENV.CONSEILLER_SYNCHRO_S || 300) * 1000;
+// Le vault Agentic OS des tâches (module B) : facultatif, distinct du vault indexé ci-dessus.
+const TACHES_VAULT = ENV.TACHES_VAULT || "";
 const VERSION = require("../package.json").version;
 // Au-delà de ce nombre de travaux d'affilée, on rend la main pour battre et synchroniser.
 const TRAVAUX_PAR_TOUR = 5;
@@ -384,6 +387,14 @@ async function tour() {
   if (Date.now() - derniereSynchro > SYNCHRO_MS || !b.vault.head) {
     await avecBattement(synchroniser);
     derniereSynchro = Date.now();
+  }
+  // Le battement annonce les écritures de tâches en attente : aucune requête de plus sinon.
+  if (TACHES_VAULT && b.taches && b.taches.ecritures > 0) {
+    await tachesPc.traiterEcritures({
+      vault: TACHES_VAULT,
+      nas: tachesPc.clientNas({ cockpit: COCKPIT, jeton: JETON }),
+      journal,
+    }).catch((err) => journal(`écritures de tâches en échec : ${err.message}`));
   }
   for (let i = 0; i < TRAVAUX_PAR_TOUR; i += 1) {
     const travail = await appel("travail", { genres: ["note", "graphique", ...(capaciteRevue?.available ? ["revue-code"] : [])] });

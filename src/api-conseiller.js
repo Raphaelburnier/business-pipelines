@@ -1,6 +1,18 @@
 // Routes historiques du pont vault, conservées pour les PC déjà installés.
 // Les discussions et les calculs d'avis du conseiller ne sont plus disponibles.
 const conseiller = require("./conseiller");
+const taches = require("./taches-vault");
+
+// Le battement annonce les écritures de tâches en attente : l'agent PC ne les demande que s'il
+// y en a, sans requête de plus à chaque tour. Une base de tâches illisible ne doit pas couper
+// le battement du pont vault.
+function ecrituresTaches(base) {
+  try {
+    return taches.nombreEcritures(base);
+  } catch {
+    return 0;
+  }
+}
 
 const AGENT = "/api/conseiller/";
 
@@ -31,7 +43,10 @@ function creerRouteurConseiller({ base, jetonSha256, erreurConfiguration = null,
     try {
       switch (action) {
         case "battement":
-          return json(res, 200, conseiller.battement(base, { modele: corps.modele, version: corps.version, revueCode: corps.revueCode }));
+          return json(res, 200, {
+            ...conseiller.battement(base, { modele: corps.modele, version: corps.version, revueCode: corps.revueCode }),
+            taches: { ecritures: ecrituresTaches(base) },
+          });
         case "travail": {
           // Un pont ancien n'envoie pas `genres` : il ne reçoit que des notes.
           const genres = Array.isArray(corps.genres) ? corps.genres.filter((g) => conseiller.GENRES.includes(g)) : ["note"];
