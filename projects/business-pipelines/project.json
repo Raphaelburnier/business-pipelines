@@ -10,11 +10,15 @@
     "moteurEnLecture": "/agent-orchestrator",
     "prepare": [
       { "command": "npm", "args": ["ci", "--no-bin-links"], "timeoutMs": 600000 },
-      { "command": "npm", "args": ["ci"], "cwd": "web", "timeoutMs": 600000 }
+      { "command": "npm", "args": ["ci"], "cwd": "web", "timeoutMs": 600000 },
+      { "command": "npm", "args": ["ci"], "cwd": "web/e2e", "timeoutMs": 600000 },
+      { "command": "env", "args": ["PLAYWRIGHT_BROWSERS_PATH=0", "npm", "exec", "--", "playwright", "install", "--only-shell", "chromium"], "cwd": "web/e2e", "timeoutMs": 600000 }
     ],
     "checks": [
       { "kind": "typecheck", "command": "npm", "args": ["run", "typecheck"], "cwd": "web", "timeoutMs": 300000 },
-      { "kind": "test", "command": "npm", "args": ["test"], "cwd": "web", "timeoutMs": 300000 }
+      { "kind": "test", "command": "npm", "args": ["test"], "cwd": "web", "timeoutMs": 300000 },
+      { "kind": "test", "command": "env", "args": ["PLAYWRIGHT_BROWSERS_PATH=0", "npm", "run", "test:e2e"], "cwd": "web", "timeoutMs": 600000 },
+      { "kind": "test", "command": "env", "args": ["PLAYWRIGHT_BROWSERS_PATH=0", "npm", "run", "test:e2e", "--", "--config", "serveur/playwright.config.ts"], "cwd": "web", "timeoutMs": 900000 }
     ]
   },
   "publier": true,
