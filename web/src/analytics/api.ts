@@ -124,3 +124,6 @@ export const urlExport = (table: TableAnalyse, periode: Periode, source = "") =>
 export const lireVuesPerso = (signal?: AbortSignal) => requete<{ vues: VuePerso[] }>("vues", undefined, signal);
 export const enregistrerVue = (vue: VuePerso) => requete<{ vue: VuePerso; vues: VuePerso[] }>("vues", { action: "enregistrer", vue });
 export const supprimerVue = (id: string) => requete<{ vues: VuePerso[] }>("vues", { action: "supprimer", id });
+/** Données d'un widget « question » (22.5) : le NAS revalide et réexécute son SQL. */
+export const lireDonneesWidget = (vue: string, widget: string, signal?: AbortSignal) =>
+  requete<GraphiqueValide>(`vues/donnees?vue=${encodeURIComponent(vue)}&widget=${encodeURIComponent(widget)}`, undefined, signal);

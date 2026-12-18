@@ -11,7 +11,8 @@
 // filtrable par source.
 //
 // Vues personnelles (22.4) : /vues lit et écrit la clé `vues` du même fichier ; chaque widget est
-// validé contre le catalogue des métriques (src/analytics/vues-perso.js).
+// validé contre le catalogue des métriques (src/analytics/vues-perso.js). Un widget « question »
+// (22.5) garde la configuration du modèle ; /vues/donnees la revalide et l'exécute, comme une épingle.
 //
 // Lecture : /schema et /query synchronisent d'abord l'event store si la dernière ingestion
 // date de plus d'une minute, pour qu'un rechargement montre le dernier run sans bouton.
@@ -209,9 +210,16 @@ async function traiter(req, res, chemin, qui, c) {
   if (chemin === "/api/analytics/vues" && req.method === "GET") {
     return json(res, 200, { vues: lireVues(t).vues });
   }
+  if (chemin === "/api/analytics/vues/donnees" && req.method === "GET") {
+    const vue = lireVues(t).vues.find((v) => v.id === parametres.get("vue"));
+    const widget = vue?.widgets.find((w) => w.id === parametres.get("widget"));
+    if (!widget || widget.type !== "question") return json(res, 404, { erreur: "widget inconnu" });
+    return json(res, 200, await avecDonnees(t, widget.config));
+  }
   if (chemin === "/api/analytics/vues" && req.method === "POST") {
     if (!operateur) return json(res, 403, { erreur: "Vues personnelles réservées à l'opérateur" });
-    const demande = await corpsJson(req, res, 64_000);
+    // 24 widgets « question » de 4 000 caractères de SQL au plus, plus leurs textes.
+    const demande = await corpsJson(req, res, 160_000);
     if (demande === null) return undefined;
     const fichier = lireVues(t);
     if (demande.action === "supprimer") {

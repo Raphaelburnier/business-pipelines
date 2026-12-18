@@ -1,6 +1,6 @@
 // Les vues préconfigurées de la page d'analyse. Chaque widget répond à une question ; le
 // titre la pose, la métrique et la dimension y répondent.
-import type { Filtres, TableAnalyse } from "./api";
+import type { ConfigGraphique, Filtres, TableAnalyse } from "./api";
 
 export type TypeGraphique = "ligne" | "barres" | "tableau" | "kpi";
 export type Taille = "S" | "M" | "L";
@@ -18,7 +18,26 @@ export interface Widget {
   filtres?: Filtres;
   /** Ce que la donnée ne dit pas encore (source manquante, approximation). */
   note?: string;
+  /** Vues personnelles (22.5) : texte libre et pastilles qui filtrent la vue. */
+  description?: string;
+  tags?: string[];
 }
+
+/** Widget d'une vue personnelle créé par une question au modèle local (22.5). */
+export interface WidgetQuestion {
+  id: string;
+  type: "question";
+  titre: string;
+  question: string;
+  config: ConfigGraphique;
+  taille: Taille;
+  description?: string;
+  tags?: string[];
+}
+
+export type WidgetPerso = Widget | WidgetQuestion;
+
+export const estQuestion = (w: WidgetPerso): w is WidgetQuestion => "type" in w && w.type === "question";
 
 export type CleVue = "global" | "locaux" | "quota" | "fiabilite";
 
@@ -34,11 +53,11 @@ const NOTE_VRAM = "Relevée par le collecteur du PC toutes les 15 minutes, quand
 // Les sessions Claude Code et Codex comptent dans les tokens ; les taux et décomptes d'étapes ne lisent que les runs.
 const NOTE_SESSIONS = "Inclut les sessions Claude Code et Codex du PC (collecteur 22.2).";
 
-/** Une vue personnelle (22.4) : même format de widget, gardée dans analytics-layouts.json. */
+/** Une vue personnelle (22.4), gardée dans analytics-layouts.json ; widgets « question » depuis 22.5. */
 export interface VuePerso {
   id: string;
   libelle: string;
-  widgets: Widget[];
+  widgets: WidgetPerso[];
 }
 
 export const VUES: ReadonlyArray<Vue> = [
