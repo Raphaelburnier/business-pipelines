@@ -12,12 +12,13 @@ const mutations = {
     avant: "const peutEnvoyer = !envoi &&",
     apres: "const peutEnvoyer =",
   },
-  // Parcours serveur (20.2) : la planification relit la liste au lieu d'écrire. La réponse
-  // est un 200, le formulaire se ferme comme après un succès, et rien n'est enregistré.
+  // Parcours serveur : le nouvel ordre du Planning relit la liste au lieu d'écrire. La
+  // réponse est un 200, la liste garde l'ordre affiché comme après un succès, rien n'est
+  // enregistré.
   raccordement: {
-    fichier: "/src/calendrier/api.ts",
-    avant: 'planifier: (demande) => appeler<Objectif>("objectifs", demande),',
-    apres: 'planifier: (_demande) => appeler<Objectif>("objectifs"),',
+    fichier: "/src/donnees/api.ts",
+    avant: 'async ordonnerTaches(ordre) { await ecrire("/api/taches/priorites", { ordre }); },',
+    apres: 'async ordonnerTaches(_ordre) { await lire("/api/taches"); },',
   },
 };
 

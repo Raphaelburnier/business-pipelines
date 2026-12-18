@@ -9,9 +9,9 @@
 // Aucun worker, aucun fournisseur de modèle, aucun appel réseau sortant : l'environnement du
 // processus est reconstruit de zéro, HOME compris.
 import { spawn, spawnSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
-import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -26,6 +26,9 @@ if (!ETAT || !path.isAbsolute(ETAT)) throw new Error("E2E_ETAT doit désigner un
 if (!Number.isInteger(PORT) || PORT < 1024) throw new Error("E2E_PORT invalide");
 
 const IDENTITE = { login: "recette-e2e@example.test", nom: "Recette navigateur" };
+// Le jeton de l'agent PC, tiré pour ce passage : les parcours jouent l'agent qui relaie les
+// notes du vault. Le cockpit n'en reçoit que l'empreinte, comme sur le NAS.
+const JETON_AGENT = crypto.randomBytes(32).toString("hex");
 
 function ecrire(relatif, contenu) {
   const fichier = path.join(ETAT, relatif);
@@ -52,9 +55,10 @@ function preparerFixture() {
   ecrire("equipe/agents.json", { agents: [
     { id: "ada", nom: "Ada", role: "Rédactrice", famille: "claude", llm: { via: "claude", model: "sonnet" }, registre: ["redacteur"], budgetMensuelUsd: null },
   ] });
+  // L'identité injectée par le relais est l'opérateur : écrire dans les notes lui est réservé.
+  ecrire("livraison.json", { autorises: [IDENTITE.login] });
   for (const dossier of ["approvals", "etat", "home"]) fs.mkdirSync(path.join(ETAT, dossier), { recursive: true });
-  // Identité et jeton synthétiques : aucun accès à un compte ni à un vrai Ollama.
-  ecrire("autorises.json", { autorises: [IDENTITE.login] });
+  fs.writeFileSync(path.join(ETAT, "jeton-agent"), JETON_AGENT, { mode: 0o600 });
   ecrire("etat/pull-requests.json", { releveLe: new Date().toISOString(), depots: [{ depot: "example/project", ouvertes: [{
     numero: 3, titre: "Corriger une valeur métier", url: "https://example.invalid/pull/3", auteur: "agent-test", branche: "codex/test", base: "main", versDefaut: true,
     sha: "b".repeat(40), baseSha: "a".repeat(40), brouillon: false, fusionnable: true, etatFusion: "CLEAN", ci: { etat: "rouge", details: [] },
@@ -91,10 +95,11 @@ function demarrerCockpit(dist) {
     COCKPIT_EQUIPE_ROSTER: path.join(ETAT, "equipe/agents.json"),
     ORCH_REGISTRE: path.join(ETAT, "registre"),
     ORCH_EVENT_STORE: path.join(ETAT, "etat/etat.sqlite"),
+    LIVRAISON_AUTORISES_FICHIER: path.join(ETAT, "livraison.json"),
     APPROVALS_DIR: path.join(ETAT, "approvals"),
-    LIVRAISON_AUTORISES_FICHIER: path.join(ETAT, "autorises.json"),
-    CONSEILLER_JETON_SHA256: crypto.createHash("sha256").update("jeton-revue-synthetique").digest("hex"),
     REVUE_LOCALE_ACTIVE: "1",
+    CONSEILLER_BASE: path.join(ETAT, "etat/conseiller.sqlite"),
+    CONSEILLER_JETON_SHA256: crypto.createHash("sha256").update(JETON_AGENT).digest("hex"),
   };
   // Son propre groupe de processus : l'arrêt de Playwright vise le lanceur, qui arrête le
   // cockpit puis efface l'état. Sinon le cockpit mourrait en même temps et l'état resterait.

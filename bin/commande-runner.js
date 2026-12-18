@@ -81,6 +81,9 @@ function lancerParallele(lancement, options = {}) {
     require('../src/reserve-quota').verifierLancement(options.store, lancement, { projetsDir: PROJETS });
     if (!options.reprendre && !options.reverifier && !options.runId && !options.store?.commande(options.commandId)?.run_id) {
       require('../src/objectifs-avenirs').verifierDepartMission(lancement.mission);
+      // Tâche du vault (module C) : la note existe toujours et son contenu de mission est
+      // celui du lancement. Même base que le cockpit, par défaut à côté de l'event store.
+      require('../src/taches-planning').verifierDepart(lancement.mission, process.env.CONSEILLER_BASE || path.join(path.dirname(STORE), "conseiller.sqlite"));
     }
     return lancer(lancement, options);
   });

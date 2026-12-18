@@ -12,6 +12,7 @@ import { livraisonMaquette } from "./livraison";
 import { pullRequestsMaquette } from "./pullRequests";
 import { catalogueMaquette } from "./modeles";
 import { etatA } from "./scenario";
+import { tachesMaquette } from "./taches";
 import { idPipeline, type PipelineConnu, type Rattachement } from "../donnees/pipelines";
 
 const REGISTRE: Record<string, { titre: string | null; versions: number[] }> = {
@@ -36,6 +37,7 @@ export function sourceMaquette({ t0 = Date.now(), maintenant = () => Date.now(),
 
   return {
     ...discussionsMaquette(),
+    ...tachesMaquette(),
     nom: "maquette",
     topologie: async () => etat().topologie,
     async runs(filtre: FiltreRuns = {}) {

@@ -271,7 +271,7 @@ diff incomplet produit une indisponibilité explicite, sans appel modèle : au p
 Le relecteur utilise la base de l'action Claude épinglée, sans plugin ni jeton GitHub
 d'écriture/OIDC. Ses seuls outils sont Read, Glob et Grep en mode restreint ; hooks,
 MCP, shell, réseau, écriture et délégation sont désactivés. Les limites restent
-40 tours et 30 minutes pour le job (25 minutes pour l'étape modèle).
+80 tours et 30 minutes pour le job (25 minutes pour l'étape modèle).
 
 Le résultat structuré distingue `approved`, `changes_requested` et une revue incomplète.
 Une approbation exige tous les fichiers déclarés relus et aucun constat. Une demande de
@@ -335,6 +335,11 @@ de nombre, que la sortie structurée stricte d'OpenAI n'accepte pas toutes ; ces
 restent contrôlées par le validateur. Sans secret, le verdict reste indisponible et la
 publication indique « Relais Codex non configuré ». La relance manuelle
 `workflow_dispatch` accepte `relecteur: codex` pour la recette du relais.
+
+L'action Codex doit rester en v1.14 ou plus : depuis qu'`ubuntu-latest` désigne Ubuntu 26.04,
+`drop-sudo` échoue en v1.13 sur `/run/dbus/system_bus_socket`
+([ticket 188](https://github.com/openai/codex-action/issues/188)). Claude dispose de 80 tours :
+au-delà de la limite, l'action rejette même une revue terminée, qui sort en `provider_error`.
 
 Le verdict porte `relecteur` (`claude` ou `codex`) et, pour Codex, `relais_de` (motif de
 Claude) et `relais_codex` (`non_configure`, `indisponible` ou `invalide`) quand il n'a pas
