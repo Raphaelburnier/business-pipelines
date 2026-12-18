@@ -6,7 +6,8 @@ const { DatabaseSync } = require("node:sqlite");
 
 const TABLES = ["execution_events", "gate_events", "quota_samples"];
 // Colonnes que la page ne montre jamais : les vues TEMP ci-dessous les omettent, donc ni `*` ni un
-// alias ne peuvent les atteindre.
+// alias ne peuvent les atteindre. Les lignes de démonstration (`source = 'seed'`) en sont exclues
+// aussi : le prompt le demande au modèle, mais le 14B l'oublie parfois.
 const MASQUEES = new Set(["cout_equivalent_usd"]);
 
 function executer({ fichier, sql, max }) {
@@ -18,7 +19,8 @@ function executer({ fichier, sql, max }) {
       if (!colonnes.length) continue;
       // Une vue TEMP du même nom masque la table de `main` pour tout nom non qualifié ; le
       // contrôle de texte refuse `main.` et les identifiants entre guillemets.
-      db.exec(`CREATE TEMP VIEW ${table} AS SELECT ${colonnes.join(", ")} FROM main.${table}`);
+      const sansDemo = colonnes.includes("source") ? " WHERE source <> 'seed'" : "";
+      db.exec(`CREATE TEMP VIEW ${table} AS SELECT ${colonnes.join(", ")} FROM main.${table}${sansDemo}`);
     }
     return { lignes: db.prepare(`SELECT * FROM (${sql}) LIMIT ${Number(max)}`).all().map((l) => ({ ...l })) };
   } finally {
