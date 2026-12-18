@@ -47,19 +47,32 @@ function lireProposition(fichier) {
   return { proposition: lu, erreur: null };
 }
 
-// Une commande et ce que le livreur en a raconté, ramenées à une seule livraison.
-function livraisonDe(store, commande) {
-  // Types nommés un à un : `LIKE` ignore la casse et n'utilise pas l'index events(type, id).
-  // Il parcourait toute la table à chaque appel et figeait le cockpit le temps de la lecture.
-  const evenements = store.db
-    .prepare(
-      `SELECT type, payload_json FROM events
-       WHERE type IN ('livraison.etape', 'livraison.journal', 'livraison.fin') AND json_extract(payload_json, '$.commande') = ?
-       ORDER BY id`
-    )
-    .all(commande.id)
-    .map((e) => ({ type: String(e.type), payload: JSON.parse(String(e.payload_json)) }));
+const TYPES_SUIVI = ["livraison.etape", "livraison.journal", "livraison.fin"];
 
+/**
+ * Les événements du livreur pour ces commandes, par commande et dans l'ordre d'écriture.
+ * Le journal des livraisons passées fait la plus grande partie de la table `events` : on lit
+ * du plus récent au plus ancien et on s'arrête avant la plus vieille commande demandée.
+ */
+function evenementsDe(store, commandes) {
+  const parCommande = new Map(commandes.map((c) => [String(c.id), []]));
+  if (!commandes.length) return parCommande;
+  const debut = commandes.map((c) => String(c.created_at)).sort()[0];
+  const requete = store.db.prepare("SELECT id, ts, type, payload_json FROM events WHERE type = ? ORDER BY id DESC");
+  for (const type of TYPES_SUIVI) {
+    for (const e of requete.iterate(type)) {
+      if (String(e.ts) < debut) break;
+      const payload = JSON.parse(String(e.payload_json));
+      const suite = parCommande.get(String(payload.commande));
+      if (suite) suite.push({ id: Number(e.id), type, payload });
+    }
+  }
+  for (const suite of parCommande.values()) suite.sort((a, b) => a.id - b.id);
+  return parCommande;
+}
+
+// Une commande et ce que le livreur en a raconté, ramenées à une seule livraison.
+function livraisonDe(commande, evenements) {
   let etape = null;
   let fin = null;
   let journal = [];
@@ -110,7 +123,9 @@ function commandesLivraison(store, limite) {
  */
 function etat({ store, propositionFichier, autorisesFichier, qui }) {
   const { proposition, erreur } = lireProposition(propositionFichier);
-  const livraisons = commandesLivraison(store, HISTORIQUE + 1).map((c) => livraisonDe(store, c));
+  const commandes = commandesLivraison(store, HISTORIQUE + 1);
+  const evenements = evenementsDe(store, commandes);
+  const livraisons = commandes.map((c) => livraisonDe(c, evenements.get(String(c.id))));
   const enCours = livraisons.find((l) => l.statut === "pending" || l.statut === "taken") || null;
   return {
     proposition,
