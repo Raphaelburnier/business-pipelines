@@ -49,10 +49,12 @@ function lireProposition(fichier) {
 
 // Une commande et ce que le livreur en a raconté, ramenées à une seule livraison.
 function livraisonDe(store, commande) {
+  // Types nommés un à un : `LIKE` ignore la casse et n'utilise pas l'index events(type, id).
+  // Il parcourait toute la table à chaque appel et figeait le cockpit le temps de la lecture.
   const evenements = store.db
     .prepare(
       `SELECT type, payload_json FROM events
-       WHERE type LIKE 'livraison.%' AND json_extract(payload_json, '$.commande') = ?
+       WHERE type IN ('livraison.etape', 'livraison.journal', 'livraison.fin') AND json_extract(payload_json, '$.commande') = ?
        ORDER BY id`
     )
     .all(commande.id)
