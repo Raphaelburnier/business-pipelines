@@ -141,5 +141,11 @@ class ClientTest(unittest.TestCase):
             for name in client.TOKENIZER_HASHES: (Path(folder)/name).write_text('{}')
             self.assertFalse(client.tokenizer_ready(folder))
 
+    def test_non_lf_sources_cannot_shift_git_line_numbers(self):
+        for separator in ['\r\n', '\r', '\v', '\f', '\x85', '\u2028', '\u2029']:
+            with self.subTest(separator=repr(separator)), self.assertRaises(ValueError):
+                canonical_input([{'path': 'module.py', 'before': 'value = 1\n',
+                                  'after': 'value = 2' + separator + 'other = 3\n'}], 'Contrat métier.')
+
 
 if __name__ == '__main__': unittest.main()

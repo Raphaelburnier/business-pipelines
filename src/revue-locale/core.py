@@ -82,6 +82,8 @@ def canonical_input(files, requirements):
         before, after = item["before"], item["after"]
         if not isinstance(before, str) or not isinstance(after, str) or not after:
             raise ValueError("Texte requis ; suppression pure non supportée.")
+        if any(re.search(r"[\r\v\f\x1c-\x1e\x85\u2028\u2029]", text) for text in (before, after)):
+            raise ValueError("Fins de ligne non-LF non prises en charge : numérotation Git ambiguë.")
         normalized.append({"path": path, "before": before, "after": after})
     normalized.sort(key=lambda f: f["path"])
     result = {"requirements": requirements, "files": normalized,
