@@ -47,6 +47,16 @@ export function sourceApi(): Source {
     annulerRun: runId => ecrire(`/api/runs/${encodeURIComponent(runId)}/annuler`, {}),
     decisionsRapides: texte => lire(`/api/decisions-rapides?q=${encodeURIComponent(texte)}`),
     planifierGroupe: (demande) => ecrire('/api/missions/planifier-groupe', demande),
+    tachesVault: async () => (await lire<{ taches: import("./taches").TacheVault[] }>("/api/taches")).taches,
+    ecouterTaches(surMaj) {
+      // Le serveur n'envoie que « quelque chose a changé » : la vue relit la liste.
+      const flux = new EventSource("/api/taches/flux");
+      flux.addEventListener("taches.maj", () => surMaj());
+      return () => flux.close();
+    },
+    async ordonnerTaches(ordre) { await ecrire("/api/taches/priorites", { ordre }); },
+    lancerTache: (id, empreinte) => ecrire(`/api/taches/${encodeURIComponent(id)}/lancer`, { empreinte }),
+    async validerRecette(id, empreinte) { await ecrire(`/api/taches/${encodeURIComponent(id)}/recette`, { empreinte }); },
     async deplacerPlan(demande) { await ecrire('/api/missions/deplacer', demande); },
     topologie: () => lire<Topologie>("/api/topology"),
     async runs(filtre: FiltreRuns = {}) {

@@ -4,6 +4,7 @@
 // la dernière version reçue de chaque note taguée et la file des écritures que le cockpit veut
 // faire dans le frontmatter. Une écriture porte l'empreinte de la note sur laquelle elle a été
 // décidée : le PC ne l'applique que si le fichier n'a pas bougé depuis, jamais de force.
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { DatabaseSync } = require("node:sqlite");
@@ -37,6 +38,14 @@ CREATE TABLE IF NOT EXISTS taches_ecritures (
   cree_le             TEXT NOT NULL,
   rendu_le            TEXT,
   remise_le           TEXT
+);
+CREATE TABLE IF NOT EXISTS taches_controles (
+  seq                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  chemin              TEXT NOT NULL,
+  empreinte_attendue  TEXT NOT NULL,
+  etat                TEXT NOT NULL DEFAULT 'attente',
+  cree_le             TEXT NOT NULL,
+  rendu_le            TEXT
 );
 CREATE TABLE IF NOT EXISTS taches_meta (
   cle     TEXT PRIMARY KEY,
@@ -326,10 +335,26 @@ function remplacerInventaire(base, notes, maintenant = Date.now()) {
   );
 }
 
-function versTache(ligne, enAttente) {
+/**
+ * L'empreinte de ce qui définit le run : projet, objectif, critères, fichiers et dépendances.
+ * Elle ne bouge pas quand le cockpit écrit statut ou phase dans la note, contrairement à
+ * l'empreinte du fichier ; le runner la compare au départ de la commande.
+ */
+function empreinteMission(t) {
+  const contenu = { projet: t.projet ?? null, objectif: t.objectif, criteres: t.criteres || [], fichiers: t.fichiers || [], depend: t.depend || [] };
+  return crypto.createHash("sha256").update(JSON.stringify(contenu)).digest("hex");
+}
+
+function versTache(ligne, enAttente, prioritesDemandees = new Map()) {
   const champs = lireJson(ligne.champs, {});
+  // Une priorité demandée par le Planning et pas encore écrite dans la note passe avant celle
+  // de la note : sinon la liste reviendrait à l'ancien ordre jusqu'au passage de l'agent PC.
+  const demandee = prioritesDemandees.get(ligne.id);
   return {
+    empreinteMission: empreinteMission({ ...champs, objectif: ligne.objectif }),
+    cockpitEcrit: lireJson(ligne.cockpit_ecrit, {}),
     ...champs,
+    ...(demandee !== undefined ? { priorite: demandee } : {}),
     id: ligne.id,
     chemin: ligne.chemin,
     empreinte: ligne.empreinte,
@@ -342,16 +367,81 @@ function versTache(ligne, enAttente) {
   };
 }
 
+/** Les tâches qui ont une écriture en attente, et la dernière priorité demandée de chacune. */
+function attentes(db, id = null) {
+  const lignes = id
+    ? db.prepare("SELECT id, champs FROM taches_ecritures WHERE etat = 'attente' AND id = ? ORDER BY seq").all(id)
+    : db.prepare("SELECT id, champs FROM taches_ecritures WHERE etat = 'attente' ORDER BY seq").all();
+  const enAttente = new Set();
+  const priorites = new Map();
+  for (const l of lignes) {
+    enAttente.add(l.id);
+    const champs = lireJson(l.champs, {});
+    if (Object.prototype.hasOwnProperty.call(champs, "priorite")) priorites.set(l.id, champs.priorite);
+  }
+  return { enAttente, priorites };
+}
+
 /** Les tâches triées par priorité (sans priorité en dernier), puis par id. */
 function lister(base) {
   return avec(base, (db) => {
-    const enAttente = new Set(db.prepare("SELECT DISTINCT id FROM taches_ecritures WHERE etat = 'attente'").all().map((l) => l.id));
+    const { enAttente, priorites } = attentes(db);
     return db
       .prepare("SELECT * FROM taches_vault")
       .all()
-      .map((l) => versTache(l, enAttente))
+      .map((l) => versTache(l, enAttente, priorites))
       .sort((a, b) => (a.priorite ?? Infinity) - (b.priorite ?? Infinity) || a.id.localeCompare(b.id));
   });
+}
+
+function tache(base, id) {
+  return avec(base, (db) => {
+    const ligne = parId(db, id);
+    if (!ligne) return null;
+    const { enAttente, priorites } = attentes(db, id);
+    return versTache(ligne, enAttente, priorites);
+  });
+}
+
+// ---------- les contrôles au lancement ----------
+
+// Au lancement, l'agent PC relit la note sur le disque, sans passer par Obsidian : une note
+// modifiée hors d'Obsidian (OneDrive depuis le téléphone, un agent) n'a pas d'événement.
+function demanderControle(base, { chemin, empreinte }, maintenant = Date.now()) {
+  if (!cheminValide(chemin) || !EMPREINTE.test(String(empreinte))) throw new RefusTache(400, "contrôle invalide");
+  return avec(base, (db) => {
+    // Un contrôle resté sans réponse plus d'une minute est abandonné : l'agent était absent.
+    db.prepare("UPDATE taches_controles SET etat = 'expire', rendu_le = ? WHERE etat = 'attente' AND cree_le < ?").run(iso(maintenant), iso(maintenant - 60_000));
+    const r = db.prepare("INSERT INTO taches_controles (chemin, empreinte_attendue, cree_le) VALUES (?, ?, ?)").run(chemin, empreinte, iso(maintenant));
+    return Number(r.lastInsertRowid);
+  });
+}
+
+function controlesEnAttente(base) {
+  return avec(base, (db) => db.prepare("SELECT seq, chemin, empreinte_attendue FROM taches_controles WHERE etat = 'attente' ORDER BY seq LIMIT 20").all()
+    .map((c) => ({ seq: c.seq, chemin: c.chemin, empreinteAttendue: c.empreinte_attendue })));
+}
+
+const RESULTATS_CONTROLE = ["ok", "differente", "absente"];
+
+function rendreControle(base, seq, resultat, maintenant = Date.now()) {
+  if (!Number.isSafeInteger(seq) || seq <= 0) throw new RefusTache(400, "numéro de contrôle invalide");
+  if (!RESULTATS_CONTROLE.includes(resultat)) throw new RefusTache(400, "résultat attendu : ok, differente ou absente");
+  return avec(base, (db) => {
+    const c = db.prepare("SELECT etat FROM taches_controles WHERE seq = ?").get(seq);
+    if (!c) throw new RefusTache(404, "contrôle inconnu");
+    if (c.etat !== "attente") return { seq, etat: c.etat };
+    db.prepare("UPDATE taches_controles SET etat = ?, rendu_le = ? WHERE seq = ?").run(resultat, iso(maintenant), seq);
+    return { seq, etat: resultat };
+  });
+}
+
+function etatControle(base, seq) {
+  return avec(base, (db) => db.prepare("SELECT etat FROM taches_controles WHERE seq = ?").get(seq)?.etat ?? null);
+}
+
+function abandonnerControle(base, seq, maintenant = Date.now()) {
+  return avec(base, (db) => db.prepare("UPDATE taches_controles SET etat = 'expire', rendu_le = ? WHERE seq = ? AND etat = 'attente'").run(iso(maintenant), seq));
 }
 
 // ---------- les écritures ----------
@@ -380,6 +470,15 @@ function demanderEcriture(base, id, champs, maintenant = Date.now()) {
   champsEcritureValides(champs);
   if ("id" in champs) throw new RefusTache(400, "l'id n'est posé qu'à la première lecture");
   return avec(base, (db) => transaction(db, () => ({ seq: enfiler(db, id, champs, maintenant) })));
+}
+
+/** Plusieurs écritures d'un coup, tout ou rien (réordonnancement du Planning). */
+function demanderEcritures(base, demandes, maintenant = Date.now()) {
+  for (const { champs } of demandes) {
+    champsEcritureValides(champs);
+    if ("id" in champs) throw new RefusTache(400, "l'id n'est posé qu'à la première lecture");
+  }
+  return avec(base, (db) => transaction(db, () => demandes.map(({ id, champs }) => ({ id, seq: enfiler(db, id, champs, maintenant) }))));
 }
 
 /**
@@ -448,6 +547,7 @@ function rendreEcriture(base, seq, resultat, maintenant = Date.now(), empreinteE
 
 module.exports = {
   RefusTache, TAG, STATUTS, PHASES, tags, estTache, cheminValide, champsDe, noteValide,
-  recevoirNote, retirerNote, remplacerInventaire, lister, demanderEcriture, ecrituresEnAttente,
+  recevoirNote, retirerNote, remplacerInventaire, lister, tache, empreinteMission, demanderEcriture, demanderEcritures, ecrituresEnAttente,
+  demanderControle, controlesEnAttente, rendreControle, etatControle, abandonnerControle,
   nombreEcritures, rendreEcriture, champsEcritureValides,
 };

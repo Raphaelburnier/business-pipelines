@@ -33,9 +33,11 @@ npm run test:e2e
 
 Vite applique chaque mutation en mémoire au démarrage du serveur de test. La dernière commande relance les six tests sur le code normal. Dans `web/`, Playwright garde les rapports dans `playwright-report/<mode>/` et les traces des échecs dans `test-results/<mode>/`. Depuis `web/e2e/`, ouvrir le rapport avec `npx playwright show-report ../playwright-report/navigation` ou passer le chemin d’un `trace.zip` à `npx playwright show-trace`.
 
-# Parcours sur le vrai serveur (lot 20.2)
+# Parcours sur le vrai serveur (lot 20.2, refait pour le Planning du vault)
 
-Les parcours de `serveur/` planifient un run depuis le Calendrier, du geste navigateur jusqu’à la base du cockpit. Ils tournent sur le vrai serveur (`bin/cockpit.js`) et le front construit, sans worker ni fournisseur de modèle. La commande exercée existe déjà : `POST /api/atelier/objectifs`, envoyée par le bouton « Planifier » du formulaire « Planifier un run ». Aucune route n’a été ajoutée pour le test.
+Les parcours de `serveur/` changent la priorité d’une tâche du vault depuis l’onglet Tâches du Planning, du geste navigateur jusqu’à la file d’écritures du cockpit. Ils tournent sur le vrai serveur (`bin/cockpit.js`) et le front construit, sans worker, fournisseur de modèle ni vault réel. La commande exercée est `POST /api/taches/priorites`, envoyée par les boutons « Monter » et « Descendre » (le glisser-déposer envoie la même requête). Le parcours joue aussi l’agent PC : il dépose l’inventaire des notes par `PUT /api/taches/vault`, avec un jeton tiré pour le passage.
+
+Jusqu’au module C de `docs/SPEC-planning-vault.md`, ces parcours planifiaient un run depuis le formulaire « Planifier un run » du Calendrier. Ce formulaire a disparu : un run part désormais d’une note du vault.
 
 ## Rejouer les parcours
 
@@ -46,29 +48,29 @@ npm run test:e2e -- --config serveur/playwright.config.ts
 MUTATION_SERVEUR=raccordement npm run test:e2e -- --config serveur/playwright.config.ts
 ```
 
-La première commande passe six tests (trois parcours, en bureau et sous Pixel 7). La seconde se termine avec le code 1 : les six échouent, et le parcours principal le dit en clair (« aucun POST /api/atelier/objectifs n’a quitté le navigateur »).
+La première commande passe six tests (trois parcours, en bureau et sous Pixel 7). La seconde se termine avec le code 1 : les six échouent, et le parcours principal le dit en clair (« aucun POST /api/taches/priorites n’a quitté le navigateur »).
 
 ## Montage
 
-`serveur/cockpit-temporaire.mjs` crée un dossier temporaire avec une base SQLite vide, un registre d’un agent et d’un pipeline documentaire, un projet `recette` et un membre d’équipe, tous synthétiques. Il construit le front dans ce dossier, puis démarre le cockpit avec les réglages d’identité du NAS (`docker-compose.yaml`) : `COCKPIT_CONTENEUR=1`, socket Unix seul chemin d’identité, nom de tailnet. L’environnement du processus est reconstruit de zéro, `HOME` compris : aucun jeton ni réglage du poste ne passe.
+`serveur/cockpit-temporaire.mjs` crée un dossier temporaire avec une base SQLite vide, un registre d’un agent et d’un pipeline documentaire, un projet `recette` et un membre d’équipe, tous synthétiques. Il tire un jeton d’agent, l’écrit dans le dossier (`jeton-agent`) et ne donne au cockpit que son empreinte (`CONSEILLER_JETON_SHA256`), comme sur le NAS ; la base des tâches est `etat/conseiller.sqlite`. Il construit le front dans ce dossier, puis démarre le cockpit avec les réglages d’identité du NAS (`docker-compose.yaml`) : `COCKPIT_CONTENEUR=1`, socket Unix seul chemin d’identité, nom de tailnet. L’environnement du processus est reconstruit de zéro, `HOME` compris : aucun jeton ni réglage du poste ne passe.
 
 Deux relais jouent `tailscale serve` devant le socket. Celui de `127.0.0.1` efface les en-têtes d’identité reçus et injecte `recette-e2e@example.test`. Celui de `[::1]` les efface sans rien injecter : la requête arrive comme celle d’un processus local du NAS, que le code de production n’autorise qu’à lire. À la fin du passage, Playwright arrête le lanceur, qui arrête le cockpit puis efface le dossier. `E2E_GARDER_ETAT=1` le conserve pour inspecter la base après un échec ; `E2E_PORT` change le port (4611 par défaut).
 
 ## Ce que prouve chaque parcours
 
+Chaque parcours dépose trois notes (priorités 10, 20, 30) sous un dossier qui lui est propre, puis ne lit que les écritures enfilées après ce dépôt : la base est partagée par les tests et les deux formats.
+
 | Parcours | Geste | Vérifications |
 | --- | --- | --- |
-| Double clic | Double clic sur « Planifier » | Une seule ligne `atelier_goals`, signée par l’identité du tailnet ; toutes les requêtes portent le même `requestId` ; un rejeu API de la même demande rend le même objectif ; table `commands` vide ; carte affichée, puis relue à l’identique après rechargement (date et heure dans le détail). |
-| Panne puis relance | Un autre écrivain tient la base (`BEGIN IMMEDIATE`) pendant le premier envoi | Le serveur répond 400 après son délai SQLite de 5 s, le formulaire affiche `database is locked` et la base reste vide ; la relance réutilise le même `requestId` et crée une seule ligne. |
-| Sans identité | Même formulaire, ouvert par le relais sans identité | Réponse 403 « écriture refusée : dans le conteneur, seul le tailnet identifie qui décide » affichée dans le formulaire ; aucune ligne écrite. |
+| Ordre | « Monter » sur la troisième tâche | Une seule requête, avec l’ordre complet ; deux écritures `priorite` en attente, seulement pour les notes déplacées ; un rejeu API du même ordre n’enfile rien ; `GET /api/taches` rend le nouvel ordre avant tout passage de l’agent PC ; ordre relu à l’identique après rechargement ; plus de bouton « Planifier un run ». |
+| Panne puis relance | Un autre écrivain tient la base (`BEGIN IMMEDIATE`) pendant le premier envoi | Le serveur répond 500 après son délai SQLite de 5 s, l’écran affiche `database is locked`, la liste revient à l’ordre d’avant et rien n’est écrit ; la relance écrit les deux priorités une fois. |
+| Sans identité | Même geste, page ouverte par le relais sans identité | Réponse 403 « écriture refusée : dans le conteneur, seul le tailnet identifie qui décide » affichée ; liste revenue à l’ordre d’avant ; aucune écriture. |
 
-Le double clic n’émet en pratique qu’une requête, car le bouton se désactive avant le second clic. Le rejeu API couvre l’autre garde, celle du serveur. La route de l’atelier rend toute exception en 400 ; la panne est donc une vraie erreur du serveur, provoquée dans sa base, et non une réponse simulée.
-
-Chaque test joint `api-et-base.json` (réponses de l’API, lignes de la base, identifiants envoyés) et garde sa trace Playwright, même réussi. Les rapports sont dans `playwright-report/serveur-<mode>/`, les traces dans `test-results/serveur-<mode>/`.
+Chaque test joint `api-et-base.json` (réponses de l’API, écritures de la base) et garde sa trace Playwright, même réussi. Les rapports sont dans `playwright-report/serveur-<mode>/`, les traces dans `test-results/serveur-<mode>/`.
 
 ## Mutation de raccordement
 
-`MUTATION_SERVEUR=raccordement` construit un front où `planifier` relit la liste (`GET`) au lieu d’écrire. Le serveur répond 200, le formulaire se ferme comme après un succès et rien n’est enregistré : une vérification limitée à l’écran passerait. Le parcours échoue sur l’absence de requête d’écriture, puis sur la base.
+`MUTATION_SERVEUR=raccordement` construit un front où `ordonnerTaches` relit la liste (`GET`) au lieu d’écrire. Le serveur répond 200 et la liste garde l’ordre affiché, comme après un succès : une vérification limitée à l’écran passerait. Le parcours principal échoue sur l’absence de requête d’écriture ; les deux autres, sur l’erreur qui n’est jamais affichée.
 
 # En CI (lot 20.3)
 

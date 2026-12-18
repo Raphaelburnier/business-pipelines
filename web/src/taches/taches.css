@@ -1,0 +1,20 @@
+/* Onglet Tâches du Planning (tâches du vault Agentic OS). */
+.tv-liste { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tv-tache { display: flex; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--color-trait); border-radius: var(--radius-lg); background: var(--color-surface); }
+.tv-glissee { opacity: 0.5; }
+.tv-poignee { flex: none; align-self: flex-start; padding: 2px 4px; color: var(--color-douce); cursor: grab; user-select: none; -webkit-user-select: none; }
+.tv-poignee:active { cursor: grabbing; }
+.tv-corps { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 6px; }
+.tv-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.tv-titre { min-width: 0; overflow-wrap: anywhere; }
+.tv-meta { color: var(--color-douce); font-size: 12.5px; }
+.tv-pastille { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.tv-point { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.tv-vert { background: var(--color-ok-fond); color: var(--color-ok); }
+.tv-orange { background: var(--color-encours-fond); color: var(--color-encours); }
+.tv-gris { background: var(--color-neutre-fond); color: var(--color-douce); }
+.tv-alerte { margin: 0; padding: 6px 8px; border-radius: var(--radius-lg); background: var(--color-alerte-fond); color: var(--color-encre); font-size: 12.5px; }
+.tv-aide { margin: 0; color: var(--color-douce); font-size: 12.5px; overflow-wrap: anywhere; }
+.tv-objectif summary { cursor: pointer; color: var(--color-douce); font-size: 12.5px; }
+.tv-texte { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; }
+.tv-actions { display: flex; flex-wrap: wrap; gap: 6px; }

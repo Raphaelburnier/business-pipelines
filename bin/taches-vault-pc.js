@@ -7,7 +7,7 @@ const fs = require("fs");
 const http = require("http");
 const path = require("path");
 const { lireEnv } = require("./conseiller-pc");
-const { creerGestionnaire, clientNas } = require("../src/taches-vault-pc");
+const { creerGestionnaire, clientNas, suivreControles } = require("../src/taches-vault-pc");
 
 const RACINE = path.resolve(__dirname, "..");
 const ENV = { ...lireEnv(path.join(RACINE, ".env")), ...process.env };
@@ -32,7 +32,10 @@ function main() {
     console.error(`agent des tâches arrêté : ${erreur}`);
     process.exit(1);
   }
-  const gestionnaire = creerGestionnaire({ vault: VAULT, nas: clientNas({ cockpit: COCKPIT, jeton: JETON }), journal });
+  const nas = clientNas({ cockpit: COCKPIT, jeton: JETON });
+  const gestionnaire = creerGestionnaire({ vault: VAULT, nas, journal });
+  // Contrôle au lancement d'une tâche (module C) : le NAS demande de relire une note.
+  void suivreControles({ vault: VAULT, nas, journal });
   const serveur = http.createServer((req, res) =>
     gestionnaire(req, res).catch((err) => {
       journal(`requête en échec : ${err.message}`);

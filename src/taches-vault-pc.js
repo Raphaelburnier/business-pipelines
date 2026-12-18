@@ -313,12 +313,17 @@ function clientNas({ cockpit, jeton, fetchImpl = fetch, delaiMs = 30_000 }) {
     }
     return donnees;
   };
+  const appelLong = (methode, suffixe) => clientNas({ cockpit, jeton, fetchImpl, delaiMs: Math.max(delaiMs, 40_000) }).brut(methode, suffixe);
   return {
+    brut: appel,
     note: (note) => appel("PUT", "/notes", { note }),
     retrait: ({ chemin }) => appel("DELETE", "/notes", { chemin }),
     inventaire: (notes) => appel("PUT", "", { notes }),
     ecritures: () => appel("GET", "/ecritures"),
     rendre: (seq, resultat, empreinte) => appel("POST", `/ecritures/${seq}`, empreinte ? { resultat, empreinte } : { resultat }),
+    // Le NAS garde cette requête jusqu'à 25 s : le délai du client doit la dépasser.
+    controles: () => appelLong("GET", "/controles"),
+    rendreControle: (seq, resultat) => appel("POST", `/controles/${seq}`, { resultat }),
   };
 }
 
@@ -348,7 +353,41 @@ async function traiterEcritures({ vault, nas, journal = () => {} }) {
   return faites;
 }
 
+/** Relit une note pour un contrôle de lancement : « ok », « differente » ou « absente ». */
+function verifierControle(vault, c) {
+  let lue;
+  try {
+    lue = lireNote(vault, c.chemin);
+  } catch {
+    return "absente";
+  }
+  if (!lue) return "absente";
+  return lue.empreinte === c.empreinteAttendue ? "ok" : "differente";
+}
+
+/**
+ * Attend les contrôles du NAS par requêtes gardées ouvertes et y répond. Après une erreur
+ * (NAS injoignable), attend `pauseMs` avant de rappeler.
+ * @param {{ vault: string, nas: ReturnType<typeof clientNas>, journal?: Function, continuer?: () => boolean, pauseMs?: number }} o
+ */
+async function suivreControles({ vault, nas, journal = () => {}, continuer = () => true, pauseMs = 20_000 }) {
+  while (continuer()) {
+    try {
+      const { controles } = await nas.controles();
+      for (const c of controles || []) {
+        const resultat = verifierControle(vault, c);
+        await nas.rendreControle(c.seq, resultat);
+        journal(`contrôle ${c.seq} (${c.chemin}) : ${resultat}`);
+      }
+    } catch (err) {
+      journal(`contrôles indisponibles : ${err.message}`);
+      await new Promise((r) => setTimeout(r, pauseMs));
+    }
+  }
+}
+
 module.exports = {
+  verifierControle, suivreControles,
   TAG, Ecart, empreinteTexte, decouper, titreEtObjectif, cheminSur, lireNote, porteLeTag,
   noteVerifiee, retraitVerifie, avecChamps, appliquerEcriture, creerGestionnaire, clientNas, traiterEcritures,
 };
