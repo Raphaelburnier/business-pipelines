@@ -46,6 +46,9 @@ const MODELE_GRAPHIQUE = ENV.ANALYTICS_MODELE || "qwen2.5:14b-instruct-q4_K_M";
 const DELAI_OLLAMA_MS = 150_000;
 const JOURNAL_OLLAMA = ENV.TELEMETRIE_OLLAMA || path.join(require("os").homedir(), ".local/state/telemetrie-ollama/appels.jsonl");
 
+const clientRevue = require("../src/revue-locale-pc").creerClient({ python: ENV.REVUE_LOCALE_PYTHON, tokenizer: ENV.REVUE_LOCALE_TOKENIZER });
+let capaciteRevue = null;
+const battementCorps = () => ({ version: VERSION, revueCode: capaciteRevue });
 const journal = (...m) => console.log(new Date().toISOString(), ...m);
 
 // ---------- le cockpit ----------
@@ -340,6 +343,10 @@ async function traiter(travail) {
       journal(`note du vault commitée et synchronisée : ${travail.note.chemin} (${commit.slice(0, 7)})`);
       return await appel("resultat", { id: travail.id, bail: travail.bail, commit });
     }
+    if (travail.genre === "revue-code") {
+      const resultat = await clientRevue.revoir(travail.charge);
+      return await appel("resultat", { id: travail.id, bail: travail.bail, resultat });
+    }
     if (travail.genre === "graphique") {
       const resultat = await genererGraphique(travail.demande);
       journal(`question de la page Analyse traitée par ${resultat.modele} (travail ${travail.id})`);
@@ -360,7 +367,7 @@ let derniereSynchro = 0;
 // Le NAS sait alors que l'agent calcule encore, sans ouvrir de port sur le PC.
 async function avecBattement(travail) {
   const battre = () =>
-    appel("battement", { version: VERSION }).catch((err) => {
+    appel("battement", battementCorps()).catch((err) => {
       journal(`battement en échec : ${err.message}`);
     });
   const minuterie = setInterval(battre, PERIODE_MS);
@@ -372,16 +379,17 @@ async function avecBattement(travail) {
 }
 
 async function tour() {
-  const b = await appel("battement", { version: VERSION });
+  capaciteRevue = await clientRevue.etat();
+  const b = await appel("battement", battementCorps());
   if (Date.now() - derniereSynchro > SYNCHRO_MS || !b.vault.head) {
     await avecBattement(synchroniser);
     derniereSynchro = Date.now();
   }
   for (let i = 0; i < TRAVAUX_PAR_TOUR; i += 1) {
-    const travail = await appel("travail", { genres: ["note", "graphique"] });
+    const travail = await appel("travail", { genres: ["note", "graphique", ...(capaciteRevue?.available ? ["revue-code"] : [])] });
     if (!travail) break;
     await avecBattement(() => traiter(travail));
-    await appel("battement", { version: VERSION });
+    await appel("battement", battementCorps());
   }
 }
 

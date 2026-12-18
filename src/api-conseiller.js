@@ -31,7 +31,7 @@ function creerRouteurConseiller({ base, jetonSha256, erreurConfiguration = null,
     try {
       switch (action) {
         case "battement":
-          return json(res, 200, conseiller.battement(base, { modele: corps.modele, version: corps.version }));
+          return json(res, 200, conseiller.battement(base, { modele: corps.modele, version: corps.version, revueCode: corps.revueCode }));
         case "travail": {
           // Un pont ancien n'envoie pas `genres` : il ne reçoit que des notes.
           const genres = Array.isArray(corps.genres) ? corps.genres.filter((g) => conseiller.GENRES.includes(g)) : ["note"];

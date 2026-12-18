@@ -11,6 +11,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
+import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -52,6 +53,13 @@ function preparerFixture() {
     { id: "ada", nom: "Ada", role: "Rédactrice", famille: "claude", llm: { via: "claude", model: "sonnet" }, registre: ["redacteur"], budgetMensuelUsd: null },
   ] });
   for (const dossier of ["approvals", "etat", "home"]) fs.mkdirSync(path.join(ETAT, dossier), { recursive: true });
+  // Identité et jeton synthétiques : aucun accès à un compte ni à un vrai Ollama.
+  ecrire("autorises.json", { autorises: [IDENTITE.login] });
+  ecrire("etat/pull-requests.json", { releveLe: new Date().toISOString(), depots: [{ depot: "example/project", ouvertes: [{
+    numero: 3, titre: "Corriger une valeur métier", url: "https://example.invalid/pull/3", auteur: "agent-test", branche: "codex/test", base: "main", versDefaut: true,
+    sha: "b".repeat(40), baseSha: "a".repeat(40), brouillon: false, fusionnable: true, etatFusion: "CLEAN", ci: { etat: "rouge", details: [] },
+    sensibles: [], fichiers: 1, pourquoi: "Corriger une valeur métier.", creeeLe: new Date().toISOString(),
+  }], fusionnees: [] }] });
 }
 
 // Le front servi est construit pour ce passage : la mutation de raccordement n'existe que
@@ -84,6 +92,9 @@ function demarrerCockpit(dist) {
     ORCH_REGISTRE: path.join(ETAT, "registre"),
     ORCH_EVENT_STORE: path.join(ETAT, "etat/etat.sqlite"),
     APPROVALS_DIR: path.join(ETAT, "approvals"),
+    LIVRAISON_AUTORISES_FICHIER: path.join(ETAT, "autorises.json"),
+    CONSEILLER_JETON_SHA256: crypto.createHash("sha256").update("jeton-revue-synthetique").digest("hex"),
+    REVUE_LOCALE_ACTIVE: "1",
   };
   // Son propre groupe de processus : l'arrêt de Playwright vise le lanceur, qui arrête le
   // cockpit puis efface l'état. Sinon le cockpit mourrait en même temps et l'état resterait.

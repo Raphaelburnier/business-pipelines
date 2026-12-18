@@ -52,6 +52,9 @@ export interface AttributionAvenir {
 }
 
 export interface Source {
+  etatRevueLocale?(): Promise<import("./revuesLocales").EtatRevueLocale>;
+  demanderRevueLocale?(demande: { depot: string; pr: number }): Promise<{ id: number; statut: string }>;
+  revueLocale?(id: number): Promise<import("./revuesLocales").RevueLocale>;
   reserveQuota?(runtime?: 'claude' | 'codex'): Promise<import('../types').ReserveQuota>;
   reglerReserveQuota?(configuration: import('../types').ReserveQuota['configuration'], runtime?: 'claude' | 'codex'): Promise<{ id: string; statut: string }>;
   etatExecution?(): Promise<{ pause: boolean; par: string | null; depuis: string | null; autorise: boolean }>;
