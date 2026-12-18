@@ -15,27 +15,33 @@ const IDS = ["T-0001", "T-0002", "T-0003"] as const;
 
 interface Ecriture { id: string; champs: string; etat: string }
 
-// La base est partagée par les tests et les deux formats : chaque test ne lit que les
-// écritures enfilées après le dépôt de son inventaire.
-function dernierSeq(): number {
-  const db = new DatabaseSync(base(), { readOnly: true });
-  try { return Number((db.prepare("SELECT COALESCE(MAX(seq), 0) AS n FROM taches_ecritures").get() as { n: number }).n); }
-  finally { db.close(); }
-}
-
-function ecritures(depuis: number): Ecriture[] {
+// Le cockpit écrit dans la même base : sans délai d'attente, une lecture qui tombe sur un verrou
+// bref échoue aussitôt (« database is locked ») alors que l'écriture a réussi.
+function lire<T>(requete: (db: DatabaseSync) => T): T {
   const db = new DatabaseSync(base(), { readOnly: true });
   try {
-    return db.prepare("SELECT id, champs, etat FROM taches_ecritures WHERE seq > ? ORDER BY seq").all(depuis) as unknown as Ecriture[];
+    db.exec("PRAGMA busy_timeout = 5000");
+    return requete(db);
   } finally { db.close(); }
 }
 
-// Trois notes, priorités 10, 20 et 30, sous un dossier propre au test : l'inventaire
-// remplace tout l'instantané, la file d'écritures des notes retirées est annulée.
+// La base est partagée par les tests et les deux formats : chaque test ne lit que les
+// écritures enfilées après le dépôt de son inventaire.
+function dernierSeq(): number {
+  return lire((db) => Number((db.prepare("SELECT COALESCE(MAX(seq), 0) AS n FROM taches_ecritures").get() as { n: number }).n));
+}
+
+function ecritures(depuis: number): Ecriture[] {
+  return lire((db) => db.prepare("SELECT id, champs, etat FROM taches_ecritures WHERE seq > ? ORDER BY seq").all(depuis) as unknown as Ecriture[]);
+}
+
+// Trois notes, priorités 10, 20 et 30, sous un dossier propre au test et à l'essai : l'inventaire
+// remplace tout l'instantané, la file d'écritures des notes retirées est annulée. Au même chemin,
+// une relance garderait l'ordre demandé par l'essai échoué.
 async function deposerInventaire(page: Page, info: TestInfo, cas: string): Promise<{ titres: string[]; depuis: number }> {
   const titres = IDS.map((id) => `${id} ${cas} (${info.project.name})`);
   const notes = IDS.map((id, i) => {
-    const chemin = `Tâches/${cas}-${info.project.name}/${id}.md`;
+    const chemin = `Tâches/${cas}-${info.project.name}-${info.repeatEachIndex}-${info.retry}/${id}.md`;
     return {
       chemin,
       empreinte: crypto.createHash("sha256").update(`${chemin}:${i}`).digest("hex"),
