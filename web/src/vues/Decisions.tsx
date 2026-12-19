@@ -9,6 +9,7 @@
 // livreur exécute sur le NAS. Pendant la bascule, le cockpit redémarre : l'API ne répond plus
 // quelques dizaines de secondes, la carte le dit, réessaie, puis affiche l'issue.
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { RevueLocale } from "../composants/RevueLocale";
 import { ActionConfirmee } from "../composants/ActionConfirmee";
 import { Bouton } from "../composants/Bouton";
 import { Carte } from "../composants/Carte";
@@ -388,6 +389,7 @@ function DetailPR({ aDecider, depot, pr, peutAgir, dansLaFile, regle }: { aDecid
         {pr.fusionEnCours && <Statut ton="bleu" vivant>fusion en cours</Statut>}
       </div>
       {!dansLaFile && <p className="m-0">{pr.pourquoi ?? pr.titre}</p>}
+      <RevueLocale depot={depot} numero={pr.numero} headSha={pr.sha} baseSha={pr.baseSha} operateur={peutAgir} />
       <p className="m-0 font-mono text-[11.5px] text-douce [overflow-wrap:anywhere]">
         {pr.titre} · {pr.branche} · {pluriel(pr.fichiers, "fichier")}
       </p>

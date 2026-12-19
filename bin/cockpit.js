@@ -74,6 +74,7 @@ const routesEquipe = require("../src/routes-equipe");
 const routesChat = require("../src/routes-chat");
 const routesDecisions = require("../src/routes-decisions");
 const routesAnalytics = require("../src/routes-analytics");
+const routesRevuesLocales = require("../src/routes-revues-locales");
 
 const RACINE = path.resolve(__dirname, "..");
 
@@ -337,6 +338,7 @@ async function traiterFinance(req, res) {
 
 const traiterConseiller = creerRouteurConseiller({
   base: CONSEILLER_BASE,
+  revueLocaleActive: ENV.REVUE_LOCALE_ACTIVE === "1",
   jetonSha256: CONSEILLER_JETON_SHA256,
   json,
   corpsAgent,
@@ -422,6 +424,7 @@ async function traiter(req, res) {
   if ((await routesLivraison.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
   if ((await routesDecisions.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
   if ((await routesAnalytics.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
+  if ((await routesRevuesLocales.traiter(req, res, chemin, qui, contexte)) !== false) return undefined;
 
   if (await traiterAIStudio(req, res)) return undefined;
   if (await traiterFinance(req, res)) return undefined;

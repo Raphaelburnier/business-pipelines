@@ -73,3 +73,7 @@ nas/vaultwarden/data/
 
 # Configuration privée de l’alerteur (SMTP et destinataire).
 specs/alerteur.json
+
+# Caches du client Python : dérivés locaux, jamais des sources.
+__pycache__/
+*.pyc
