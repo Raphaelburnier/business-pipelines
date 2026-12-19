@@ -90,7 +90,7 @@ Pour reproduire un échec de CI : télécharger l'artefact du run, puis `npx pla
 
 # Dans les runs du cockpit (lot 20.4)
 
-Le profil `verification` de `projects/business-pipelines/project.json` ajoute les deux suites au nœud `verify-project` des runs du cockpit. Le moteur prépare un instantané Git, installe les dépendances du dépôt, de `web/` et de `web/e2e/`, puis Chromium. Il lance ensuite le typecheck, les tests unitaires du front, les six parcours maquette et les six parcours sur le vrai serveur. Les commandes restent celles utilisées en CI.
+Le profil `verification` de `projects/business-pipelines/project.json` ajoute les deux suites au nœud `verify-project` des runs du cockpit. Le moteur prépare un instantané Git, installe les dépendances du dépôt, de `web/` et de `web/e2e/`, puis Chromium. Il lance ensuite le typecheck, les tests unitaires du front, les dix tests maquette et les six tests sur le vrai serveur. Les commandes restent celles utilisées en CI.
 
 La préparation et les deux suites navigateur utilisent `env PLAYWRIGHT_BROWSERS_PATH=0`. Ce réglage installe Chromium dans `web/e2e/node_modules/playwright-core/.local-browsers`, qui persiste dans l'instantané entre les commandes. Il est nécessaire ici parce que le moteur recrée `HOME` et `/tmp` à chaque commande. Le navigateur du poste n'est pas utilisé. L'installation prend au plus dix minutes ; la maquette, dix minutes ; le vrai serveur, quinze minutes, construction du front comprise.
 
@@ -99,3 +99,5 @@ Le réseau partagé reste limité aux commandes de préparation. Chaque vérific
 Une installation impossible, un délai dépassé, un parcours rouge ou instable font échouer `verify-project`. Le verdict, les codes de sortie et les journaux restent dans la preuve existante `verification.finished` et `test-report.json`. Les rapports HTML et traces Playwright vivent dans l'instantané temporaire ; ils ne sont pas exportés par ce profil.
 
 La clôture demande encore une recette opérateur après livraison humaine : contrôler les versions effectivement installées du cockpit et du worker, lancer le pipeline du cockpit sur un cas synthétique, puis retrouver les quatre préparations et les quatre vérifications dans sa preuve. Vérifier aussi le refus d'une branche synthétique où la mutation de raccordement est activée. Une recette locale avec le handler réel prouve l'isolation et le verdict ; elle ne remplace pas ce passage du pipeline installé.
+
+Le relevé de la préparation est dans [RECETTE-20-4.md](RECETTE-20-4.md).
