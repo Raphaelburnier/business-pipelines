@@ -475,7 +475,7 @@ async function ouvrirMaitre(store) {
   while (!arret && !maitre) {
     const candidat = new Maitre({
       store,
-      workers: lireWorkers(),
+      workers: lireWorkers,
       wol: ["0", "false", "no", "off"].includes(String(process.env.ORCH_REVEIL_MACHINE ?? "1").toLowerCase()) ? null : wol.pourMaitre(),
     });
     try {
