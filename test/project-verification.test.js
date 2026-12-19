@@ -29,6 +29,42 @@ try {
   const { pipeline } = resoudreProjet(copie, { registre: root });
   assert.deepEqual(pipeline.nodes[0].params.verification, projet.verification);
   assert.ok(pipeline.nodes[0].params.exchangeFiles.includes("test-report.json"));
+  // Le run doit recevoir le profil navigateur de la fiche, avec le même stockage
+  // dans prepare et checks : HOME est jetable à chaque commande Bubblewrap.
+  const cockpit = JSON.parse(fs.readFileSync(path.join(__dirname, "../projects/business-pipelines/project.json"), "utf8"));
+  schemas.projet.parse(cockpit);
+  const v10 = path.join(root, "pipelines/improve-app/v10");
+  fs.mkdirSync(v10, { recursive: true });
+  const modele = JSON.parse(fs.readFileSync(path.join(d, "pipeline.json"), "utf8"));
+  modele.version = 10;
+  fs.writeFileSync(path.join(v10, "pipeline.json"), JSON.stringify(modele));
+  cockpit.pipelines[0].overrides.nodes = {};
+  fs.writeFileSync(copie, JSON.stringify(cockpit));
+  const verification = resoudreProjet(copie, { registre: root }).pipeline.nodes[0].params.verification;
+  assert.deepEqual(verification, schemas.verification.parse(cockpit.verification));
+  assert.equal(verification.prepareNetwork, true);
+  assert.equal(verification.moteurEnLecture, "/agent-orchestrator");
+  const installation = verification.prepare.find(c => c.args.includes("playwright"));
+  assert.ok(installation, "Chromium doit être préparé avant les parcours");
+  assert.equal(installation.command, "env");
+  assert.equal(installation.args[0], "PLAYWRIGHT_BROWSERS_PATH=0");
+  assert.ok(installation.args.includes("--only-shell"));
+  assert.ok(!installation.args.includes("--with-deps"), "le run ne modifie pas les bibliothèques du poste");
+  assert.equal(installation.cwd, "web/e2e");
+  assert.ok(verification.prepare.some(c => c.command === "npm" && c.args[0] === "ci" && c.cwd === installation.cwd));
+  const navigateur = verification.checks.filter(c => c.args.includes("test:e2e"));
+  assert.equal(navigateur.length, 2, "maquette et vrai serveur sont obligatoires");
+  assert.equal(navigateur.filter(c => c.args.includes("serveur/playwright.config.ts")).length, 1);
+  for (const c of navigateur) {
+    assert.equal(c.kind, "test");
+    assert.equal(c.command, "env");
+    assert.equal(c.args[0], installation.args[0]);
+    assert.equal(c.cwd, "web");
+    assert.ok(c.timeoutMs >= 600000 && c.timeoutMs <= 900000);
+  }
+  assert.ok(verification.checks.some(c => c.kind === "typecheck"));
+  assert.ok(verification.checks.some(c => c.command === "npm" && c.args[0] === "test"));
+  console.log("Cockpit : profil navigateur transmis au verify-project, préparation persistante et deux suites obligatoires OK");
   const yaml = require("node:module").createRequire(require.resolve("agent-orchestrator"))("yaml");
   const compose = yaml.parse(fs.readFileSync(path.join(__dirname, "../docker-compose.yaml"), "utf8"));
   const runner = compose.services.runner;
