@@ -30,13 +30,20 @@ function main(args) {
   const r = convertir({ feuille: lire("feuille.json"), archive: lire("feuille-archive.json"), dejaLa: notesTaguees(vault) });
   const ecrire = args.includes("--ecrire");
   if (ecrire) fs.mkdirSync(path.join(vault, DOSSIER), { recursive: true });
-  for (const n of r.notes) {
+  // Un chemin déjà occupé par un fichier non taggé est ignoré avant toute écriture, à blanc comme en écriture.
+  const avertissements = [...r.avertissements];
+  const notes = r.notes.filter((n) => {
+    if (!fs.existsSync(path.join(vault, n.chemin))) return true;
+    avertissements.push(`${n.chemin} existe déjà sans le tag cockpit : note ignorée`);
+    return false;
+  });
+  for (const n of notes) {
     // « wx » : échoue si le fichier existe, au lieu de le remplacer.
     if (ecrire) fs.writeFileSync(path.join(vault, n.chemin), n.texte, { flag: "wx" });
     console.log(`${ecrire ? "écrite" : "à écrire"}  ${n.id}  ${n.chemin}`);
   }
-  for (const a of r.avertissements) console.log(`attention  ${a}`);
-  console.log(`${r.notes.length} note(s) ${ecrire ? "écrite(s)" : "à écrire"}, ${r.existantes.length} déjà présente(s), ${r.avertissements.length} avertissement(s).`);
+  for (const a of avertissements) console.log(`attention  ${a}`);
+  console.log(`${notes.length} note(s) ${ecrire ? "écrite(s)" : "à écrire"}, ${r.existantes.length} déjà présente(s), ${avertissements.length} avertissement(s).`);
 }
 
 if (require.main === module) {
