@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawnSync } = require("node:child_process");
 const yaml = require("node:module").createRequire(require.resolve("agent-orchestrator"))("yaml");
 const { convertir } = require("../src/feuille-vers-vault");
 const { decouper, titreEtObjectif, empreinteTexte } = require("../src/taches-vault-pc");
@@ -56,4 +56,19 @@ test("à blanc rien n'est écrit ; une note présente n'est ni remplacée ni dup
   assert.match(lancer("--ecrire"), /^0 note\(s\) écrite/m);
   assert.match(fs.readFileSync(f, "utf8"), /ajout à la main/);
   assert.equal(fs.readdirSync(path.join(vault, "Tâches")).length, autres.length + 1);
+});
+
+test("un fichier sans le tag au nom prévu arrête tout avant la première écriture", (t) => {
+  const vault = fs.mkdtempSync(path.join(os.tmpdir(), "vault-"));
+  t.after(() => fs.rmSync(vault, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(vault, ".obsidian"));
+  fs.mkdirSync(path.join(vault, "Tâches"));
+  const { notes } = convertir({ feuille: require("../web/src/avenir/feuille.json"), archive: require("../web/src/avenir/feuille-archive.json") });
+  fs.writeFileSync(path.join(vault, notes.at(-1).chemin), "brouillon");
+  for (const options of [[], ["--ecrire"]]) {
+    const r = spawnSync(process.execPath, [path.join(__dirname, "../bin/feuille-vers-vault.js"), "--vault", vault, ...options], { encoding: "utf8" });
+    assert.equal(r.status, 1);
+    assert.ok(r.stderr.includes(notes.at(-1).chemin));
+  }
+  assert.equal(fs.readdirSync(path.join(vault, "Tâches")).length, 1);
 });

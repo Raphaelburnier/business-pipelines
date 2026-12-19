@@ -13,7 +13,12 @@ Il ne fait aucune relecture périodique. Un envoi n'est répété, toutes les 60
 1. Copier `manifest.json` et `main.js` dans
    `<vault Agentic OS>/.obsidian/plugins/cockpit-taches/`.
 2. Dans Obsidian : Réglages, Modules complémentaires, activer « Cockpit tâches ».
-3. Côté WSL, copier les fichiers du commit livré, puis l'unité
+3. Vérifier deux prérequis côté WSL, sans lesquels l'unité redémarre en boucle :
+   - `~/.local/bin/node` existe (Node 22 ou plus, ou un lien vers lui) ;
+   - `~/.config/conseiller-pc/conseiller.env` existe, en `chmod 600`, avec `CONSEILLER_JETON` et
+     `CONSEILLER_COCKPIT_URL`. Sur un poste qui les garde dans le `.env` du dépôt, les y recopier.
+
+4. Côté WSL, copier les fichiers du commit livré, puis l'unité
    `deploy/systemd/taches-vault-pc.service` :
 
    ```bash
@@ -22,7 +27,7 @@ Il ne fait aucune relecture périodique. Un envoi n'est répété, toutes les 60
      src/operations-bornees.js src/commande-bornee.js src/vault-index.js package.json | tar -x -C "$app"
    ```
 
-4. Donner le chemin du vault aux deux services, par `systemctl --user edit <service>` :
+5. Donner le chemin du vault aux deux services, par `systemctl --user edit <service>` :
    `taches-vault-pc` reçoit les notes, `conseiller-pc` y écrit les champs du cockpit. Sans ce
    réglage sur `conseiller-pc`, les tâches s'affichent mais leur priorité et leur statut ne
    sont jamais écrits.
@@ -32,7 +37,7 @@ Il ne fait aucune relecture périodique. Un envoi n'est répété, toutes les 60
    Environment="TACHES_VAULT=<chemin WSL du vault>"
    ```
 
-5. `systemctl --user enable --now taches-vault-pc`, puis redémarrer `conseiller-pc`.
+6. `systemctl --user enable --now taches-vault-pc`, puis redémarrer `conseiller-pc`.
 
 ## Convertir la feuille de route
 

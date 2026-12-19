@@ -29,6 +29,10 @@ function main(args) {
   if (!vault || !fs.existsSync(path.join(vault, ".obsidian"))) throw new Error("--vault <chemin d'un vault Obsidian> attendu");
   const r = convertir({ feuille: lire("feuille.json"), archive: lire("feuille-archive.json"), dejaLa: notesTaguees(vault) });
   const ecrire = args.includes("--ecrire");
+  // Avant la première écriture : un fichier sans le tag occupe peut-être déjà un nom prévu, et
+  // l'échec au milieu du lot laisserait une conversion partielle.
+  const occupes = r.notes.filter((n) => fs.existsSync(path.join(vault, n.chemin))).map((n) => n.chemin);
+  if (occupes.length) throw new Error(`Rien n'est écrit : fichier(s) déjà présent(s) sans le tag cockpit/tache :\n${occupes.join("\n")}`);
   if (ecrire) fs.mkdirSync(path.join(vault, DOSSIER), { recursive: true });
   for (const n of r.notes) {
     // « wx » : échoue si le fichier existe, au lieu de le remplacer.

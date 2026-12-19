@@ -5,10 +5,10 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-# Copie des fichiers d'un commit livré (git archive), comme conseiller-pc : l'agent ne dépend pas
-# d'un checkout qui change de branche. Liste des fichiers : obsidian/cockpit-taches/README.md.
+# Copie des fichiers d'un commit livré (git archive) : l'agent ne dépend pas d'un checkout qui
+# change de branche. Fichiers et prérequis : obsidian/cockpit-taches/README.md.
 WorkingDirectory=%h/.local/share/taches-vault-pc/app
-# Même fichier que conseiller-pc.service (chmod 600) : CONSEILLER_JETON et CONSEILLER_COCKPIT_URL.
+# chmod 600, à créer avant l'installation : CONSEILLER_JETON et CONSEILLER_COCKPIT_URL.
 # TACHES_VAULT, et TACHES_PC_PORT si besoin, vont dans un drop-in : systemctl --user edit taches-vault-pc
 EnvironmentFile=%h/.config/conseiller-pc/conseiller.env
 UMask=0077
