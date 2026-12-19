@@ -2,8 +2,9 @@
 // spécification validée le 2026-12-18). La question suit le circuit de 22.3 (pont du PC, Ollama,
 // validation du SQL par le NAS) ; l'aperçu affiché, on choisit titre, description, taille et
 // tags. Le serveur revalide le SQL à l'enregistrement.
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Bouton } from "../composants/Bouton";
+import { ecrireBrouillon, effacerBrouillon, lireBrouillon } from "../donnees/brouillons";
 import { lireErreur } from "../donnees/erreurs";
 import { GraphiqueLibre, SuiviQuestion, useQuestion } from "./Demander";
 import type { Taille, WidgetQuestion } from "./presets";
@@ -44,22 +45,38 @@ export function ChoixTaille({ valeur, onChange }: { valeur: Taille; onChange: (t
   );
 }
 
-export function AjoutWidget({ onAjouter, onFermer }: { onAjouter: (w: WidgetQuestion) => Promise<void>; onFermer: () => void }) {
-  const [question, setQuestion] = useState("");
-  const [titre, setTitre] = useState("");
-  const [description, setDescription] = useState("");
-  const [taille, setTaille] = useState<Taille>("M");
-  const [tags, setTags] = useState("");
+/** Ce que l'on a saisi : gardé par vue dans le navigateur jusqu'à l'ajout ou l'annulation. */
+interface Saisie {
+  question: string;
+  titre: string;
+  description: string;
+  taille: Taille;
+  tags: string;
+}
+const SAISIE_VIDE: Saisie = { question: "", titre: "", description: "", taille: "M", tags: "" };
+const saisieVide = (s: Saisie) => !s.question.trim() && !s.titre && !s.description && !s.tags;
+
+export function AjoutWidget({ vueId, onAjouter, onFermer }: { vueId: string; onAjouter: (w: WidgetQuestion) => Promise<void>; onFermer: () => void }) {
+  const cle = `analyse:ajout:${vueId}`;
+  const [saisie, setSaisie] = useState<Saisie>(() => ({ ...SAISIE_VIDE, ...lireBrouillon<Partial<Saisie>>(cle) }));
+  useEffect(() => { ecrireBrouillon(cle, saisie, saisieVide); }, [cle, saisie]);
+  const { question, titre, description, taille, tags } = saisie;
+  const changer = (champs: Partial<Saisie>) => setSaisie((s) => ({ ...s, ...champs }));
   const [refusEnregistrement, setRefusEnregistrement] = useState<unknown>(null);
-  const q = useQuestion();
+  const q = useQuestion(vueId);
   const { etat, enAttente } = q;
   const reponse = etat?.statut === "fait" ? etat : null;
   const pret = reponse?.config && reponse.donnees && !reponse.refus ? reponse.config : null;
 
+  function oublier() {
+    q.clore();
+    effacerBrouillon(cle);
+  }
+
   function demander(e?: FormEvent) {
     e?.preventDefault();
     if (enAttente || question.trim().length < 3) return;
-    setTitre("");
+    changer({ titre: "" });
     setRefusEnregistrement(null);
     void q.poser(question.trim());
   }
@@ -78,6 +95,8 @@ export function AjoutWidget({ onAjouter, onFermer }: { onAjouter: (w: WidgetQues
         ...(description.trim() ? { description: description.trim() } : {}),
         ...(lireTags(tags).length ? { tags: lireTags(tags) } : {}),
       });
+      oublier();
+      onFermer();
     } catch (err) {
       setRefusEnregistrement(err);
     }
@@ -90,7 +109,7 @@ export function AjoutWidget({ onAjouter, onFermer }: { onAjouter: (w: WidgetQues
           Quelle statistique veux-tu voir ?
           <input
             value={question}
-            onChange={(e) => setQuestion(e.target.value)}
+            onChange={(e) => changer({ question: e.target.value })}
             maxLength={500}
             placeholder="Ex. : vitesse en tok/s par modèle Ollama sur 7 jours"
             className={CHAMP}
@@ -99,7 +118,7 @@ export function AjoutWidget({ onAjouter, onFermer }: { onAjouter: (w: WidgetQues
         <Bouton variante="primaire" enCours={enAttente} libelleEnCours="Question en cours…" disabled={question.trim().length < 3} onClick={() => demander()}>
           {reponse ? "Reposer la question" : "Demander"}
         </Bouton>
-        <Bouton variante="fantome" onClick={onFermer}>
+        <Bouton variante="fantome" onClick={() => { oublier(); onFermer(); }}>
           Annuler
         </Bouton>
       </form>
@@ -114,17 +133,17 @@ export function AjoutWidget({ onAjouter, onFermer }: { onAjouter: (w: WidgetQues
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <label className="flex min-w-0 flex-col gap-1 text-xs text-douce">
               Titre
-              <input className={CHAMP} value={titre || pret.title} maxLength={80} onChange={(e) => setTitre(e.target.value)} />
+              <input className={CHAMP} value={titre || pret.title} maxLength={80} onChange={(e) => changer({ titre: e.target.value })} />
             </label>
             <label className="flex min-w-0 flex-col gap-1 text-xs text-douce">
               Tags (séparés par des virgules, 5 au plus)
-              <input className={CHAMP} value={tags} maxLength={130} placeholder="Ex. : local, vitesse" onChange={(e) => setTags(e.target.value)} />
+              <input className={CHAMP} value={tags} maxLength={130} placeholder="Ex. : local, vitesse" onChange={(e) => changer({ tags: e.target.value })} />
             </label>
             <label className="flex min-w-0 flex-col gap-1 text-xs text-douce sm:col-span-2">
               Description (facultative)
-              <textarea className={`${CHAMP} h-16 py-1 md:h-14`} value={description} maxLength={300} onChange={(e) => setDescription(e.target.value)} />
+              <textarea className={`${CHAMP} h-16 py-1 md:h-14`} value={description} maxLength={300} onChange={(e) => changer({ description: e.target.value })} />
             </label>
-            <ChoixTaille valeur={taille} onChange={setTaille} />
+            <ChoixTaille valeur={taille} onChange={(t) => changer({ taille: t })} />
           </div>
           {refusEnregistrement !== null && (
             <p role="alert" className="rounded-md border border-danger bg-danger-fond px-3 py-2 text-[13px] text-encre">
