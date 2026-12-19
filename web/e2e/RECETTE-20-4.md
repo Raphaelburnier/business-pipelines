@@ -1,4 +1,4 @@
-# Vérification du profil navigateur — 18 décembre 2026
+# Vérification du profil navigateur — 18 et 19 décembre 2026
 
 Le profil du cockpit exécute les parcours navigateur dans le véritable `verify-project`, sans modification du moteur ni de ses droits. Le cas sain passe et la régression volontaire est refusée. La recette du pipeline installé après livraison humaine reste nécessaire avant clôture de 20.4.
 
@@ -16,8 +16,11 @@ Le profil du cockpit exécute les parcours navigateur dans le véritable `verify
 | --- | --- | --- | --- | --- | --- |
 | Sain | 4 codes 0 | code 0 ; 125 tests verts | 10 tests verts | 6 tests verts | `PASS`, preuve acceptée |
 | Régression de raccordement | 4 codes 0 | code 0 ; 125 tests verts | 10 tests verts | 6 tests rouges, code 1 | `FAIL`, publication refusée |
+| Code sain, après reprise le 19 décembre | 4 codes 0 | code 0 ; 125 tests verts | 10 tests verts | 6 tests verts | `PASS`, preuve acceptée |
 
 Source du passage rouge : `fa0a9d4bd4496629cf2cef339cbc6d68ea4697da`, profil SHA-256 identique au passage sain. Les deux formats échouent après leur relance autorisée ; le parcours principal constate l’absence du POST attendu.
+
+Le second passage sain porte sur `ea10a6f6c7848cad52d12f5aa1bed0c3e3bb9301`, après intégration du `main` actualisé. Son profil est identique aux deux passages précédents.
 
 Le cas de régression active le défaut `raccordement` déjà fourni par les parcours 20.2 dans une copie Git séparée : la valeur par défaut de `MUTATION_SERVEUR` devient `raccordement` dans la config de test. Le profil de vérification reste identique. Le front relit les tâches au lieu d'envoyer `POST /api/taches/priorites`.
 
@@ -51,4 +54,4 @@ Pour le passage rouge, activer la mutation dans une autre copie, committer ce ch
 
 ## Recette opérateur restante
 
-Après livraison demandée depuis le cockpit, relever les versions réellement installées du cockpit et du worker. Lancer le pipeline du cockpit sur un cas synthétique et retrouver les quatre préparations et quatre vérifications dans `verification.finished`. Confirmer le refus du cas de raccordement cassé, puis le succès du code rétabli. Rattacher ces preuves au suivi 20.4 avant de la passer à `fait`.
+Après livraison demandée depuis le cockpit, relever les versions réellement installées du cockpit et du worker. Lancer le pipeline du cockpit sur un cas synthétique et retrouver les quatre préparations et quatre vérifications dans `verification.finished`. Confirmer le refus du cas de raccordement cassé, puis le succès du code rétabli. Rattacher les preuves de vérification et de recette au même commit effectivement installé avant de passer 20.4 à `fait`, afin de ne pas clôturer sur une version seulement préparée.
