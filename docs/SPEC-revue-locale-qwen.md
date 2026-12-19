@@ -139,7 +139,8 @@ un constat et un risque medium, high ou critical, comme dans le notebook.
 
 Le bail est vérifié sur le serveur, avec comparaison atomique de l'état en cours.
 Un retour tardif ou sur un ancien bail est refusé. Un second retour identique
-ne remplace jamais un résultat déjà accepté. Échéance du travail : 240 secondes,
+ne remplace jamais un résultat déjà accepté. Échéances bornées par phase : 240 secondes au plus en file, puis 240 secondes
+à compter de la prise en charge,
 délai HTTP Ollama : 180 secondes, une seule tentative automatique. Un travail
 expiré n'est pas réattribué automatiquement : un timeout HTTP peut laisser le
 calcul Ollama actif. Un verrou PC limite les revues locales à une simultanément.

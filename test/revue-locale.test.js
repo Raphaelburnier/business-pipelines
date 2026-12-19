@@ -335,12 +335,76 @@ test("authentification du pont avant lecture du corps ; erreurs brutes masquées
   );
 });
 
-test("désactivation : même un pont authentifié ne prend pas une revue en file", async t => {
-  const {base}=fixture(t);
+test("désactivation : même un pont authentifié ne prend pas une revue en file", async (t) => {
+  const { base } = fixture(t);
   conseiller.demanderRevue(base, CHARGE);
   let status;
-  const route=creerRouteur({base,jetonSha256:crypto.createHash('sha256').update('jeton-synthetique').digest('hex'),json:(_r,c)=>{status=c;},corpsAgent:async()=>({genres:['revue-code']})});
-  await route({method:'POST',headers:{authorization:'Bearer jeton-synthetique'}},{writeHead:c=>{status=c;},end:()=>{}},'/api/conseiller/travail',{});
-  assert.equal(status,204);
-  assert.equal(conseiller.prendre(base,{genres:['revue-code']}).genre,'revue-code');
+  const route = creerRouteur({
+    base,
+    jetonSha256: crypto
+      .createHash("sha256")
+      .update("jeton-synthetique")
+      .digest("hex"),
+    json: (_r, c) => {
+      status = c;
+    },
+    corpsAgent: async () => ({ genres: ["revue-code"] }),
+  });
+  await route(
+    { method: "POST", headers: { authorization: "Bearer jeton-synthetique" } },
+    {
+      writeHead: (c) => {
+        status = c;
+      },
+      end: () => {},
+    },
+    "/api/conseiller/travail",
+    {},
+  );
+  assert.equal(status, 204);
+  assert.equal(
+    conseiller.prendre(base, { genres: ["revue-code"] }).genre,
+    "revue-code",
+  );
+});
+
+test("une prise tardive conserve le délai de calcul et accepte le résultat valide", (t) => {
+  const { base } = fixture(t);
+  const debut = 1000000;
+  const { id } = conseiller.demanderRevue(base, CHARGE, debut);
+  const travail = conseiller.prendre(base, {
+    genres: ["revue-code"],
+    maintenant: debut + 90000,
+  });
+  assert.equal(
+    conseiller.lireRevue(base, id, debut + 250000).statut,
+    "en_cours",
+  );
+  assert.deepEqual(
+    conseiller.rendre(
+      base,
+      id,
+      { bail: travail.bail, resultat: resultat() },
+      { maintenant: debut + 310000 },
+    ),
+    { statut: "fait" },
+  );
+  assert.equal(
+    conseiller.lireRevue(base, id, debut + 310001).resultat.review.verdict,
+    "APPROVE",
+  );
+});
+
+test("une revue jamais prise expire toujours après quatre minutes de file", (t) => {
+  const { base } = fixture(t);
+  const debut = 1000000;
+  const { id } = conseiller.demanderRevue(base, CHARGE, debut);
+  assert.equal(
+    conseiller.prendre(base, {
+      genres: ["revue-code"],
+      maintenant: debut + 240000,
+    }),
+    null,
+  );
+  assert.equal(conseiller.lireRevue(base, id, debut + 240000).statut, "expire");
 });

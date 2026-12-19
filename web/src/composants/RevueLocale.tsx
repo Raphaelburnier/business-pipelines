@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSource } from "../donnees/contexte";
+import { ErreurApi } from "../donnees/erreurs";
 import type {
   EtatRevueLocale,
   RevueLocale as Travail,
@@ -28,32 +29,63 @@ export function RevueLocale({
   const cle = `revue-locale:${source.nom}:${depot}:${numero}`;
 
   useEffect(() => {
-    setEtat(null); setTravail(null); setErreur(null);
-    try { const lu = Number(localStorage.getItem(cle)); setId(Number.isSafeInteger(lu) && lu > 0 ? lu : null); }
-    catch { setId(null); }
+    setEtat(null);
+    setTravail(null);
+    setErreur(null);
+    try {
+      const lu = Number(localStorage.getItem(cle));
+      setId(Number.isSafeInteger(lu) && lu > 0 ? lu : null);
+    } catch {
+      setId(null);
+    }
   }, [cle]);
 
   useEffect(() => {
     let arrete = false;
     let minuterie: ReturnType<typeof setTimeout>;
     async function relever() {
-      try {
-        const e = await source.etatRevueLocale?.();
-        const t =
-          id && source.revueLocale
-            ? await source.revueLocale(id)
-            : null;
-        if (!arrete) {
-          setEtat(e ?? null);
-          setTravail(t);
-          setErreur(null);
+      // L'historique peut disparaître sans rendre le PC indisponible. Une lecture
+      // en échec ne doit donc ni masquer la capacité ni bloquer un nouveau départ.
+      const [capacite, historique] = await Promise.allSettled([
+        Promise.resolve()
+          .then(() => source.etatRevueLocale?.())
+          .then(
+            (e) => {
+              if (!arrete) setEtat(e ?? null);
+              return e;
+            },
+            (error) => {
+              if (!arrete) setEtat(null);
+              throw error;
+            },
+          ),
+        Promise.resolve().then(() =>
+          id && source.revueLocale ? source.revueLocale(id) : null,
+        ),
+      ]);
+      if (arrete) return;
+      let message =
+        capacite.status === "rejected"
+          ? "État du PC indisponible. Réessai automatique dans quelques secondes."
+          : null;
+      if (historique.status === "fulfilled") {
+        setTravail(historique.value);
+      } else if (
+        historique.reason instanceof ErreurApi &&
+        historique.reason.code === 404
+      ) {
+        setId(null);
+        setTravail(null);
+        try {
+          localStorage.removeItem(cle);
+        } catch {
+          /* L'état en mémoire suffit à débloquer le bouton. */
         }
-      } catch {
-        if (!arrete)
-          setErreur(
-            "Revue locale indisponible. Réessai automatique dans quelques secondes.",
-          );
+      } else {
+        message ??=
+          "Résultat de la revue temporairement indisponible. Réessai automatique dans quelques secondes.";
       }
+      setErreur(message);
       if (!arrete) minuterie = setTimeout(relever, id ? 3000 : 15000);
     }
     void relever();

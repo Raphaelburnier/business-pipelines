@@ -167,7 +167,14 @@ function vaultPourChat(base) {
 }
 
 function expirerRevues(db, maintenant) {
-  db.prepare("UPDATE travaux SET statut = 'expire', fini_le = ?, bail = NULL, erreur = 'Revue locale expirée ; relance manuelle requise.' WHERE genre = 'revue-code' AND statut IN ('a_faire', 'en_cours') AND cree_le <= ?").run(iso(maintenant), iso(maintenant - revueLocale.MAX_MS));
+  // L'attente a sa propre borne ; une prise tardive garde les 220 s du client PC
+  // et sa marge de retour. Les anciennes lignes sans pris_le restent bornées.
+  db.prepare(`UPDATE travaux SET statut = 'expire', fini_le = ?, bail = NULL,
+    erreur = 'Revue locale expirée ; relance manuelle requise.'
+    WHERE genre = 'revue-code' AND (
+      (statut = 'a_faire' AND cree_le <= ?) OR
+      (statut = 'en_cours' AND COALESCE(pris_le, cree_le) <= ?)
+    )`).run(iso(maintenant), iso(maintenant - revueLocale.MAX_MS), iso(maintenant - revueLocale.MAX_MS));
 }
 
 function expirerGraphiques(db, maintenant) {
