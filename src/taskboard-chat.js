@@ -1,9 +1,10 @@
-// Le TaskBoard vu par « Demander » : la feuille livrée avec cette version du cockpit, celle
-// que lit aussi l'écran. Lecture seule, sans réseau ni PC. Le chat la préfère aux notes du
-// vault pour dire où en est un travail : une note garde le statut du jour où elle fut écrite.
+// Le TaskBoard vu par « Demander ». Les étapes ouvertes viennent des notes de tâche du vault
+// Agentic OS, telles que le Planning les affiche ; les défauts et les étapes faites avant la
+// conversion viennent de la feuille livrée avec cette version. Lecture seule, sans réseau ni PC.
 const fs = require("fs");
 const path = require("path");
 const { assemblerFeuille, LIBELLES_PHASE } = require("./cadrage-lots.mjs");
+const { avecNotes } = require("./taskboard-vault");
 
 const STATUTS = { "a-faire": "pas commencé", "en-cours": "en cours", fait: "terminé" };
 const DETAIL_MAX = 900;
@@ -39,6 +40,7 @@ function fiche({ type, lot, x }) {
   return {
     type,
     id: x.id,
+    ...(x.tache ? { tache: x.tache, noteRecueLe: x.recuLe } : {}),
     ...(lot ? { lot: `${lot.id} · ${lot.titre}` } : { severite: x.severite }),
     titre: x.titre,
     statut: STATUTS[x.statut] || x.statut,
@@ -54,7 +56,7 @@ function fiche({ type, lot, x }) {
 const compte = (/** @type {number} */ total, /** @type {number} */ max) => ({ total, ...(total > max ? { tronque: `seuls les ${max} premiers résultats sur ${total} sont rendus` } : {}) });
 
 /** Une ligne de liste : assez pour répondre « lesquels », l'id sert à demander le détail. */
-const ligne = (/** @type {any} */ x) => ({ id: x.id, titre: x.titre, statut: STATUTS[x.statut] || x.statut, phase: LIBELLES_PHASE[x.suivi?.phase] || null, resteAFaire: x.suivi?.attente ? couper(x.suivi.attente, 200) : null });
+const ligne = (/** @type {any} */ x) => ({ id: x.id, ...(x.tache ? { tache: x.tache } : {}), titre: x.titre, statut: STATUTS[x.statut] || x.statut, phase: LIBELLES_PHASE[x.suivi?.phase] || null, resteAFaire: x.suivi?.attente ? couper(x.suivi.attente, 200) : null });
 
 function bilanLot(/** @type {any} */ lot) {
   const compte = (/** @type {string} */ s) => lot.etapes.filter((/** @type {any} */ e) => e.statut === s).length;
@@ -62,21 +64,51 @@ function bilanLot(/** @type {any} */ lot) {
 }
 
 /**
- * Quatre lectures : un numéro (étape, défaut ou lot entier), des mots, un filtre seul (la
- * liste entière, sans détail), ou rien (le bilan de chaque lot). `version` est ce qui est livré : le statut vaut pour elle, pas pour `main`.
- * @param {{ id?: string|null, recherche?: string|null, statut?: "a-faire"|"en-cours"|"fait"|null, phase?: string|null, limite?: number }} demande
- * @param {{ feuille?: any, version?: { commit: string|null, construiteLe: string|null } }} [options]
+ * La feuille à jour des notes. Sans note lisible, la feuille seule, avec un avertissement : ses
+ * statuts d'étapes sont figés depuis la conversion et ne doivent pas passer pour actuels.
+ * @param {any} feuille
+ * @param {(() => any[])|null} lireTaches
  */
-function lireTaskboard({ id = null, recherche = null, statut = null, phase = null, limite = 5 }, { feuille = chargerFeuille(), version = versionLivree() } = {}) {
-  const source = { source: "TaskBoard livré avec le cockpit", ...version };
+function aJour(feuille, lireTaches) {
+  let taches = [];
+  let motif = "aucune note de tâche reçue du vault";
+  try {
+    taches = lireTaches ? lireTaches() : [];
+  } catch (err) {
+    motif = `notes de tâche illisibles : ${err instanceof Error ? err.message : String(err)}`;
+  }
+  if (!taches.length) {
+    return { feuille, source: { source: "TaskBoard livré avec le cockpit", avertissement: `${motif} ; le statut des étapes ouvertes est celui de la version livrée, il peut être périmé` } };
+  }
+  const { feuille: fusionnee, sansNote } = avecNotes(feuille, taches);
+  return {
+    feuille: fusionnee,
+    source: {
+      source: "Étapes portant un champ « tache » : notes du vault, comme dans le Planning. Défauts et autres étapes : TaskBoard livré avec le cockpit.",
+      derniereNoteRecueLe: taches.reduce((m, t) => (t.recuLe > m ? t.recuLe : m), ""),
+      ...(sansNote.length ? { etapesSansNote: sansNote } : {}),
+    },
+  };
+}
+
+/**
+ * Quatre lectures : un numéro (étape, défaut ou lot entier), des mots, un filtre seul (la
+ * liste entière, sans détail), ou rien (le bilan de chaque lot). `version` est ce qui est
+ * livré : elle date les défauts et l'historique, pas les étapes suivies dans une note.
+ * @param {{ id?: string|null, recherche?: string|null, statut?: "a-faire"|"en-cours"|"fait"|null, phase?: string|null, limite?: number }} demande
+ * @param {{ feuille?: any, taches?: (() => any[])|null, version?: { commit: string|null, construiteLe: string|null } }} [options]
+ */
+function lireTaskboard({ id = null, recherche = null, statut = null, phase = null, limite = 5 }, { feuille: livree = chargerFeuille(), taches = null, version = versionLivree() } = {}) {
+  const { feuille, source: origine } = aJour(livree, taches);
+  const source = { ...origine, ...version };
   const garde = (/** @type {any} */ x) => (!statut || x.statut === statut) && (!phase || x.suivi?.phase === phase);
   const entrees = [
     ...feuille.lots.flatMap((/** @type {any} */ lot) => lot.etapes.map((/** @type {any} */ x) => ({ type: "étape", lot, x }))),
     ...feuille.defauts.map((/** @type {any} */ x) => ({ type: "défaut", lot: null, x })),
   ];
   if (id) {
-    const voulu = normaliser(id).replace(/^(lot|etape|defaut)\s+/, "").trim();
-    const exacte = entrees.find((e) => normaliser(e.x.id) === voulu);
+    const voulu = normaliser(id).replace(/^(lot|etape|defaut|tache)\s+/, "").trim();
+    const exacte = entrees.find((e) => normaliser(e.x.id) === voulu || normaliser(e.x.tache) === voulu);
     if (exacte) return { ...source, resultats: [fiche(exacte)] };
     const lot = feuille.lots.find((/** @type {any} */ l) => l.id === voulu);
     if (!lot) return { ...source, resultats: [], message: `aucun lot, étape ni défaut « ${id} » dans cette version` };

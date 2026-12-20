@@ -22,6 +22,7 @@ const catalogueModeles = require("./modeles");
 const plansMissions = require("./api-plans-missions");
 const planificateur = require("./planificateur");
 const taskboardChat = require("./taskboard-chat");
+const tachesVault = require("./taches-vault");
 
 const RACINE = path.resolve(__dirname, "..");
 
@@ -63,8 +64,9 @@ function sources(store, { env = process.env } = {}) {
     // L'index que l'agent du PC tient à jour sur le NAS (src/vault-index.js) : sans cette
     // base, le chat n'a pas d'outil vault.
     vault: fs.existsSync(c.conseiller) ? conseiller.vaultPourChat(c.conseiller) : null,
-    // L'avancement vient de la feuille livrée, pas des notes du vault, qui gardent un statut daté.
-    taskboard: (demande) => taskboardChat.lireTaskboard(demande),
+    // Les étapes ouvertes viennent des notes de tâche reçues du PC (src/taches-vault.js), les
+    // mêmes que le Planning ; le reste, de la feuille livrée.
+    taskboard: (demande) => taskboardChat.lireTaskboard(demande, { taches: () => (fs.existsSync(c.conseiller) ? tachesVault.lister(c.conseiller) : []) }),
     agents: () => {
       const vue = equipe.etat({ roster: roster(), affectations: affectations(), store, projets: projets().map((f) => f.id) });
       return {
