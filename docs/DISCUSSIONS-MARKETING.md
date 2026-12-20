@@ -15,6 +15,12 @@ permettent d'y accéder. Le projet n'a pas besoin d'une fiche séparée nommée 
    projet et ouvre le formulaire Missions. Relire l'équipe dev, les critères et la spec,
    puis lancer par le chemin habituel.
 
+Depuis un run rattaché à un projet, « Discuter avec l'équipe » prépare ce même formulaire.
+Depuis une étape portant un membre, « Discuter avec <nom> » ne prépare que ce membre. Le
+serveur relit le contrat du run et les options actuelles : un membre retiré est signalé mais
+jamais coché. Cette préparation ne crée ni fil ni commande ; seul « Ouvrir la discussion »
+confirme l'envoi. Un brouillon local existant est conservé.
+
 La préparation du brouillon ne lance aucun code. Le formulaire accepte les modifications
 de spec ; le serveur conserve sa source, la proposition originale et les directives du
 tour pour retracer ce passage. Aucun rôle de test ou de revue n'est supprimé.
@@ -50,6 +56,7 @@ contrôle d'origine et le JSON borné du serveur.
 | Route | Fonction |
 |---|---|
 | GET `/api/equipes/marketing/options?projet=<id>` | Projet, membres compatibles, modèles par défaut et empreinte |
+| GET `/api/equipes/marketing/contexte-run?run=<id>&noeud=<id>` | Préparation en lecture seule depuis un run ou une étape |
 | GET `/api/equipes/marketing?projet=<id>` | Fils du projet |
 | POST `/api/equipes/marketing` | Objectif, participants, premier message, `requestId` et configuration |
 | GET `/api/equipes/marketing/<fil>` | Messages, réponses, états des tours et brouillons |

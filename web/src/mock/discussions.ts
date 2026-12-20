@@ -1,7 +1,7 @@
 // Réponses simulées, visibles seulement quand la source du cockpit est « maquette ».
-import type { BrouillonEquipe, FilEquipe, OptionsDiscussion } from "../donnees/discussions";
+import type { BrouillonEquipe, ContexteRunDiscussion, FilEquipe, OptionsDiscussion } from "../donnees/discussions";
 import type { Source } from "../donnees/source";
-type Methodes = Pick<Source, "optionsDiscussion" | "filsEquipe" | "filEquipe" | "ouvrirDiscussion" | "envoyerEquipe" | "preparerBrouillonEquipe" | "brouillonEquipe">;
+type Methodes = Pick<Source, "optionsDiscussion" | "contexteRunDiscussion" | "filsEquipe" | "filEquipe" | "ouvrirDiscussion" | "envoyerEquipe" | "preparerBrouillonEquipe" | "brouillonEquipe">;
 
 export function discussionsMaquette(): Methodes {
   const fils = new Map<string, FilEquipe>();
@@ -23,6 +23,11 @@ export function discussionsMaquette(): Methodes {
   }
   return {
     optionsDiscussion: async (projectId) => ({ projectId, nom: projectId, configuration: "0".repeat(64), membres }),
+    contexteRunDiscussion: async (runId, noeud): Promise<ContexteRunDiscussion> => {
+      if (runId === "sans-projet") throw new Error("Ce run n'est rattaché à aucun projet.");
+      const selection = noeud ? membres.filter((m) => m.membre === "camille").map((m) => ({ membre: m.membre, llm: m.llm })) : membres.map((m) => ({ membre: m.membre, llm: m.llm }));
+      return { run: { id: runId, projet: "marketing", pipeline: "marketing@1", statut: "running", noeud: noeud ?? null }, options: { projectId: "marketing", nom: "marketing", configuration: "0".repeat(64), membres }, participants: selection, absents: runId === "membre-absent" ? [{ membre: "absent", nom: "Membre retiré" }] : [], objectif: `Discuter du run ${runId}`, contenu: `Run ${runId} · pipeline marketing@1 · statut running.${noeud ? `\nÉtape : ${noeud}.` : ""}` };
+    },
     filsEquipe: async (projectId) => [...fils.values()].filter((f) => !projectId || f.projectId === projectId).map(({ tours: _t, brouillons: _b, ...f }) => structuredClone(f)),
     filEquipe: async (id) => lire(id),
     ouvrirDiscussion: async (d) => {

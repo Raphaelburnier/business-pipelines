@@ -6,6 +6,7 @@ import { Erreur, Titre } from "../ui";
 import { EtatErreur, Squelette } from "../composants/Etats";
 import { lireErreur } from "../donnees/erreurs";
 import { ModeleMission } from "./Missions";
+import { appliquerContexteRun, lireContexteRun, oublierContexteRun } from "../donnees/discussion-run";
 
 const champ = "w-full rounded-lg border border-trait bg-carte px-3 py-2 text-sm";
 const bouton = "rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-sur-accent disabled:opacity-50";
@@ -55,6 +56,8 @@ function Ouvrir({ projectId, aller, surEnvoi }: { projectId: string; aller: (hre
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [lecture, setLecture] = useState(0);
+  const [absents, setAbsents] = useState<{ membre: string; nom: string }[]>([]);
+  const [brouillonConserve, setBrouillonConserve] = useState(false);
   const catalogue = useCharge((s) => s.modeles(), []);
   const [idPour] = useEnvoiUnique();
   useEffect(() => {
@@ -63,7 +66,12 @@ function Ouvrir({ projectId, aller, surEnvoi }: { projectId: string; aller: (hre
     source.optionsDiscussion(projectId).then((o) => {
       if (annule) return;
       setOptions(o);
-      setParticipants(o.membres.slice(0, 6).map((m) => ({ membre: m.membre, llm: m.llm })));
+      const contexte = lireContexteRun();
+      if (contexte?.run.projet === projectId) {
+        const applique = appliquerContexteRun(contexte, { objectif, contenu });
+        setParticipants(applique.participants); setAbsents(applique.absents); setObjectif(applique.objectif); setContenu(applique.contenu); setBrouillonConserve(applique.brouillonConserve);
+        oublierContexteRun();
+      } else setParticipants(o.membres.slice(0, 6).map((m) => ({ membre: m.membre, llm: m.llm })));
       setErreur(null);
     }).catch((err: unknown) => { if (!annule) setErreur(lireErreur(err).message); });
     return () => { annule = true; };
@@ -104,6 +112,8 @@ function Ouvrir({ projectId, aller, surEnvoi }: { projectId: string; aller: (hre
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={type === "directive"} onChange={(e) => setType(e.target.checked ? "directive" : "message")} />Conserver ce message comme directive pour les prochains tours</label>
     </fieldset>
     <p className="text-sm text-douce">Chaque participant choisi répondra depuis son rôle. Les modèles et l'objectif sont conservés pour ce fil.</p>
+    {!!absents.length && <p role="status" className="text-sm text-alerte">Non sélectionné(s), plus admissible(s) : {absents.map((m) => m.nom).join(", ")}.</p>}
+    {brouillonConserve && <p role="status" className="text-sm text-douce">Le brouillon déjà saisi a été conservé.</p>}
     {erreur && <Erreur>{erreur}</Erreur>}
     <button className={bouton} disabled={envoi || !participants.length} type="submit">{envoi ? "Envoi en cours…" : "Ouvrir la discussion"}</button>
   </form>;
