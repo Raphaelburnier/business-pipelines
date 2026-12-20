@@ -98,7 +98,7 @@ export const DATE_AUDIT = "2026-10-17";
 export const PRIORITES = [
   {
     titre: "Confiner le PC et réduire le travail en cours",
-    detail: "Revue du 16 novembre : bac à sable du PC (18.4), plafond de trois étapes en développement (18.11) et durcissement des services du compose (18.13) sont faits. Restent des recettes sur la version installée : proxy de sortie du runner (18.12) et sortie garantie avant le plafond (18.26, sur un vrai run Claude).",
+    detail: "Revue du 16 novembre : bac à sable du PC (18.4), plafond de trois étapes en développement (18.11), durcissement des services du compose (18.13) et proxy de sortie du runner (18.12) sont faits. Reste la recette de la sortie garantie avant le plafond (18.26, sur un vrai run Claude).",
     lots: ["18"],
   },
   {
