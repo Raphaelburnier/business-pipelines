@@ -56,6 +56,39 @@ export function pastille(t: Pick<TacheVault, "statut" | "phase">): Pastille {
   return { teinte: "gris", libelle: "Pas commencé" };
 }
 
+export interface LotTaches {
+  cle: string;
+  libelle: string;
+  total: number;
+  ouvertes: number;
+}
+
+export const SANS_LOT = "sans-lot";
+
+/** Le lot d'une tâche, lu dans le numéro d'étape en tête du titre (« 18.12 · … » : lot 18). */
+export function lotDe(t: Pick<TacheVault, "titre">): string {
+  return /^(\d+)\.\d+\S* · /.exec(t.titre)?.[1] ?? SANS_LOT;
+}
+
+/** Les lots présents, par numéro, les tâches sans lot en dernier. Le nom vient du corps des notes. */
+export function lotsDe(taches: readonly TacheVault[]): LotTaches[] {
+  const lots = new Map<string, { nom: string | null; total: number; ouvertes: number }>();
+  for (const t of taches) {
+    const cle = lotDe(t);
+    const lot = lots.get(cle) ?? { nom: null, total: 0, ouvertes: 0 };
+    const annonce = /^Lot (\d+), (.+?)\.(?:\s|$)/m.exec(t.objectif);
+    if (!lot.nom && annonce?.[1] === cle) lot.nom = annonce[2] ?? null;
+    lot.total += 1;
+    if (t.statut !== "fait") lot.ouvertes += 1;
+    lots.set(cle, lot);
+  }
+  return [...lots]
+    .sort(([a], [b]) => Number(a === SANS_LOT) - Number(b === SANS_LOT) || Number(a) - Number(b))
+    .map(([cle, { nom, total, ouvertes }]) => ({
+      cle, total, ouvertes, libelle: cle === SANS_LOT ? "Sans lot" : `Lot ${cle}${nom ? ` · ${nom}` : ""}`,
+    }));
+}
+
 /** Déplace l'élément `de` à la position `vers` ; rend une nouvelle liste. */
 export function deplacer<T>(liste: readonly T[], de: number, vers: number): T[] {
   if (de === vers || de < 0 || vers < 0 || de >= liste.length || vers >= liste.length) return [...liste];
