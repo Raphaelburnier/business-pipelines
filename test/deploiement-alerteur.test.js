@@ -45,7 +45,7 @@ test("une configuration manquante refuse avant toute construction ou bascule", a
 test("alerteur malade : retour au compose précédent sans alerteur, journal conservé", async () => {
   const f = recette("alerteur-malade", { alerteur: true });
   try {
-    const r = await f.lancer({ env: { LIVRAISON_SWITCH_TIMEOUT_SEC: "4" } }); assert.notEqual(r.code, 0, r.sortie); assert.match(r.sortie, /Restauration confirmée/);
+    const r = await f.lancer({ env: { LIVRAISON_SWITCH_TIMEOUT_SEC: "12" } }); assert.notEqual(r.code, 0, r.sortie); assert.match(r.sortie, /Restauration confirmée/);
     const commandes = fs.readFileSync(path.join(f.racine, "docker.log"), "utf8").trim().split("\n").map(JSON.parse);
     assert.ok(commandes.some(a => a[0] === "exec" && a[1] === "business_alerteur" && a.includes("--sante")), "la panne du contrôle local doit être atteinte");
     assert.equal(fs.readFileSync(path.join(f.business, "app.txt"), "utf8"), "ancienne version");

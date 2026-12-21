@@ -55,3 +55,11 @@ Pour le passage rouge, activer la mutation dans une autre copie, committer ce ch
 ## Recette opérateur restante
 
 Après livraison demandée depuis le cockpit, relever les versions réellement installées du cockpit et du worker. Lancer le pipeline du cockpit sur un cas synthétique et retrouver les quatre préparations et quatre vérifications dans `verification.finished`. Confirmer le refus du cas de raccordement cassé, puis le succès du code rétabli. Rattacher les preuves de vérification et de recette au même commit effectivement installé avant de passer 20.4 à `fait`, afin de ne pas clôturer sur une version seulement préparée.
+
+## Point du 20 décembre : fusion et version servie
+
+La [PR #403](https://github.com/Raphaelburnier/business-pipelines/pull/403) est fusionnée en `25b5c94c87d34b856d317d07fa40bd727a137fd4`, après la [CI complète](https://github.com/Raphaelburnier/business-pipelines/actions/runs/50484196835) et la [revue approuvée](https://github.com/Raphaelburnier/business-pipelines/actions/runs/50484194313) de la tête `bb38f1b1416cb9caa00dc7ce8015485feb430232`.
+
+La lecture de santé du cockpit confirme la version servie `8a8614e3501dfb0d6d6c4aff71661e8ececf64f4`, qui contient cette fusion, avec le même profil de vérification. La plateforme répond `sain`. Cette livraison a été effectuée hors de la préparation de 20.4.
+
+La phase devient `recette-attendue`. Il reste à relever la version du worker et à recetter le parcours du pipeline installé décrit ci-dessus. Les passages du handler local et la CI sont déjà documentés ; la preuve opérateur du pipeline doit encore être rattachée au suivi avant clôture.
