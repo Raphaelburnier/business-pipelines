@@ -141,6 +141,18 @@ class ClientTest(unittest.TestCase):
             for name in client.TOKENIZER_HASHES: (Path(folder)/name).write_text('{}')
             self.assertFalse(client.tokenizer_ready(folder))
 
+    def test_decoder_avoids_large_repetitions_but_validation_keeps_length_limits(self):
+        original = copy.deepcopy(client.REVIEW_SCHEMA)
+        def oversized(endpoint, body=None, **kwargs):
+            self.assertNotIn('maxLength', json.dumps(body['format']))
+            self.assertEqual(body['format']['additionalProperties'], False)
+            self.assertIn('maxLength', body['messages'][0]['content'])
+            return {**self.transport(endpoint), 'message': {
+                'content': json.dumps({**GOOD, 'summary': 'x' * 1201})}}
+        with self.assertRaises(ValueError):
+            client.infer(self.payload(), Tokenizer(), oversized)
+        self.assertEqual(client.REVIEW_SCHEMA, original)
+
     def test_non_lf_sources_cannot_shift_git_line_numbers(self):
         for separator in ['\r\n', '\r', '\v', '\f', '\x85', '\u2028', '\u2029']:
             with self.subTest(separator=repr(separator)), self.assertRaises(ValueError):
