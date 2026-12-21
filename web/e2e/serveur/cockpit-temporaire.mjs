@@ -59,6 +59,11 @@ function preparerFixture() {
   ecrire("livraison.json", { autorises: [IDENTITE.login] });
   for (const dossier of ["approvals", "etat", "home"]) fs.mkdirSync(path.join(ETAT, dossier), { recursive: true });
   fs.writeFileSync(path.join(ETAT, "jeton-agent"), JETON_AGENT, { mode: 0o600 });
+  ecrire("etat/pull-requests.json", { releveLe: new Date().toISOString(), depots: [{ depot: "example/project", ouvertes: [{
+    numero: 3, titre: "Corriger une valeur métier", url: "https://example.invalid/pull/3", auteur: "agent-test", branche: "codex/test", base: "main", versDefaut: true,
+    sha: "b".repeat(40), baseSha: "a".repeat(40), brouillon: false, fusionnable: true, etatFusion: "CLEAN", ci: { etat: "rouge", details: [] },
+    sensibles: [], fichiers: 1, pourquoi: "Corriger une valeur métier.", creeeLe: new Date().toISOString(),
+  }], fusionnees: [] }] });
 }
 
 // Le front servi est construit pour ce passage : la mutation de raccordement n'existe que
@@ -92,6 +97,7 @@ function demarrerCockpit(dist) {
     ORCH_EVENT_STORE: path.join(ETAT, "etat/etat.sqlite"),
     LIVRAISON_AUTORISES_FICHIER: path.join(ETAT, "livraison.json"),
     APPROVALS_DIR: path.join(ETAT, "approvals"),
+    REVUE_LOCALE_ACTIVE: "1",
     CONSEILLER_BASE: path.join(ETAT, "etat/conseiller.sqlite"),
     CONSEILLER_JETON_SHA256: crypto.createHash("sha256").update(JETON_AGENT).digest("hex"),
   };

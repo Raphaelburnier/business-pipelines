@@ -4,19 +4,19 @@ import type { TacheVault } from "../donnees/taches";
 
 const base = (id: string, priorite: number, titre: string): TacheVault => ({
   id, chemin: `Tâches/${titre}.md`, empreinte: id.replace("T-", "").padStart(64, "0"), idDansNote: true, titre,
-  objectif: `Objectif de ${titre.toLowerCase()}.`, projet: "business-pipelines", priorite, depend: [], fichiers: [],
+  objectif: `Objectif de ${titre.toLowerCase()}.${/^\d+\./.test(titre) ? `\n\n## Lot\n\nLot ${titre.split(".")[0]}, Lot fictif au nom assez long pour déborder sur un petit écran. But.` : ""}`, projet: "business-pipelines", priorite, depend: [], fichiers: [],
   criteres: ["Les tests passent"], recette: true, statut: "a-faire", phase: null, run: null, pr: null, anomalies: [],
   horsCockpit: false, ecritureEnAttente: false, recuLe: "2026-12-14T10:00:00.000Z", lancement: null,
 });
 
 function tachesInitiales(): TacheVault[] {
   return [
-    base("T-0001", 10, "Page Planning branchée sur le vault"),
-    { ...base("T-0002", 20, "Flux SSE des tâches"), statut: "en-cours", phase: "developpement", run: "run-maquette-1",
+    base("T-0001", 10, "1.1 · Page Planning branchée sur le vault"),
+    { ...base("T-0002", 20, "2.1 · Flux SSE des tâches"), statut: "en-cours", phase: "developpement", run: "run-maquette-1",
       lancement: { actif: true, runId: "run-maquette-1", runStatut: "running", commandeStatut: "done", livraison: null } },
-    { ...base("T-0003", 30, "Relance depuis le blocage"), statut: "en-cours", phase: "fusion-attendue", run: "run-maquette-2", pr: 377 },
-    { ...base("T-0004", 40, "Synchronisation du vault"), statut: "en-cours", phase: "recette-attendue", run: "run-maquette-3", pr: 379 },
-    { ...base("T-0005", 50, "Migration de la feuille"), depend: ["T-0001"] },
+    { ...base("T-0003", 30, "1.2 · Relance depuis le blocage"), statut: "en-cours", phase: "fusion-attendue", run: "run-maquette-2", pr: 377 },
+    { ...base("T-0004", 40, "2.2 · Synchronisation du vault"), statut: "en-cours", phase: "recette-attendue", run: "run-maquette-3", pr: 379 },
+    { ...base("T-0005", 50, "1.3 · Migration de la feuille"), depend: ["T-0001"] },
     { ...base("T-0006", 60, "Règles des agents"), statut: "en-cours", phase: "bloque", run: "run-maquette-4" },
     { ...base("T-0007", 70, "Spec validée"), statut: "fait" },
   ];

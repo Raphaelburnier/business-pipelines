@@ -75,8 +75,9 @@ changements de fichiers non pris en charge donnent également un échec explicit
 
 Vérifier ensuite un changement de tête de PR : le résultat précédent porte
 « périmé ». Vérifier l'indisponibilité du PC et l'absence du modèle. Le bouton doit
-rester désactivé. Un retour vieux de plus de 240 secondes ou avec un ancien bail
-ne peut pas remplacer un résultat. Il n'existe pas de reprise automatique d'une
+rester désactivé. Une revue expire après 240 secondes sans prise en charge, ou après 240 secondes
+d'exécution à compter de sa prise. L'attente ne réduit pas les 220 secondes
+accordées au client PC. Un retour avec un bail expiré ou remplacé est refusé. Il n'existe pas de reprise automatique d'une
 revue expirée : un timeout client peut laisser Ollama finir le calcul.
 
 Pour arrêter les nouveaux départs, rétablir `REVUE_LOCALE_ACTIVE=0` sur le cockpit.

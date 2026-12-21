@@ -22,7 +22,7 @@ const AGENT = "/api/conseiller/";
  * @returns {(req: any, res: any, chemin: string, qui: any) => Promise<boolean>} vrai si la
  *   requête était pour le conseiller et qu'une réponse est partie
  */
-function creerRouteurConseiller({ base, jetonSha256, erreurConfiguration = null, json, corpsAgent }) {
+function creerRouteurConseiller({ base, jetonSha256, erreurConfiguration = null, revueLocaleActive = false, json, corpsAgent }) {
   const refus = (res, err) => {
     if (err instanceof conseiller.RefusConseiller) return json(res, err.code, { erreur: err.message });
     throw err;
@@ -44,12 +44,14 @@ function creerRouteurConseiller({ base, jetonSha256, erreurConfiguration = null,
       switch (action) {
         case "battement":
           return json(res, 200, {
-            ...conseiller.battement(base, { modele: corps.modele, version: corps.version }),
+            ...conseiller.battement(base, { modele: corps.modele, version: corps.version, revueCode: corps.revueCode }),
             taches: { ecritures: ecrituresTaches(base) },
           });
         case "travail": {
           // Un pont ancien n'envoie pas `genres` : il ne reçoit que des notes.
-          const genres = Array.isArray(corps.genres) ? corps.genres.filter((g) => conseiller.GENRES.includes(g)) : ["note"];
+          // La désactivation arrête aussi la prise des revues déjà en file, pas seulement
+          // les clics du navigateur. Notes et graphiques restent disponibles.
+          const genres = Array.isArray(corps.genres) ? corps.genres.filter((g) => conseiller.GENRES.includes(g) && (g !== "revue-code" || revueLocaleActive)) : ["note"];
           const travail = conseiller.prendre(base, { genres });
           if (!travail) {
             res.writeHead(204, { "Cache-Control": "no-store" });

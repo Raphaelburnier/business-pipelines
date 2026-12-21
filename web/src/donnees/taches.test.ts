@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deplacer, pastille, raisonNonLancable, type TacheVault } from "./taches";
+import { deplacer, lotDe, lotsDe, pastille, raisonNonLancable, type TacheVault } from "./taches";
 import { tachesMaquette } from "../mock/taches";
 
 const t = (champs: Partial<TacheVault>): TacheVault => ({
@@ -24,6 +24,31 @@ describe("deplacer", () => {
     expect(deplacer(liste, 2, 0)).toEqual(["c", "a", "b"]);
     expect(deplacer(liste, 5, 0)).toEqual(liste);
     expect(liste).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("lots", () => {
+  it("lit le lot dans le numéro d'étape, pas dans un nombre quelconque du titre", () => {
+    expect(lotDe({ titre: "18.12 · Sorties réseau" })).toBe("18");
+    expect(lotDe({ titre: "Idée libre" })).toBe("sans-lot");
+    expect(lotDe({ titre: "2.0 sans séparateur" })).toBe("sans-lot");
+  });
+  it("trie par numéro, compte les tâches ouvertes et prend le nom dans la note", () => {
+    const lots = lotsDe([
+      t({ titre: "Idée libre" }),
+      t({ titre: "10.1 · A", objectif: "But.\n\n## Lot\n\nLot 10, Run : en cours. Voir les runs." }),
+      t({ titre: "9.3 · B", objectif: "Voir Lot 10, plus tard.", statut: "fait" }),
+      t({ titre: "10.2 · C", statut: "fait" }),
+    ]);
+    expect(lots).toEqual([
+      { cle: "9", libelle: "Lot 9", total: 1, ouvertes: 0 },
+      { cle: "10", libelle: "Lot 10 · Run : en cours", total: 2, ouvertes: 1 },
+      { cle: "sans-lot", libelle: "Sans lot", total: 1, ouvertes: 1 },
+    ]);
+  });
+  it("monter dans un lot filtré place la tâche avant la précédente du même lot", () => {
+    // Liste entière : a1 b1 b2 a2. Dans le lot « a », monter a2 vise l'indice de a1.
+    expect(deplacer(["a1", "b1", "b2", "a2"], 3, 0)).toEqual(["a2", "a1", "b1", "b2"]);
   });
 });
 
