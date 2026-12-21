@@ -14,7 +14,8 @@ const ESSAIS_MAX = 3;
 // Une question de la page Analyse (22.3) attend quelqu'un devant l'écran : sans réponse en
 // trois minutes, elle expire, sans nouvel essai.
 const GRAPHIQUE_MAX_MS = 3 * 60_000;
-const GENRES = ["note", "graphique"];
+const revueLocale = require("./revue-locale");
+const GENRES = ["note", "graphique", "revue-code"];
 
 class RefusConseiller extends Error {
   constructor(code, message) {
@@ -62,6 +63,7 @@ function avec(base, travail) {
     try {
       db.exec("ALTER TABLE travaux ADD COLUMN resultat TEXT");
     } catch {}
+    try { db.exec("ALTER TABLE agent ADD COLUMN revue_code TEXT"); } catch {}
     vault.preparer(db);
     return travail(db);
   } finally {
@@ -110,12 +112,13 @@ function erreurConfiguration({ base, approvalsDir, jetonSha256 }) {
   return null;
 }
 
-function battement(base, { modele = null, version = null } = {}, maintenant = Date.now()) {
+function battement(base, { modele = null, version = null, revueCode = null } = {}, maintenant = Date.now()) {
   return avec(base, (db) => {
     db.prepare(
       `INSERT INTO agent (cle, vu_le, modele, version) VALUES ('pc', ?, ?, ?)
        ON CONFLICT(cle) DO UPDATE SET vu_le = excluded.vu_le, modele = excluded.modele, version = excluded.version`
     ).run(iso(maintenant), modele ? String(modele).slice(0, 80) : null, version ? String(version).slice(0, 40) : null);
+    db.prepare("UPDATE agent SET revue_code = ? WHERE cle = 'pc'").run(JSON.stringify(revueLocale.capacite(revueCode)));
     const inv = vault.inventaire(db);
     return { vault: { head: inv.head, synchroLe: inv.synchroLe, fichiers: inv.fichiers } };
   });
@@ -163,6 +166,17 @@ function vaultPourChat(base) {
   };
 }
 
+function expirerRevues(db, maintenant) {
+  // L'attente a sa propre borne ; une prise tardive garde les 220 s du client PC
+  // et sa marge de retour. Les anciennes lignes sans pris_le restent bornées.
+  db.prepare(`UPDATE travaux SET statut = 'expire', fini_le = ?, bail = NULL,
+    erreur = 'Revue locale expirée ; relance manuelle requise.'
+    WHERE genre = 'revue-code' AND (
+      (statut = 'a_faire' AND cree_le <= ?) OR
+      (statut = 'en_cours' AND COALESCE(pris_le, cree_le) <= ?)
+    )`).run(iso(maintenant), iso(maintenant - revueLocale.MAX_MS), iso(maintenant - revueLocale.MAX_MS));
+}
+
 function expirerGraphiques(db, maintenant) {
   db.prepare(
     `UPDATE travaux SET statut = 'expire', fini_le = ?, bail = NULL, erreur = 'PC injoignable : aucune réponse en 3 minutes'
@@ -180,16 +194,19 @@ function prendre(base, { genres = ["note"], maintenant = Date.now() } = {}) {
   return avec(base, (db) => {
     db.exec("BEGIN IMMEDIATE");
     try {
-      db.prepare("UPDATE travaux SET statut = 'abandonne', fini_le = ?, bail = NULL WHERE genre NOT IN ('note', 'graphique') AND statut IN ('a_faire', 'en_cours')").run(iso(maintenant));
+      db.prepare("UPDATE travaux SET statut = 'abandonne', fini_le = ?, bail = NULL WHERE genre NOT IN ('note', 'graphique', 'revue-code') AND statut IN ('a_faire', 'en_cours')").run(iso(maintenant));
       db.prepare("UPDATE travaux SET statut = 'a_faire', pris_le = NULL, bail = NULL WHERE genre = 'note' AND statut = 'en_cours' AND pris_le < ?").run(iso(maintenant - PRIS_MAX_MS));
       expirerGraphiques(db, maintenant);
+      expirerRevues(db, maintenant);
       let t = null;
       if (acceptes.includes("graphique")) t = db.prepare("SELECT * FROM travaux WHERE genre = 'graphique' AND statut = 'a_faire' ORDER BY id LIMIT 1").get();
+      if (!t && acceptes.includes("revue-code")) t = db.prepare("SELECT * FROM travaux WHERE genre = 'revue-code' AND statut = 'a_faire' ORDER BY id LIMIT 1").get();
       if (!t && acceptes.includes("note")) t = db.prepare("SELECT * FROM travaux WHERE genre = 'note' AND statut = 'a_faire' AND essais < ? ORDER BY id LIMIT 1").get(ESSAIS_MAX);
       if (!t) { db.exec("COMMIT"); return null; }
       const bail = crypto.randomUUID();
       db.prepare("UPDATE travaux SET statut = 'en_cours', pris_le = ?, bail = ?, essais = essais + 1 WHERE id = ?").run(iso(maintenant), bail, t.id);
       db.exec("COMMIT");
+      if (t.genre === "revue-code") return { id: t.id, genre: t.genre, charge: json(t.charge, {}), bail };
       if (t.genre === "graphique") return { id: t.id, genre: "graphique", demande: json(t.charge, {}), bail };
       return { id: t.id, genre: 'note', note: json(t.charge, {}), bail };
     } catch (err) {
@@ -201,6 +218,8 @@ function prendre(base, { genres = ["note"], maintenant = Date.now() } = {}) {
 
 function rendre(base, id, corps, { maintenant = Date.now() } = {}) {
   return avec(base, (db) => {
+    const genre = db.prepare("SELECT genre FROM travaux WHERE id = ?").get(Number(id));
+    if (genre?.genre === "revue-code") return rendreRevue(db, id, corps, maintenant);
     const t = db.prepare("SELECT * FROM travaux WHERE id = ?").get(Number(id));
     if (!t) throw new RefusConseiller(404, "travail inconnu");
     if (!GENRES.includes(t.genre)) return { ignore: "conseiller retiré" };
@@ -216,6 +235,62 @@ function rendre(base, id, corps, { maintenant = Date.now() } = {}) {
     }
     db.prepare("UPDATE travaux SET statut = ?, fini_le = ?, erreur = ?, resultat = ? WHERE id = ?").run(erreur ? 'echec' : 'fait', iso(maintenant), erreur, resultat, t.id);
     return { statut: erreur ? 'echec' : 'fait' };
+  });
+}
+
+// Le bail et le résultat sont contrôlés sous verrou d'écriture, même entre processus.
+function rendreRevue(db, id, corps, maintenant) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    expirerRevues(db, maintenant);
+    const t = db.prepare("SELECT * FROM travaux WHERE id = ?").get(Number(id));
+    if (t.statut !== 'en_cours' || typeof corps?.bail !== 'string' || corps.bail !== t.bail) throw new RefusConseiller(409, "Bail ou état de revue périmé.");
+    let resultat = null;
+    let erreur = corps?.erreur ? revueLocale.erreurPublique(corps.erreur) : null;
+    if (!erreur) {
+      try { resultat = JSON.stringify(revueLocale.resultat(corps?.resultat, json(t.charge, {}))); }
+      catch { erreur = "Résultat du PC invalide : identité, couverture ou JSON refusés."; }
+    }
+    const statut = erreur ? 'echec' : 'fait';
+    db.prepare("UPDATE travaux SET statut = ?, fini_le = ?, erreur = ?, resultat = ?, bail = NULL WHERE id = ? AND statut = 'en_cours' AND bail = ?").run(statut, iso(maintenant), erreur, resultat, t.id, corps.bail);
+    db.exec("COMMIT");
+    return { statut };
+  } catch (err) { db.exec("ROLLBACK"); throw err; }
+}
+
+function etatRevuePc(base, maintenant = Date.now()) {
+  return avec(base, db => {
+    const a = db.prepare("SELECT * FROM agent WHERE cle = 'pc'").get();
+    const age = a ? maintenant - Date.parse(a.vu_le) : Infinity;
+    const capacite = revueLocale.capacite(json(a?.revue_code, null));
+    return { capacite, pcVuLe: a?.vu_le ?? null, disponible: age >= -10000 && age <= 120000 && capacite?.available === true };
+  });
+}
+
+function demanderRevue(base, charge, maintenant = Date.now()) {
+  revueLocale.charge(charge);
+  return avec(base, db => {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      expirerRevues(db, maintenant);
+      const cle = 'revue-code:' + crypto.createHash('sha256').update(JSON.stringify(charge)).digest('hex');
+      const avant = db.prepare("SELECT * FROM travaux WHERE cle = ?").get(cle);
+      if (avant && ['a_faire', 'en_cours', 'fait'].includes(avant.statut)) { db.exec("COMMIT"); return { id: avant.id, statut: avant.statut }; }
+      // Conserver l'historique d'échec ; une relance explicite possède un nouvel ID.
+      if (avant) db.prepare("UPDATE travaux SET cle = cle || ':' || id WHERE id = ?").run(avant.id);
+      const r = db.prepare("INSERT INTO travaux (cle, genre, dossier, empreinte, charge, cree_le) VALUES (?, 'revue-code', ?, ?, ?, ?)").run(cle, charge.depot, charge.head_sha, JSON.stringify(charge), iso(maintenant));
+      db.exec("COMMIT");
+      return { id: Number(r.lastInsertRowid), statut: 'a_faire' };
+    } catch (err) { db.exec("ROLLBACK"); throw err; }
+  });
+}
+
+function lireRevue(base, id, maintenant = Date.now()) {
+  return avec(base, db => {
+    expirerRevues(db, maintenant);
+    const t = db.prepare("SELECT * FROM travaux WHERE id = ? AND genre = 'revue-code'").get(Number(id));
+    if (!t) return null;
+    return { id: t.id, statut: t.statut, charge: json(t.charge, {}), creeLe: t.cree_le, finiLe: t.fini_le, erreur: t.erreur, resultat: json(t.resultat, null) };
   });
 }
 
@@ -319,4 +394,4 @@ function noter(base, dossier, maintenant = Date.now()) {
 
 module.exports = { RefusConseiller, erreurConfiguration, jetonValide, battement,
   inventaireVault, recevoirVault, chercherVault, lireVault, vaultPourChat,
-  prendre, rendre, etatNotes, noter, entreeVault, demanderGraphique, lireGraphique, GENRES };
+  prendre, rendre, etatRevuePc, demanderRevue, lireRevue, etatNotes, noter, entreeVault, demanderGraphique, lireGraphique, GENRES };

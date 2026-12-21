@@ -52,6 +52,9 @@ export interface AttributionAvenir {
 }
 
 export interface Source {
+  etatRevueLocale?(): Promise<import("./revuesLocales").EtatRevueLocale>;
+  demanderRevueLocale?(demande: { depot: string; pr: number }): Promise<{ id: number; statut: string }>;
+  revueLocale?(id: number): Promise<import("./revuesLocales").RevueLocale>;
   /** Tâches du vault Agentic OS (module C) ; absentes d'une source plus ancienne. */
   tachesVault?(): Promise<import("./taches").TacheVault[]>;
   /** Prévient quand l'instantané des tâches change ; rend l'arrêt de l'écoute. */

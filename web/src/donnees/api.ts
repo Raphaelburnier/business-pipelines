@@ -156,6 +156,9 @@ export function sourceApi(): Source {
       const reponse = await ecrire<{ commande: { id: string; statut: string } }>("/api/livraisons", cible);
       return reponse.commande;
     },
+    etatRevueLocale: () => lire("/api/revues-locales/etat"),
+    demanderRevueLocale: demande => ecrire("/api/revues-locales", demande),
+    revueLocale: id => lire(`/api/revues-locales/${id}`),
     pullRequests: () => lire<EtatPullRequests>("/api/pull-requests"),
     async fusionnerPR(demande) {
       const reponse = await ecrire<{ commande: { id: string; statut: string } }>("/api/pull-requests/fusions", demande);
