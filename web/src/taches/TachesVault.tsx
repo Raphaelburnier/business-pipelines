@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react
 import { Bouton } from "../composants/Bouton";
 import { useToasts } from "../composants/Toasts";
 import { useSource } from "../donnees/contexte";
-import { deplacer, pastille, raisonNonLancable, type TacheVault } from "../donnees/taches";
+import { deplacer, lotDe, lotsDe, pastille, raisonNonLancable, type TacheVault } from "../donnees/taches";
 import { Icone } from "../icones";
 import "./taches.css";
 
@@ -20,6 +20,7 @@ export function TachesVault({ aller }: { aller: (href: string) => void }) {
   const [glissee, setGlissee] = useState<number | null>(null);
   const [aConfirmer, setAConfirmer] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState<string | null>(null);
+  const [lotChoisi, setLotChoisi] = useState("");
 
   const charger = useCallback(async () => {
     if (!source.tachesVault) { setErreur("Ce cockpit ne connaît pas encore les tâches du vault."); return; }
@@ -37,6 +38,9 @@ export function TachesVault({ aller }: { aller: (href: string) => void }) {
   }, [charger, source]);
 
   const parId = useMemo(() => new Map((taches ?? []).map((t) => [t.id, t])), [taches]);
+  const lots = useMemo(() => lotsDe(taches ?? []), [taches]);
+  // Un lot dont la dernière note disparaît ne doit pas laisser une liste vide sans explication.
+  const lot = lots.some((l) => l.cle === lotChoisi) ? lotChoisi : "";
 
   async function reordonner(de: number, vers: number) {
     if (!taches || de === vers || !source.ordonnerTaches) return;
@@ -103,8 +107,22 @@ export function TachesVault({ aller }: { aller: (href: string) => void }) {
     return <p className="taskboard-aide"><Icone nom="info" taille={15} />Aucune note taguée cockpit/tache dans le vault Agentic OS. Crée une note dans Tâches/ avec ce tag : elle apparaît ici en quelques secondes.</p>;
   }
 
-  return <ol className="tv-liste" aria-label="Tâches du vault, par priorité">
-    {taches.map((t, i) => {
+  // `i` reste l'indice dans la liste entière : l'ordre enregistré est celui de toutes les tâches.
+  const visibles = taches.map((t, i) => ({ t, i })).filter(({ t }) => !lot || lotDe(t) === lot);
+  const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+
+  return <>
+  <div className="tv-filtre">
+    <label>Lot<select value={lot} onChange={(e) => { setLotChoisi(e.target.value); setAConfirmer(null); }}>
+      <option value="">Tous les lots</option>
+      {lots.map((l) => <option key={l.cle} value={l.cle}>{l.libelle} ({l.ouvertes ? pluriel(l.ouvertes, "ouverte") : "terminé"})</option>)}
+    </select></label>
+    <p className="tv-aide" aria-live="polite">{lot ? `${pluriel(visibles.length, "tâche")} sur ${taches.length}` : pluriel(taches.length, "tâche")}</p>
+  </div>
+  <ol className="tv-liste" aria-label="Tâches du vault, par priorité">
+    {visibles.map(({ t, i }, rang) => {
+      const precedente = visibles[rang - 1];
+      const suivante = visibles[rang + 1];
       const p = pastille(t);
       const raison = raisonNonLancable(t, parId);
       const occupe = envoi === t.id;
@@ -124,8 +142,8 @@ export function TachesVault({ aller }: { aller: (href: string) => void }) {
             <p className="tv-aide">{t.chemin}</p>
           </details>
           <div className="tv-actions">
-            <Bouton taille="petit" disabled={i === 0 || Boolean(envoi)} aria-label={`Monter ${t.id}`} onClick={() => void reordonner(i, i - 1)}>Monter</Bouton>
-            <Bouton taille="petit" disabled={i === taches.length - 1 || Boolean(envoi)} aria-label={`Descendre ${t.id}`} onClick={() => void reordonner(i, i + 1)}>Descendre</Bouton>
+            <Bouton taille="petit" disabled={!precedente || Boolean(envoi)} aria-label={`Monter ${t.id}`} onClick={() => precedente && void reordonner(i, precedente.i)}>Monter</Bouton>
+            <Bouton taille="petit" disabled={!suivante || Boolean(envoi)} aria-label={`Descendre ${t.id}`} onClick={() => suivante && void reordonner(i, suivante.i)}>Descendre</Bouton>
             {t.phase === "recette-attendue" && t.statut === "en-cours"
               && <Bouton taille="petit" variante="primaire" enCours={occupe} libelleEnCours="Enregistrement…" onClick={() => void recette(t)}>Recette validée</Bouton>}
             {t.phase === "bloque" && t.run
@@ -141,5 +159,6 @@ export function TachesVault({ aller }: { aller: (href: string) => void }) {
         </div>
       </li>;
     })}
-  </ol>;
+  </ol>
+  </>;
 }
