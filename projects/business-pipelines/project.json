@@ -4,7 +4,7 @@
   "business": "systeme",
   "homeMachine": "pc",
   "repo": "/git/business-pipelines.git",
-  "repoWorkers": "admindunas@192.168.1.18:/volume1/docker/git/business-pipelines.git",
+  "repoWorkers": "agenticos-git:/volume1/docker/git/business-pipelines.git",
   "verification": {
     "prepareNetwork": true,
     "moteurEnLecture": "/agent-orchestrator",

@@ -4,7 +4,7 @@
   "business": "systeme",
   "homeMachine": "pc",
   "repo": "/git/agent-orchestrator.git",
-  "repoWorkers": "admindunas@192.168.1.18:/volume1/docker/git/agent-orchestrator.git",
+  "repoWorkers": "agenticos-git:/volume1/docker/git/agent-orchestrator.git",
   "verification": {
     "prepareNetwork": true,
     "prepare": [{ "command": "npm", "args": ["ci"], "timeoutMs": 600000 }],
