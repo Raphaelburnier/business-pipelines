@@ -96,6 +96,9 @@ function upsert(table, colonnes) {
 
 // Le moteur nomme le même fournisseur de plusieurs façons selon l'époque du runner.
 const PROVIDERS = { anthropic: "anthropic", claude: "anthropic", codex: "openai", openai: "openai", ollama: "ollama", lmstudio: "local_lmstudio", local: "local_pytorch" };
+// OmniRoute est désactivé depuis le 2026-11-29 : ses anciennes étapes ne décrivent plus aucun
+// fournisseur en service. L'event store du moteur les garde, la page Analyse ne les montre pas.
+const FOURNISSEUR_RETIRE = "omniroute";
 const LOCAUX = new Set(["ollama", "local_lmstudio", "local_pytorch"]);
 // Une étape de contrôle : son outcome tranche, pas seulement son statut d'exécution.
 const TYPES_CONTROLE = new Set(["script", "review", "verify", "verification"]);
@@ -199,6 +202,7 @@ class Telemetrie {
       const executions = [];
       const gates = [];
       for (const s of etapes) {
+        if (s.llm_via === FOURNISSEUR_RETIRE) continue;
         const erreur = erreurs.get(s.id) || null;
         const provider = s.llm_via ? PROVIDERS[s.llm_via] || s.llm_via : null;
         const duree = dureeMs(s.started_at, s.finished_at);
@@ -252,6 +256,9 @@ class Telemetrie {
           }
         }
       }
+      // Les lignes copiées avant ce retrait ; leur contrôle éventuel part avec elles.
+      this.db.prepare("DELETE FROM gate_events WHERE event_uid IN (SELECT replace(event_uid, 'moteur:step:', 'moteur:gate:') FROM execution_events WHERE source = 'moteur' AND provider = ?)").run(FOURNISSEUR_RETIRE);
+      this.db.prepare("DELETE FROM execution_events WHERE source = 'moteur' AND provider = ?").run(FOURNISSEUR_RETIRE);
       const lignes = this.ecrire("execution_events", COLONNES_EXECUTION, executions)
         + this.ecrire("gate_events", COLONNES_GATE, gates)
         + this.ecrire("quota_samples", COLONNES_QUOTA, quotas);
