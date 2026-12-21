@@ -68,6 +68,12 @@ checkpoints dans le dépôt nu que le NAS lit, sans publier une adresse personne
 Pointer `repoWorkers` sur GitHub casserait cet échange et exigerait un accès de
 publication sur le PC. L’alias doit donc être configuré et testé avant activation.
 
+Depuis le 21 décembre 2026, toutes les fiches qui ont un `repoWorkers` passent par cet alias.
+Sur le PC, `HostName` y est le nom tailnet du NAS, `HostKeyAlias` garde l’entrée `known_hosts`
+déjà vérifiée et `ConnectTimeout 10` évite qu’un envoi bloque le worker. Pourquoi : le 20
+décembre, une coupure du réseau local a fait échouer un run dont le travail était terminé.
+Le tailnet reste joignable quand le chemin local direct tombe.
+
 Le changement des montages Docker modifiera l’empreinte du modèle de livraison.
 Il faut donc préparer et tester ce modèle, puis faire approuver son empreinte
 fusionnée par Raphaël avant le clic Livrer. Cette PR prépare les deux montages

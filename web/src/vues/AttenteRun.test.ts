@@ -27,3 +27,12 @@ it('distingue une commande réservée d’une simple demande en file', () => {
   expect(html).toContain('Reprise en cours');
   expect(html).not.toContain('Reprendre le même run');
 });
+
+it('explique un envoi de commits refusé sans parler de branche à intégrer', () => {
+  const attente = { ...run.attente, statut: 'waiting_freshness', raison: 'Envoi des commits impossible après 4 essais', commande: null, fraicheur: { envoi: true, fichiers: [] } };
+  const html = renderToStaticMarkup(createElement(AttenteRun, { run: { ...run, attente } as RunDetaille }));
+  expect(html).toContain('Envoi des commits impossible après 4 essais');
+  expect(html).toContain('Le travail est gardé sur le worker');
+  expect(html).toContain('Reprendre le même run');
+  expect(html).not.toContain('branche par défaut');
+});
