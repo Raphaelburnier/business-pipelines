@@ -1,6 +1,7 @@
 # Qwen local dans le cockpit : répondre et coder
 
-Statut : proposition à valider, rien n'est codé.
+Statut : validée par Raphaël le 23 décembre 2026, avec les deux corrections ci-dessous. Plan du
+module 1 : [PLAN-qwen-evaluation.md](PLAN-qwen-evaluation.md).
 
 ## Résumé
 
@@ -29,7 +30,11 @@ remplacé, outils `Read` et `Edit`, un fichier d'une fonction à corriger.
   le prompt système et limite les outils, d'où une entrée bien plus courte ; 40k est le
   point de départ, à confirmer sur des tâches réelles.
 - Le bac à sable actuel partage le réseau (`--share-net` dans `src/bac-a-sable.js`).
-- Le publieur ouvre aujourd'hui des PR normales, jamais en brouillon (`src/publieur.js`).
+- Sous Bubblewrap, le moteur exige le jeton Claude et remplace l'adresse du modèle par un
+  relais vers `api.anthropic.com` (`src/agent-runner.js`, `src/claude-auth-relay.js`). Sans
+  changement, une étape `ollama` enfermée partirait chez Anthropic.
+- Le publieur ne publie que les branches `agent/` (`src/publieur.js`), nommées par le moteur
+  (`src/checkpoints.js`), et ouvre des PR normales, jamais en brouillon.
 - Le schéma d'équipe n'accepte que les fournisseurs `claude` et `codex`.
 
 ## Découpage
@@ -68,6 +73,8 @@ ses propres PR. La proposition de tâche depuis le chat arrive avec `tache-code`
 - Réseau : `--unshare-net`. Seul Ollama reste joignable, par un relais sur socket Unix qui
   n'accepte que `POST /v1/messages` et le comptage de tokens. L'API d'Ollama sait aussi
   supprimer et télécharger des modèles : ces routes sont refusées.
+- Relais : pour `ollama`, `src/claude-auth-relay.js` et `src/agent-runner.js` visent Ollama,
+  sans exiger ni transmettre le jeton Claude. Aucune requête ne part vers Anthropic.
 - Environnement : aucun jeton Claude, Codex ou GitHub transmis à l'étape.
 - Outils d'une tâche de code : `Read`, `Grep`, `Glob`, `Edit`, `Write`, `Bash`. Le shell
   n'a ni réseau ni secret, et permet à Qwen de lancer les tests.
@@ -122,7 +129,9 @@ ses propres PR. La proposition de tâche depuis le chat arrive avec `tache-code`
   1. PR ouverte en brouillon. Si GitHub refuse le brouillon (dépôt privé sur une offre qui
      ne le permet pas), aucune PR n'est ouverte et le run le dit.
   2. Branche `local/<run>`. Le gate ne fusionne que les préfixes `codex/`, `claude/`,
-     `agent/` et `automation/`, même si la PR passe « prête ».
+     `agent/` et `automation/`, même si la PR passe « prête ». Le moteur doit nommer cette
+     branche (`src/checkpoints.js`) et le publieur la publier (`src/publieur.js`), toujours
+     en brouillon.
 - Le correcteur automatique de CI ne touche pas les branches `local/`.
 - La fusion reste un geste humain.
 
@@ -196,7 +205,7 @@ TypeScript côté cockpit. Aucune nouvelle dépendance prévue.
 
 | Dépôt | Fichiers |
 | --- | --- |
-| agent-orchestrator | `src/backends.js`, `src/bac-a-sable.js`, `src/dispatch.js`, `src/planificateur.js`, `packages/schemas/`, `bin/repondant-local.js`, `scripts/evaluer-modele-local.mjs`, `deploy/` pour l'unité |
+| agent-orchestrator | `src/backends.js`, `src/bac-a-sable.js`, `src/agent-runner.js`, `src/claude-auth-relay.js`, `src/checkpoints.js`, `src/dispatch.js`, `src/planificateur.js`, `packages/schemas/`, `bin/repondant-local.js`, `scripts/evaluer-modele-local.mjs`, `deploy/` pour l'unité |
 | agent-registry | `agents/code-local/`, `pipelines/tache-locale/` |
 | business-pipelines | `src/api-chat.js`, `src/api-conseiller.js`, `src/conseiller.js`, `src/publieur.js`, `web/src/` |
 
@@ -253,8 +262,8 @@ npm --prefix web run build
 1. L'évaluation désigne un modèle à 6/10 ou plus, avec son rapport versionné.
 2. Une étape locale ne joint aucun réseau et ne peut pas modifier les modèles d'Ollama.
 3. La trace d'un run local montre les règles et skills chargés, et les refus.
-4. Dans « Demander », Qwen répond à une question de chacun des quatre sujets en citant ce
-   qu'il a lu.
+4. Dans « Demander », Qwen répond à une question de chacun des quatre sujets, et cite ce
+   qu'il a lu pour le cockpit, le code et le vault.
 5. Une tâche lancée depuis le chat et une depuis le Planning donnent chacune une PR en
    brouillon sur le dépôt d'essai, avec CI verte.
 6. PC éteint : Qwen est grisé, rien n'est mis en file, les autres répondants fonctionnent.

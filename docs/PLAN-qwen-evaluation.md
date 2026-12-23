@@ -1,6 +1,6 @@
 # Plan : évaluer les modèles locaux (étape 28.1)
 
-Statut : proposition à valider. Spec : [SPEC-qwen-local.md](SPEC-qwen-local.md), module
+Statut : validé par Raphaël le 23 décembre 2026. Spec : [SPEC-qwen-local.md](SPEC-qwen-local.md), module
 `evaluation`, validée par Raphaël le 23 décembre 2026.
 
 ## Résumé
@@ -63,7 +63,7 @@ Les étapes 1 à 3 et la 4 peuvent avancer en parallèle. La 5 les attend toutes
 | `qwen3.5:9b` absent ou sous un autre nom | noté au rapport, l'essai continue avec les deux autres |
 | Le code écrit par le modèle s'exécute pendant les tests | tests toujours lancés sans réseau, dans un dossier jetable |
 
-## Corrections à la spec à reporter
+## Corrections reportées dans la spec
 
 Trouvées après l'envoi de la spec, sans effet sur ce module ni sur les décisions prises.
 
