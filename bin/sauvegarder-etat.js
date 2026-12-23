@@ -30,7 +30,15 @@ function configuration(fichier = CONFIG) {
   if (!/^[a-zA-Z0-9_][a-zA-Z0-9_.-]*@[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(c.ssh || '')) throw Error('cible SSH invalide');
   for (const k of ['archives', 'cle']) if (!path.isAbsolute(c[k] || '')) throw Error('chemin absolu requis');
   if (c.cle.startsWith(`${c.archives}/`)) throw Error('clé séparée des archives requise');
+  if (![undefined, 'services'].includes(c.acces)) throw Error('accès inconnu');
   return c;
+}
+// Avec la clé « Services » (deploy/acces-ssh), le NAS n'accepte que le mot « sauvegarde » et
+// lance l'export présent dans l'image. Sinon, le PC envoie son propre export sur l'entrée.
+function demandeNas(c) {
+  if (c.acces === 'services') return { distante: 'sauvegarde', entree: '' };
+  return { distante: 'sudo -n /usr/local/bin/docker exec -i business_cockpit node --no-warnings -',
+    entree: fs.readFileSync(path.join(__dirname, '../deploy/backup/exporter-etat.js')) };
 }
 function enfant(commande, args, options = {}) {
   const p = spawn(commande, args, { stdio: ['pipe', 'pipe', 'ignore'], ...options });
@@ -79,9 +87,9 @@ async function sauvegarder(c, { commande, args, entree, delai = 300000, retentio
     fs.writeFileSync(partiel, header, { flag: 'wx', mode: 0o600 });
     const executable = commande || 'ssh';
     const argumentsSsh = args || ['-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'UpdateHostKeys=no', '-o', 'ConnectTimeout=15', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=3', c.ssh,
-      'sudo -n /usr/local/bin/docker exec -i business_cockpit node --no-warnings -'];
+      demandeNas(c).distante];
     child = enfant(executable, argumentsSsh);
-    const code = entree === undefined ? fs.readFileSync(path.join(__dirname, '../deploy/backup/exporter-etat.js')) : entree;
+    const code = entree === undefined ? demandeNas(c).entree : entree;
     let octetsExportes = 0;
     child.p.stdout.on('data', bloc => { octetsExportes += bloc.length; });
     child.p.stdin.on('error', () => {});
@@ -165,4 +173,4 @@ async function main(args) {
   console.log(JSON.stringify(resultat.tables ? { integrite: resultat.integrite, fichiers: resultat.fichiers, creeLe: resultat.creeLe } : resultat));
 }
 if (require.main === module) main(process.argv.slice(2)).catch(() => { console.error('Sauvegarde/restauration refusée. Vérifier la configuration privée, la connexion et le statut local.'); process.exitCode = 1; });
-module.exports = { MAGIC, NOM, initialiser, configuration, sauvegarder, restaurer, retenir };
+module.exports = { MAGIC, NOM, initialiser, configuration, demandeNas, sauvegarder, restaurer, retenir };
