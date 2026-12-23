@@ -15,7 +15,7 @@ import type { ReponsePipelines } from "./pipelines";
 import type { DemandeFusion, DemandeRelanceCI, EtatPullRequests } from "./pullRequests";
 import type { OptionsMission, DemandeMission, SpecMission, PropositionPlan, LancementPlan } from "./missions";
 import type { ReponseNatures } from "./natures";
-import type { OptionsDiscussion, OuvrirDiscussion, MessageEquipe, FilEquipe, ResumeFilEquipe, BrouillonEquipe, DemandeBrouillon } from "./discussions";
+import type { OptionsDiscussion, OuvrirDiscussion, MessageEquipe, FilEquipe, ResumeFilEquipe, BrouillonEquipe, DemandeBrouillon, ContexteRunDiscussion } from "./discussions";
 
 export interface FiltreRuns {
   project?: string;
@@ -52,6 +52,9 @@ export interface AttributionAvenir {
 }
 
 export interface Source {
+  etatRevueLocale?(): Promise<import("./revuesLocales").EtatRevueLocale>;
+  demanderRevueLocale?(demande: { depot: string; pr: number }): Promise<{ id: number; statut: string }>;
+  revueLocale?(id: number): Promise<import("./revuesLocales").RevueLocale>;
   /** Tâches du vault Agentic OS (module C) ; absentes d'une source plus ancienne. */
   tachesVault?(): Promise<import("./taches").TacheVault[]>;
   /** Prévient quand l'instantané des tâches change ; rend l'arrêt de l'écoute. */
@@ -91,6 +94,7 @@ export interface Source {
   lancerPlan(demande: LancementPlan): Promise<{ id: string; statut: string }>;
   reclasserObjectif(objectifId: string, priorite: "haute" | "normale" | "basse"): Promise<void>;
   optionsDiscussion(projectId: string): Promise<OptionsDiscussion>;
+  contexteRunDiscussion(runId: string, noeud?: string): Promise<ContexteRunDiscussion>;
   filsEquipe(projectId?: string): Promise<ResumeFilEquipe[]>;
   filEquipe(id: string): Promise<FilEquipe>;
   ouvrirDiscussion(demande: OuvrirDiscussion): Promise<FilEquipe>;

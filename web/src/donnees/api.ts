@@ -79,6 +79,7 @@ export function sourceApi(): Source {
     modeles: () => lire<ReponseModeles>("/api/modeles"),
     attributionsAvenir: async () => (await lire<{ attributions: AttributionAvenir[] }>("/api/avenir/objectifs")).attributions,
     optionsDiscussion: (id) => lire(`/api/equipes/marketing/options?projet=${encodeURIComponent(id)}`),
+    contexteRunDiscussion: (id, noeud) => lire(`/api/equipes/marketing/contexte-run?run=${encodeURIComponent(id)}${noeud ? `&noeud=${encodeURIComponent(noeud)}` : ""}`),
     filsEquipe: async (id) => (await lire<{ fils: import("./discussions").ResumeFilEquipe[] }>(`/api/equipes/marketing${id ? `?projet=${encodeURIComponent(id)}` : ""}`)).fils,
     filEquipe: (id) => lire(`/api/equipes/marketing/${encodeURIComponent(id)}`),
     ouvrirDiscussion: (demande) => ecrire("/api/equipes/marketing", demande),
@@ -155,6 +156,9 @@ export function sourceApi(): Source {
       const reponse = await ecrire<{ commande: { id: string; statut: string } }>("/api/livraisons", cible);
       return reponse.commande;
     },
+    etatRevueLocale: () => lire("/api/revues-locales/etat"),
+    demanderRevueLocale: demande => ecrire("/api/revues-locales", demande),
+    revueLocale: id => lire(`/api/revues-locales/${id}`),
     pullRequests: () => lire<EtatPullRequests>("/api/pull-requests"),
     async fusionnerPR(demande) {
       const reponse = await ecrire<{ commande: { id: string; statut: string } }>("/api/pull-requests/fusions", demande);

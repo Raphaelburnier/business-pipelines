@@ -76,6 +76,11 @@ try {
     assert.equal(env[`GIT_CONFIG_KEY_${i}`], "safe.directory");
     return env[`GIT_CONFIG_VALUE_${i}`];
   });
+  for (const id of fs.readdirSync(path.join(__dirname, "../projects"))) {
+    const p = JSON.parse(fs.readFileSync(path.join(__dirname, `../projects/${id}/project.json`), "utf8"));
+    if (p.repoWorkers) assert.equal(p.repoWorkers, `agenticos-git:/volume1/docker${p.repo}`,
+      `${id} : passer par l'alias SSH du PC, sans adresse ni compte dans la fiche`);
+  }
   for (const id of ["agent-registry", "agent-secrets"]) {
     const fichier = path.join(__dirname, `../projects/${id}/project.json`);
     const p = schemas.projet.parse(JSON.parse(fs.readFileSync(fichier, "utf8")));
