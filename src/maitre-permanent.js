@@ -13,7 +13,7 @@ class MaitrePermanent extends Maitre {
 }
 
 async function ouvrirMaitrePermanent({ store, env, journal = console.log }) {
-  const maitre = new MaitrePermanent({ store, workers: lireWorkers(),
+  const maitre = new MaitrePermanent({ store, workers: lireWorkers,
     wol: ["0", "false", "no", "off"].includes(String(process.env.ORCH_REVEIL_MACHINE ?? "1").toLowerCase()) ? null : wol.pourMaitre(), journal });
   try { await maitre.demarrer(); }
   catch (err) { await maitre.arreter(); throw err; }
