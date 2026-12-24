@@ -264,9 +264,9 @@
     {"id":"B2","severite":"basse","titre":"Push de livraison en échec jamais retenté","fichiers":"AO src/checkpoints.js:203-210","correctif":"Retry borné","statut":"a-faire"},
     {"id":"B3","severite":"basse","titre":"Départ silencieux d'une base périmée si fetch échoue","fichiers":"AO src/checkpoints.js:33-54","correctif":"Événement d'avertissement","statut":"a-faire"},
     {"id":"B4","severite":"basse","titre":"Sortie de script tronquée à 4 000 caractères mélangés","fichiers":"AO src/graphe.js:170-176","correctif":"stderr séparé, artefact complet","statut":"a-faire"},
-    {"id":"B5","severite":"basse","titre":"nettoyer-runs.sh vise /volume1/git","fichiers":"AO scripts/nas/nettoyer-runs.sh:11","correctif":"/volume1/docker/git","statut":"a-faire"},
+    {"id":"B5","severite":"basse","titre":"nettoyer-runs.sh vise /volume1/git","fichiers":"AO scripts/nas/nettoyer-runs.sh:11","correctif":"/volume1/docker/git","statut":"fait"},
     {"id":"B6","severite":"basse","titre":"Code 130 absent des sorties attendues du runner","fichiers":"BP bin/commande-runner.js:26","correctif":"L'ajouter","statut":"a-faire"},
     {"id":"B7","severite":"basse","titre":"workers.json figé au démarrage du maître","fichiers":"AO src/maitre.js:53,66","correctif":"Relecture à chaud","statut":"a-faire"},
-    {"id":"B9","severite":"basse","titre":"README annonçant 128 vérifications au lieu de 276","fichiers":"BP README.md","correctif":"Mettre à jour","statut":"a-faire"}
+    {"id":"B9","severite":"basse","titre":"README annonçant 128 vérifications au lieu de 276","fichiers":"BP README.md","correctif":"Mettre à jour","statut":"fait"}
 ]
 }
