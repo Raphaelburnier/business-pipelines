@@ -1,5 +1,6 @@
 import { useState } from "react";
 import "./fonctionnement.css";
+import { PIPELINE } from "./carte";
 
 // Guide de fonctionnement, sans lecture de données ni commande d'exécution.
 const PARCOURS = [
@@ -8,9 +9,9 @@ const PARCOURS = [
   { titre: "Plan", responsable: "Agent planificateur", detail: "L’agent lit la demande et prépare les changements, les critères d’acceptation, les vérifications et les risques. Ce plan sert de contrat de travail au codeur." },
   { titre: "Code", responsable: "Agent de développement", detail: "L’agent modifie le code dans le dossier du run et décrit ce qu’il a réalisé. Le moteur conserve des checkpoints Git et les fichiers échangés entre les étapes." },
   { titre: "Tests", responsable: "Superviseur", detail: "Le superviseur lance les commandes déclarées dans la fiche du projet : tests et, selon sa stack, typecheck et build. Il utilise une copie isolée du code ; les checks s’exécutent sans réseau. La préparation peut avoir accès au réseau si la fiche l’autorise." },
-  { titre: "Revues", responsable: "Sessions indépendantes", detail: "Une nouvelle session relit l’arbre livrable en lecture seule. La revue de sécurité intervient si le projet l’active. Une anomalie critique ou majeure bloque la publication. Un test rouge ou une revue en échec renvoie au code, puis aux vérifications : improve-app@8 prévoit au maximum deux tours de correction." },
+  { titre: "Revues", responsable: "Sessions indépendantes", detail: "Deux nouvelles sessions relisent l’arbre livrable en lecture seule, en parallèle : une pour le code, une pour la sécurité si le projet l’active. Avant elles, un linter contrôle les fichiers de configuration modifiés. Une anomalie critique ou majeure bloque la publication. Un test rouge ou une revue en échec renvoie au code, puis aux vérifications : le pipeline prévoit au maximum deux tours de correction." },
   { titre: "PR", responsable: "Publication", detail: "Le travail vérifié est publié dans une branche puis une pull request. Les preuves doivent encore correspondre aux fichiers livrables : modifier le code après les tests impose de le vérifier de nouveau." },
-  { titre: "Fusion", responsable: "GitHub", detail: "La CI valide le merge avec la branche principale courante. La fusion automatique exige notamment le SHA exact vérifié, une branche interne admissible, aucun conflit, aucune conversation de revue non résolue et aucun fichier sensible. Une modification sensible demande une fusion explicite." },
+  { titre: "Fusion", responsable: "GitHub", detail: "La CI valide le merge avec la branche principale courante. La fusion automatique exige notamment le SHA exact vérifié, une revue approuvée sur ce SHA, une branche interne admissible, aucun conflit, aucune conversation de revue non résolue et aucun fichier sensible. Une modification sensible demande une fusion explicite." },
   { titre: "Livraison", responsable: "Livreur", detail: "La livraison sélectionne les versions du cockpit, du moteur et du registre, vérifie le modèle de déploiement autorisé, construit la nouvelle version et contrôle la bascule. Une fusion GitHub et une installation en production sont deux états distincts." },
 ] as const;
 
@@ -28,7 +29,7 @@ export function Fonctionnement() {
   return (
     <article className="sy-guide" aria-labelledby="fonctionnement-titre">
       <header className="sy-guide-entete">
-        <span className="kicker">Système · Guide de fonctionnement · 30 octobre 2026</span>
+        <span className="kicker">Système · Guide de fonctionnement · 24 décembre 2026</span>
         <h2 id="fonctionnement-titre">Comment travaille l’orchestrateur</h2>
         <p className="sy-guide-chapeau">Une tâche devient un travail d’équipe : le moteur distribue les étapes aux agents, vérifie leurs résultats et conserve l’avancement pour pouvoir reprendre.</p>
         <p>Un <strong>pipeline</strong> est la recette de travail. Un <strong>run</strong> est une exécution précise de cette recette pour une tâche.</p>
@@ -54,7 +55,7 @@ export function Fonctionnement() {
 
       <section id="parcours" aria-labelledby="parcours-titre">
         <h3 id="parcours-titre">Du besoin au résultat installé</h3>
-        <p>Exemple d’une amélioration de code avec <code>improve-app@8</code>. Sélectionne une étape pour lire son rôle ; ce parcours explique le processus et ne représente pas un run en cours.</p>
+        <p>Exemple d’une amélioration de code avec <code>{PIPELINE}</code>. Sélectionne une étape pour lire son rôle ; ce parcours explique le processus et ne représente pas un run en cours.</p>
         <ol className="sy-guide-parcours" aria-label="Étapes d’une amélioration">
           {PARCOURS.map((item, index) => (
             <li key={item.titre}><button type="button" aria-pressed={selection === index} aria-controls="fonctionnement-etape" onClick={() => setSelection(index)}><span aria-hidden="true">{index + 1}</span>{item.titre}</button></li>
@@ -64,7 +65,7 @@ export function Fonctionnement() {
           <span className="kicker">Étape {selection + 1} sur {PARCOURS.length} · {etape.responsable}</span>
           <h4>{etape.titre}</h4><p>{etape.detail}</p>
         </div>
-        <p className="sy-guide-retour"><strong>Boucle de correction :</strong> tests ou revue en échec → code → nouveaux tests → nouvelles revues. Deux tours de correction au maximum dans ce pipeline.</p>
+        <p className="sy-guide-retour"><strong>Boucle de correction :</strong> tests, linter ou revue en échec → code → nouveaux tests → nouvelles revues. Deux tours de correction au maximum dans ce pipeline.</p>
       </section>
 
       <section id="machines" aria-labelledby="machines-titre">
@@ -109,10 +110,10 @@ export function Fonctionnement() {
         </details>
         <details className="sy-guide-details">
           <summary>Et si GitHub Actions est bloqué par la facturation ?</summary>
-          <p>Le motif doit être confirmé dans les annotations du run. L’exception autorisée permet alors une fusion manuelle en squash après validation locale du merge avec la branche principale courante, tests adaptés, SHA exacts documentés et vérification des conflits et conversations. Une CI non exécutée ne vaut jamais une CI verte ; un test rouge reste bloquant. Les CI disponibles continuent à s’exécuter normalement.</p>
+          <p>Aucun agent ne fusionne à la main. Il relève le motif dans les annotations du run et le signale. Raphaël règle la facturation ou fusionne lui-même depuis le cockpit. Une CI non exécutée ne vaut jamais une CI verte ; un test rouge reste bloquant.</p>
         </details>
       </section>
-      <footer className="sy-guide-pied">Guide du fonctionnement vérifié le 30 octobre 2026. Les limites effectives dépendent du pipeline, de la fiche projet et de la configuration du runtime.</footer>
+      <footer className="sy-guide-pied">Guide du fonctionnement vérifié le 24 décembre 2026. Les limites effectives dépendent du pipeline, de la fiche projet et de la configuration du runtime.</footer>
     </article>
   );
 }
