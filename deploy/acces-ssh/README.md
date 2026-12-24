@@ -14,6 +14,7 @@ cette clé aurait le même pouvoir.
 | `acces-git.sh` | Commande imposée à la clé Git : cinq dépôts, jamais `git/systeme` |
 | `acces-services.sh` | Commande imposée à la clé Services : `sauvegarde` et `modeles` |
 | `installer.sh` | Installation sur le NAS, sans rien retirer |
+| `retirer-ancien-acces.sh` | Retrait de l'ancienne clé et de la règle `docker`, annulé si le contrôle échoue |
 
 ## 1. Préparer les clés, sur le PC
 
@@ -50,9 +51,13 @@ Host agenticos-git
 
 Host agenticos-services
   HostName ADRESSE_DU_NAS
+  HostKeyAlias NOM_DEJA_CONNU
   IdentityFile ~/.ssh/agenticos-services
   IdentitiesOnly yes
 ```
+
+`HostKeyAlias` reprend le nom sous lequel le NAS figure déjà dans `known_hosts`. Sans lui, ssh ne
+reconnaît pas le nouvel alias, et les minuteries échouent faute de pouvoir poser la question.
 
 - Sauvegarde : réinstaller avec `bin/installer-sauvegarde.sh COMPTE@agenticos-services`, puis
   dans `~/.config/cockpit-backup/config.json` mettre `"ssh": "COMPTE@agenticos-services"` et
@@ -64,12 +69,16 @@ Contrôler un run complet, une sauvegarde et une mise à jour du catalogue avant
 
 ## 4. Retirer l'ancien accès, sur le NAS
 
-Garder une session `agenticos-admin` ouverte jusqu'à la fin.
+Copier `retirer-ancien-acces.sh`, l'ancienne clé publique et `agenticos-admin.pub` sur le NAS.
+Ouvrir une session avec `agenticos-admin` et la garder ouverte jusqu'à la fin.
 
-1. Trouver la règle : `sudo grep -rn NOPASSWD /etc/sudoers /etc/sudoers.d`.
-2. Retirer celle qui permet tout `docker`. Garder `agenticos-sauvegarde`.
-3. Retirer l'ancienne clé de `authorized_keys`.
-4. Depuis une nouvelle session, `sudo -n /usr/local/bin/docker ps` doit être refusé.
+1. `sudo sh retirer-ancien-acces.sh COMPTE ancienne-cle.pub agenticos-admin.pub`. Le programme
+   refuse si un des nouveaux accès manque, garde une copie des deux fichiers dans `/root` et les
+   remet si sudo n'annonce pas ensuite les droits attendus.
+2. S'il ne reconnaît pas la règle, il affiche celles qu'il trouve et ne change rien : la retirer
+   alors à la main, en gardant `agenticos-sauvegarde`.
+3. `sudo -k; sudo -n /usr/local/bin/docker ps` doit être refusé.
+4. Depuis le PC, l'ancienne clé doit être refusée.
 5. Depuis le PC, ces trois commandes doivent être refusées, pour chacun des deux alias :
 
 ```sh
@@ -78,7 +87,7 @@ ssh COMPTE@agenticos-git docker ps
 sftp COMPTE@agenticos-git
 ```
 
-Retour arrière : remettre la copie de `authorized_keys` et la règle, depuis la session ouverte.
+Retour arrière : les deux commandes affichées à la fin du retrait, depuis la session ouverte.
 
 ## Limites
 
