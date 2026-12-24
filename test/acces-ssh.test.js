@@ -117,6 +117,73 @@ test('installation : clé déjà libre, option glissée, compte invalide refusé
   assert.equal(fs.existsSync(path.join(d, 'usr')), false);
 });
 
+const DOCKER = 'pc ALL=(ALL) NOPASSWD: /usr/local/bin/docker';
+// Faux sudo : annonce les droits d'après les fichiers réellement écrits par le programme.
+function retrait(t, { regle = DOCKER, sudo = '' } = {}) {
+  const n = nas(t);
+  fs.writeFileSync(n.cles, 'ssh-ed25519 ANCIENNE\n\nssh-ed25519 ANCIENNE\n', { mode: 0o600 });
+  assert.equal(n.installer().status, 0);
+  fs.appendFileSync(n.cles, 'ssh-ed25519 AAAAadmin agenticos-admin\n');
+  fs.writeFileSync(path.join(n.d, 'ancienne.pub'), 'ssh-ed25519 ANCIENNE moi@pc\n');
+  fs.writeFileSync(path.join(n.d, 'admin.pub'), 'ssh-ed25519 AAAAadmin agenticos-admin\n');
+  const sudoers = path.join(n.d, 'etc/sudoers');
+  fs.writeFileSync(sudoers, `root ALL=(ALL) ALL\n%administrators ALL=(ALL) ALL\n${regle}\n`, { mode: 0o600 });
+  const bin = path.join(n.d, 'bin'); fs.mkdirSync(bin);
+  script(path.join(bin, 'sudo'), `${sudo}\necho '    (ALL) ALL'\ncat '${n.d}/etc/sudoers' '${n.d}'/etc/sudoers.d/* | grep '^pc ' | sed 's/^pc ALL=/    /'`);
+  const retirer = (a = 'ancienne.pub', b = 'admin.pub') => spawnSync('sh', [path.join(SOURCE, 'retirer-ancien-acces.sh'), 'pc', path.join(n.d, a), path.join(n.d, b)],
+    { env: { PATH: `${bin}:${process.env.PATH}`, RACINE_ESSAI: n.d }, encoding: 'utf8' });
+  const etat = () => [fs.readFileSync(n.cles, 'utf8'), fs.readFileSync(sudoers, 'utf8')];
+  return { ...n, sudoers, retirer, etat };
+}
+
+test('retrait : ancienne clé et règle docker enlevées, accès limités et administration gardés', (t) => {
+  const { d, retirer, etat } = retrait(t);
+  const avant = etat();
+  const r = retirer();
+  assert.equal(r.status, 0, r.stderr);
+  const [cles, sudoers] = etat();
+  assert.doesNotMatch(cles, /ANCIENNE/);
+  assert.deepEqual(cles.split('\n').filter(Boolean).map((l) => l.split(' ').pop()), ['agenticos-git', 'agenticos-services', 'agenticos-admin']);
+  assert.equal(sudoers, avant[1].replace(DOCKER, `# retiré par agenticos : ${DOCKER}`));
+  const [copie] = fs.readdirSync(path.join(d, 'root'));
+  assert.deepEqual(['authorized_keys', 'sudoers'].map((f) => fs.readFileSync(path.join(d, 'root', copie, f), 'utf8')), avant);
+  assert.equal(retirer().status, 1, 'un second passage ne trouve plus la règle');
+  assert.deepEqual(etat(), [cles, sudoers]);
+});
+
+test('retrait : refusé sans rien changer si un nouvel accès manque ou si la règle est inconnue', (t) => {
+  for (const manque of ['agenticos-admin', 'agenticos-acces-git', 'agenticos-acces-services']) {
+    const { cles, retirer, etat } = retrait(t);
+    fs.writeFileSync(cles, fs.readFileSync(cles, 'utf8').split('\n').filter((l) => !l.includes(manque)).join('\n'));
+    const avant = etat();
+    assert.equal(retirer().status, 1, `devait être refusé sans ${manque}`);
+    assert.deepEqual(etat(), avant);
+  }
+  for (const regle of ['%administrators ALL=(ALL) NOPASSWD: /usr/local/bin/docker', `${DOCKER}, /bin/sh`]) {
+    const { retirer, etat } = retrait(t, { regle });
+    const avant = etat();
+    const r = retirer();
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /non reconnue/);
+    assert.deepEqual(etat(), avant);
+  }
+  const { retirer, etat } = retrait(t);
+  const avant = etat();
+  assert.equal(retirer('admin.pub').status, 1);
+  assert.deepEqual(etat(), avant);
+});
+
+test('retrait : annulé si sudo échoue ou annonce encore une règle libre', (t) => {
+  for (const sudo of ['exit 1', "echo '    (ALL) NOPASSWD: /bin/sh'"]) {
+    const { retirer, etat } = retrait(t, { sudo });
+    const avant = etat();
+    const r = retirer();
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /remis en place/);
+    assert.deepEqual(etat(), avant);
+  }
+});
+
 test('sauvegarde du PC : accès limité seulement si la configuration le demande', (t) => {
   assert.deepEqual(demandeNas({ acces: 'services' }), { distante: 'sauvegarde', entree: '' });
   assert.match(demandeNas({}).distante, /docker exec -i business_cockpit/);
