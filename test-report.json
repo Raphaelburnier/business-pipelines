@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "node": "verify",
+  "sourceSha": "8c4f2004782700dc5e2a3b3893c7aa327f3c5064",
+  "treeSha": "792c2b308324d4e5ca6352cf9008d2489c9178ef",
+  "profileHash": "8c186b4134085147b779a7ad57ef3497e4bbd95d7b6161c5d1588aa61a6e82b1",
+  "isolation": "bubblewrap",
+  "commands": [
+    {
+      "command": "npm",
+      "args": [
+        "ci",
+        "--no-bin-links"
+      ],
+      "cwd": ".",
+      "timeoutMs": 600000,
+      "kind": "prepare",
+      "stdoutPath": "/home/raphael_burnier/code/Raphaelburnier/runs/journaux/verification-63f9316a-9909-473f-9b5d-72cb1e7678f1/0-prepare.stdout.log",
+      "stderrPath": "/home/raphael_burnier/code/Raphaelburnier/runs/journaux/verification-63f9316a-9909-473f-9b5d-72cb1e7678f1/0-prepare.stderr.log",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1110,
+      "stdoutTail": "added 2 packages, and audited 4 packages in 988ms\n1 moderate severity vulnerability\nTo address all issues, run:\n  npm audit fix\nRun `npm audit` for details.\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "npm",
+      "args": [
+        "ci"
+      ],
+      "cwd": "web",
+      "timeoutMs": 600000,
+      "kind": "prepare",
+      "stdoutPath": "/home/raphael_burnier/code/Raphaelburnier/runs/journaux/verification-63f9316a-9909-473f-9b5d-72cb1e7678f1/1-prepare.stdout.log",
+      "stderrPath": "/home/raphael_burnier/code/Raphaelburnier/runs/journaux/verification-63f9316a-9909-473f-9b5d-72cb1e7678f1/1-prepare.stderr.log",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 11243,
+      "stdoutTail": "added 132 packages, and audited 133 packages in 11s\n20 packages are looking for funding\n  run `npm fund` for details\n5 vulnerabilities (3 moderate, 1 high, 1 critical)\nTo address issues that do not require attention, run:\n  npm audit fix\nTo address all issues, run:\n  npm audit fix --force\nRun `npm audit` for details.\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "npm",
+      "args": [
+        "ci"
+      ],
+      "cwd": "web/e2e",
+      "timeoutMs": 600000,
+      "kind": "prepare",
+      "stdoutPath": "/home/raphael_burnier/code/Raphaelburnier/runs/journaux/verification-63f9316a-9909-473f-9b5d-72cb1e7678f1/2-prepare.stdout.log",
+      "stderrPath": "/home/raphael_burnier/code/Raphaelburnier/runs/journaux/verification-63f9316a-9909-473f-9b5d-72cb1e7678f1/2-prepare.stderr.log",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1063,
+      "stdoutTail": "added 3 packages, and audited 4 packages in 952ms\nfound 0 vulnerabilities\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "env",
+      "args": [
+        "PLAYWRIGHT_BROWSERS_PATH=0",
+        "npm",
+        "exec",
+        "--",
+        "playwright",
+        "install",
+        "--only-shell",
+        "chromium"
+      ],
+      "cwd": "web/e2e",
+      "timeoutMs": 600000,
+      "kind": "prepare",
+      "stdoutPath": "/home/raphael_burnier/code/Raphaelburnier/runs/journaux/verification-63f9316a-9909-473f-9b5d-72cb1e7678f1/3-prepare.stdout.log",
+      "stderrPath": "/home/raphael_burnier/code/Raphaelburnier/runs/journaux/verification-63f9316a-9909-473f-9b5d-72cb1e7678f1/3-prepare.stderr.log",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 9500,
+      "stdoutTail": "■■■■■■■■                        |  70% of 125.7 MiB\n|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                |  80% of 125.7 MiB\n|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■        |  90% of 125.7 MiB\n|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100% of 125.7 MiB\nChrome Headless Shell 159.0.8154.6 (playwright chromium-headless-shell v1255) downloaded to /workspace/web/e2e/node_modules/playwright-core/.local-browsers/chromium_headless_shell-1255\nBEWARE: your OS is not officially supported by Playwright; downloading fallback build for ubuntu24.04-x64.\nDownloading FFmpeg (playwright ffmpeg v1013) from https://cdn.playwright.dev/dbazure/download/playwright/builds/ffmpeg/1013/ffmpeg-linux.zip\n|                                                                                |   0% of 2.2 MiB\n|■■■■■■■■                                                                        |  10% of 2.2 MiB\n|■■■■■■■■■■■■■■■■                                                                |  20% of 2.2 MiB\n|■■■■■■■■■■■■■■■■■■■■■■■■                                                        |  30% of 2.2 MiB\n|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                                |  40% of 2.2 MiB\n|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                        |  50% of 2.2 MiB\n|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                |  60% of 2.2 MiB\n|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                        |  70% of 2.2 MiB\n|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                |  80% of 2.2 MiB\n|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■        |  90% of 2.2 MiB\n|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100% of 2.2 MiB\nFFmpeg (playwright ffmpeg v1013) downloaded to /workspace/web/e2e/node_modules/playwright-core/.local-browsers/ffmpeg-1013\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "npm",
+      "args": [
+        "run",
+        "typecheck"
+      ],
+      "cwd": "web",
+      "timeoutMs": 300000,
+      "kind": "typecheck",
+      "stdoutPath": "/home/raphael_burnier/code/Raphaelburnier/runs/journaux/verification-63f9316a-9909-473f-9b5d-72cb1e7678f1/4-typecheck.stdout.log",
+      "stderrPath": "/home/raphael_burnier/code/Raphaelburnier/runs/journaux/verification-63f9316a-9909-473f-9b5d-72cb1e7678f1/4-typecheck.stderr.log",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 11646,
+      "stdoutTail": "> cockpit-web@1.0.0 typecheck\n> tsc -p tsconfig.json\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "npm",
+      "args": [
+        "test"
+      ],
+      "cwd": "web",
+      "timeoutMs": 300000,
+      "kind": "test",
+      "stdoutPath": "/home/raphael_burnier/code/Raphaelburnier/runs/journaux/verification-63f9316a-9909-473f-9b5d-72cb1e7678f1/5-test.stdout.log",
+      "stderrPath": "/home/raphael_burnier/code/Raphaelburnier/runs/journaux/verification-63f9316a-9909-473f-9b5d-72cb1e7678f1/5-test.stderr.log",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 3883,
+      "stdoutTail": "2m\u001b[39m\n \u001b[32m✓\u001b[39m src/donnees/reserve-quota.test.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 50\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m src/vues/SourcesRag.test.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 24\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m src/finance/macro-chart.test.ts \u001b[2m(\u001b[22m\u001b[2m2 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 8\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m src/donnees/natures.test.ts \u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 17\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m src/vues/Pipelines.test.ts \u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 38\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m src/ActiviteTaskBoard.test.ts \u001b[2m(\u001b[22m\u001b[2m4 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 97\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m src/vues/VueEnsemble.test.ts \u001b[2m(\u001b[22m\u001b[2m4 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 87\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m src/vues/ListeRuns.test.ts \u001b[2m(\u001b[22m\u001b[2m2 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 7\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m src/vues/RunPipeline.test.ts \u001b[2m(\u001b[22m\u001b[2m2 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 99\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m src/App.test.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 10\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m src/avenir/AVenir.test.ts \u001b[2m(\u001b[22m\u001b[2m13 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 952\u001b[2mms\u001b[22m\u001b[39m\n   \u001b[32m✓\u001b[39m attribution depuis À venir \u001b[2m(8)\u001b[22m\n     \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m n'affiche l'action que pour les objectifs attribuables et montre l'assignation active\u001b[33m 308\u001b[2mms\u001b[22m\u001b[39m\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m32 passed\u001b[39m\u001b[22m\u001b[90m (32)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m136 passed\u001b[39m\u001b[22m\u001b[90m (136)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:26:43\n\u001b[2m   Duration \u001b[22m 3.15s\u001b[2m (transform 67%, import 23%, tests 9%, worker 1%)\u001b[22m\n\u001b[2m  Transform \u001b[22m \u001b[33mtransforming modules took 13.86s\u001b[39m\u001b[2m · 67% of tracked time, re-done on every run\u001b[22m\n\u001b[2m            \u001b[22m \u001b[2mpersist transforms across runs with \u001b[22m\u001b[33mfsModuleCache: true\u001b[39m\n\u001b[2m            \u001b[22m \u001b[2mon CI this only helps when the cache directory is persisted between runs\u001b[22m\n\u001b[2m            \u001b[22m \u001b[2mlearn more: https://vitest.dev/guide/improving-performance#caching-between-reruns\u001b[22m\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "env",
+      "args": [
+        "PLAYWRIGHT_BROWSERS_PATH=0",
+        "npm",
+        "run",
+        "test:e2e"
+      ],
+      "cwd": "web",
+      "timeoutMs": 600000,
+      "kind": "test",
+      "stdoutPath": "/home/raphael_burnier/code/Raphaelburnier/runs/journaux/verification-63f9316a-9909-473f-9b5d-72cb1e7678f1/6-test.stdout.log",
+      "stderrPath": "/home/raphael_burnier/code/Raphaelburnier/runs/journaux/verification-63f9316a-9909-473f-9b5d-72cb1e7678f1/6-test.stderr.log",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 29342,
+      "stdoutTail": "rs.spec.ts:30:1 › navigation depuis un lien direct vers un pipeline (3.5s)\n  ✓   3 [chromium-bureau] › parcours.spec.ts:46:1 › relance du catalogue après une erreur de chargement (1.4s)\n  ✓   4 [chromium-bureau] › parcours.spec.ts:69:1 › double clic sur le formulaire sans double soumission (1.7s)\n  ✓   1 [chromium-bureau] › discussion-run.spec.ts:34:1 › discuter avec l'équipe depuis un run : formulaire prérempli, membre absent signalé, rien d'envoyé (7.0s)\n  ✓   5 [chromium-bureau] › rag.spec.ts:18:1 › le parcours documentaire affiche les citations et leur extrait (1.6s)\n  ✓   7 [chromium-bureau] › rag.spec.ts:29:1 › un PC absent laisse un avertissement et aucune citation inventée (1.1s)\n  ✓   6 [chromium-bureau] › discussion-run.spec.ts:45:1 › discuter depuis une étape : son seul membre est coché et le brouillon saisi est conservé (7.8s)\n  ✓   8 [chromium-mobile] › discussion-run.spec.ts:34:1 › discuter avec l'équipe depuis un run : formulaire prérempli, membre absent signalé, rien d'envoyé (4.6s)\n  ✓   9 [chromium-bureau] › discussion-run.spec.ts:61:1 › un run sans mission n'affiche aucun bouton de discussion (4.3s)\n  ✓  10 [chromium-mobile] › discussion-run.spec.ts:45:1 › discuter depuis une étape : son seul membre est coché et le brouillon saisi est conservé (5.6s)\n  ✓  11 [chromium-mobile] › parcours.spec.ts:30:1 › navigation depuis un lien direct vers un pipeline (1.5s)\n  ✓  13 [chromium-mobile] › parcours.spec.ts:46:1 › relance du catalogue après une erreur de chargement (1.2s)\n  ✓  14 [chromium-mobile] › parcours.spec.ts:69:1 › double clic sur le formulaire sans double soumission (1.5s)\n  ✓  12 [chromium-mobile] › discussion-run.spec.ts:61:1 › un run sans mission n'affiche aucun bouton de discussion (4.3s)\n  ✓  15 [chromium-mobile] › rag.spec.ts:18:1 › le parcours documentaire affiche les citations et leur extrait (1.4s)\n  ✓  16 [chromium-mobile] › rag.spec.ts:29:1 › un PC absent laisse un avertissement et aucune citation inventée (1.3s)\n  16 passed (29.9s)\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "env",
+      "args": [
+        "PLAYWRIGHT_BROWSERS_PATH=0",
+        "npm",
+        "run",
+        "test:e2e",
+        "--",
+        "--config",
+        "serveur/playwright.config.ts"
+      ],
+      "cwd": "web",
+      "timeoutMs": 900000,
+      "kind": "test",
+      "stdoutPath": "/home/raphael_burnier/code/Raphaelburnier/runs/journaux/verification-63f9316a-9909-473f-9b5d-72cb1e7678f1/7-test.stdout.log",
+      "stderrPath": "/home/raphael_burnier/code/Raphaelburnier/runs/journaux/verification-63f9316a-9909-473f-9b5d-72cb1e7678f1/7-test.stderr.log",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 43932,
+      "stdoutTail": " locale, déclarée par COCKPIT_CONTENEUR=1 : ce qui confine le cockpit est désormais la publication loopback de l'hôte.\n[WebServer] Depuis le téléphone : https://cockpit.e2e.invalid\n[WebServer] Ce nom ne répond que si le relais est monté : npm run cockpit:tailnet\n[WebServer] Approbations lues dans /tmp/cockpit-e2e-7qU3ZL/approvals\n[WebServer] Ctrl+C pour arrêter.\n[WebServer] Relais prêts : http://127.0.0.1:4611 (identité recette-e2e@example.test), http://[::1]:4611 (sans identité)\nRunning 10 tests using 1 worker\n  ✓   1 [chromium-bureau] › serveur/prioriser.spec.ts:70:1 › monter une tâche n'écrit que les notes déplacées, ordre relu après rechargement (1.0s)\n  ✓   2 [chromium-bureau] › serveur/prioriser.spec.ts:109:1 › une panne de la base est signalée, l'ordre revient, puis la relance écrit une fois (6.1s)\n  ✓   3 [chromium-bureau] › serveur/prioriser.spec.ts:145:1 › sans identité du tailnet, le nouvel ordre est refusé et rien n'est écrit (528ms)\n  ✓   4 [chromium-bureau] › serveur/revues-locales.spec.ts:18:1 › revue consultative : clic, bail, résultat, rechargement et SHA périmé (4.5s)\n  ✓   5 [chromium-bureau] › serveur/revues-locales.spec.ts:112:1 › un historique en échec ne bloque pas l'état et un ID disparu est purgé (4.5s)\n  ✓   6 [chromium-mobile] › serveur/prioriser.spec.ts:70:1 › monter une tâche n'écrit que les notes déplacées, ordre relu après rechargement (909ms)\n  ✓   7 [chromium-mobile] › serveur/prioriser.spec.ts:109:1 › une panne de la base est signalée, l'ordre revient, puis la relance écrit une fois (6.1s)\n  ✓   8 [chromium-mobile] › serveur/prioriser.spec.ts:145:1 › sans identité du tailnet, le nouvel ordre est refusé et rien n'est écrit (576ms)\n  ✓   9 [chromium-mobile] › serveur/revues-locales.spec.ts:18:1 › revue consultative : clic, bail, résultat, rechargement et SHA périmé (4.6s)\n  ✓  10 [chromium-mobile] › serveur/revues-locales.spec.ts:112:1 › un historique en échec ne bloque pas l'état et un ID disparu est purgé (4.4s)\n  10 passed (44.4s)\n",
+      "stderrTail": " ...` to show where the warning was created)\n[WebServer] Error: database is locked\n[WebServer]     at transaction (/workspace/src/taches-vault.js:90:6)\n[WebServer]     at /workspace/src/taches-vault.js:481:29\n[WebServer]     at avec (/workspace/src/taches-vault.js:79:12)\n[WebServer]     at Object.demanderEcritures (/workspace/src/taches-vault.js:481:10)\n[WebServer]     at Object.ordonner (/workspace/src/taches-planning.js:120:46)\n[WebServer]     at action (/workspace/src/api-taches-vault.js:113:28)\n[WebServer]     at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n[WebServer]     at async Object.router (/workspace/src/api-taches-vault.js:192:7)\n[WebServer]     at async traiter (/workspace/bin/cockpit.js:421:9)\n[WebServer]     at async servir (/workspace/bin/cockpit.js:451:5) {\n[WebServer]   code: 'ERR_SQLITE_ERROR',\n[WebServer]   errcode: 5,\n[WebServer]   errstr: 'database is locked'\n[WebServer] }\n(node:276) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n[WebServer] Error: database is locked\n[WebServer]     at transaction (/workspace/src/taches-vault.js:90:6)\n[WebServer]     at /workspace/src/taches-vault.js:481:29\n[WebServer]     at avec (/workspace/src/taches-vault.js:79:12)\n[WebServer]     at Object.demanderEcritures (/workspace/src/taches-vault.js:481:10)\n[WebServer]     at Object.ordonner (/workspace/src/taches-planning.js:120:46)\n[WebServer]     at action (/workspace/src/api-taches-vault.js:113:28)\n[WebServer]     at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n[WebServer]     at async Object.router (/workspace/src/api-taches-vault.js:192:7)\n[WebServer]     at async traiter (/workspace/bin/cockpit.js:421:9)\n[WebServer]     at async servir (/workspace/bin/cockpit.js:451:5) {\n[WebServer]   code: 'ERR_SQLITE_ERROR',\n[WebServer]   errcode: 5,\n[WebServer]   errstr: 'database is locked'\n[WebServer] }\n"
+    }
+  ],
+  "failures": [],
+  "moteur": {
+    "cible": "/agent-orchestrator",
+    "commit": "d504c0d0326a3cbbd470916fa456a7bc87dad681"
+  },
+  "verdict": "PASS",
+  "finishedAt": "2026-12-24T12:28:01.063Z"
+}
