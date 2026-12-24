@@ -18,7 +18,7 @@
     "alerter": "node bin/alerter.js",
     "reserve:installer": "node bin/installer-reserve.js",
     "test:reserve-cli": "node --test test/reserve-cli.test.js",
-    "test:sauvegardes": "node --no-warnings --test test/sauvegardes.test.js"
+    "test:sauvegardes": "node --no-warnings --test test/sauvegardes.test.js test/acces-ssh.test.js"
   },
   "dependencies": {
     "agent-orchestrator": "file:../agent-orchestrator",
