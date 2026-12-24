@@ -219,7 +219,7 @@ attendre, parce qu'il n'y a alors rien à déposer non plus.
 
 ```bash
 npm install
-npm test                 # 128 vérifications, sans réseau ni credentials
+npm test                 # suite de vérifications du dépôt, sans réseau ni credentials
 ```
 
 Les tests du stage `approval` tournent sur un pipeline neutre, `test/fixtures/approbation.json`,
