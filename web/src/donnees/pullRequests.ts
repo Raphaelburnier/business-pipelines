@@ -13,6 +13,15 @@ export interface EtatCI {
   basePerimee?: boolean;
 }
 
+/** La revue Claude arrêtée par un quota ou une panne : elle repart seule, trois fois au plus. */
+export interface RevueArretee {
+  etat: "attente" | "arretee";
+  cause: "quota" | "panne" | "inconnue";
+  repriseLe: string | null;
+  relances: number;
+  max: number;
+}
+
 export interface PullRequestOuverte {
   numero: number;
   titre: string;
@@ -36,6 +45,7 @@ export interface PullRequestOuverte {
   raison: string | null;
   fusionEnCours: boolean;
   ciRelanceEnCours: boolean;
+  revue?: RevueArretee;
 }
 
 export interface PullRequestFusionnee {
@@ -102,6 +112,20 @@ export function prsDeLaLivraison(etat: EtatPullRequests | null, commits: CommitL
     }
   }
   return out.sort((a, b) => Date.parse(b.fusionneeLe) - Date.parse(a.fusionneeLe));
+}
+
+const CAUSES_REVUE = { quota: "quota Claude épuisé", panne: "panne de Claude", inconnue: "Claude indisponible" };
+
+/** Où en est une revue arrêtée, en une phrase. L'heure est celle de l'appareil. */
+export function texteRevue(revue: RevueArretee, maintenant: number): string {
+  const cause = CAUSES_REVUE[revue.cause];
+  if (revue.etat === "arretee" || !revue.repriseLe) {
+    return `Revue Claude arrêtée (${cause}) après ${revue.relances} relances : à relancer à la main sur GitHub.`;
+  }
+  const reprise = new Date(revue.repriseLe);
+  if (reprise.getTime() <= maintenant) return `Revue Claude arrêtée (${cause}) : relance en cours.`;
+  const quand = reprise.toLocaleString("fr-CH", { weekday: "long", hour: "2-digit", minute: "2-digit" });
+  return `Revue Claude en attente (${cause}) : elle reprend seule ${quand}.`;
 }
 
 /** « business-pipelines #63 » : le dépôt sans son propriétaire. */
