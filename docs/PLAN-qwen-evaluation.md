@@ -39,6 +39,9 @@ pour s'en servir.
    qui tente une connexion échoue.
 4. Modèles. Vérifier que `qwen3.5:9b` existe puis le télécharger, créer les variantes 40k des
    trois candidats, relever leurs empreintes.
+   Changement accepté par Raphaël le 27 décembre 2026 : `qwen2.5:14b` passe de 40k à 16k. À 40k
+   il prend 15,7 Go pour une carte de 12 Go et écrit environ 4 tokens/s, trop près du seuil de
+   rejet (3) ; à 16k, 8,3 tokens/s mesurés. Les tâches réussies restent sous 4 000 tokens par tour.
 5. Passage réel, carte libre (`/api/ps` vide avant chaque tâche).
 6. Rapport et décision de Raphaël.
 
