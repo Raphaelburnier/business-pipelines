@@ -25,7 +25,8 @@ ssh-keygen -t ed25519 -C agenticos-admin -f ~/.ssh/agenticos-admin   # avec une 
 ```
 
 Ne jamais charger `agenticos-admin` dans un agent SSH : une clé déverrouillée y sert à tous les
-programmes du compte.
+programmes du compte. `bin/livrer.sh`, le secours de livraison, l'utilise en redemandant la phrase
+secrète à chaque connexion.
 
 ## 2. Installer, sur le NAS
 
