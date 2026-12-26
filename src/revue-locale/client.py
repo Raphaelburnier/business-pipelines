@@ -11,6 +11,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+from urllib.parse import quote
 import urllib.request
 
 try:
@@ -92,9 +93,14 @@ def github(endpoint):
 
 def verify_pr(job, api=github):
     pr = api(f"repos/{job['depot']}/pulls/{job['pr']}")
-    if (pr.get('state') != 'open' or pr.get('base', {}).get('sha') != job['base_sha'] or
-            pr.get('head', {}).get('sha') != job['head_sha'] or
-            pr.get('base', {}).get('repo', {}).get('full_name', '').lower() != job['depot'].lower()):
+    base = pr.get('base', {})
+    if (pr.get('state') != 'open' or pr.get('head', {}).get('sha') != job['head_sha'] or
+            base.get('repo', {}).get('full_name', '').lower() != job['depot'].lower() or not base.get('ref')):
+        raise Unavailable('PR fermée ou révisions périmées.')
+    # base.sha d'une PR reste figé quand la branche cible avance. Le cockpit fixe la tête
+    # courante de cette branche : c'est elle qu'il faut relire.
+    tip = api(f"repos/{job['depot']}/commits/{quote(base['ref'], safe='')}")
+    if tip.get('sha') != job['base_sha']:
         raise Unavailable('PR fermée ou révisions périmées.')
 
 

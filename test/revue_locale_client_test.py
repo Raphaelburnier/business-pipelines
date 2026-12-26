@@ -18,8 +18,9 @@ GOOD = {'verdict': 'APPROVE', 'risk_level': 'low', 'summary': 'Aucun défaut dé
 
 
 class Api:
-    def __init__(self, mode='100644', path='module.py'):
+    def __init__(self, mode='100644', path='module.py', tip='a'*40):
         self.calls = []
+        self.tip = tip
         self.path, self.mode = path, mode
         self.contents = {'a'*40: 'return_value = 1\n', 'b'*40: 'return_value = 2\n'}
         self.blobs = {}
@@ -31,7 +32,10 @@ class Api:
     def __call__(self, endpoint):
         self.calls.append(endpoint)
         if '/pulls/' in endpoint:
-            return {'state': 'open', 'base': {'sha': JOB['base_sha'], 'repo': {'full_name': JOB['depot']}}, 'head': {'sha': JOB['head_sha']}}
+            return {'state': 'open', 'base': {'sha': 'f'*40, 'ref': 'release/v1', 'repo': {'full_name': JOB['depot']}}, 'head': {'sha': JOB['head_sha']}}
+        if '/commits/' in endpoint:
+            assert endpoint.endswith('/commits/release%2Fv1'), endpoint
+            return {'sha': self.tip}
         if '/compare/' in endpoint:
             return {'merge_base_commit': {'sha': 'a'*40}, 'files': [{'filename': self.path, 'status': 'modified'}]}
         if '/git/trees/' in endpoint:
@@ -61,6 +65,11 @@ class ClientTest(unittest.TestCase):
         api = Api()
         self.assertEqual(client.collect(JOB, api)['files'][0]['after'], 'return_value = 2\n')
         self.assertTrue(all(x.startswith('repos/example/project/') for x in api.calls))
+
+    def test_base_is_the_current_tip_of_the_target_branch(self):
+        client.verify_pr(JOB, Api())  # base.sha figé et différent : la PR reste relisible.
+        with self.assertRaisesRegex(client.Unavailable, 'périmées'):
+            client.verify_pr(JOB, Api(tip='c'*40))
 
     def test_secret_is_refused_before_blob_access(self):
         for name in ['.ENV.production', 'credentials.json', '.npmrc']:
