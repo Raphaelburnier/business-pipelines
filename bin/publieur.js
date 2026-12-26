@@ -4,6 +4,7 @@
 const path = require("path");
 const publieur = require("../src/publieur");
 const pullRequests = require("../src/pull-requests");
+const repriseRevue = require("../src/reprise-revue");
 const suivi = require("../src/suivi-livraisons");
 const { lireAutorises } = require("../src/livreur");
 const rattachements = require("../src/rattachements");
@@ -42,6 +43,8 @@ const DEPOT_COCKPIT = process.env.COCKPIT_DEPOT || "Raphaelburnier/business-pipe
 const FUSION_AUTO = !["0", "false", "non", "off"].includes(String(process.env.PUBLIEUR_FUSION_AUTO ?? "1").toLowerCase());
 // Remettre à jour les PR d'agents vertes dont la base a avancé. `0` les laisse au bouton du cockpit.
 const MAJ_BASE_AUTO = !["0", "false", "non", "off"].includes(String(process.env.PUBLIEUR_MAJ_BASE_AUTO ?? "1").toLowerCase());
+// Relancer la revue Claude qu'un quota ou une panne a arrêtée. `0` la laisse à relancer à la main.
+const REPRISE_REVUE_AUTO = !["0", "false", "non", "off"].includes(String(process.env.PUBLIEUR_REPRISE_REVUE_AUTO ?? "1").toLowerCase());
 
 if (!JETON_PUBLICATION) {
   console.error("GITHUB_TOKEN_FUSION et GITHUB_TOKEN_PUBLIEUR absents : rien ne sera publié. Voir specs/publieur.env.example.");
@@ -165,11 +168,31 @@ async function releverPullRequests() {
   let instantane = null;
   try {
     instantane = await pullRequests.relever({ api: apiFusion, depots: PR_DEPOTS });
+    if (store && REPRISE_REVUE_AUTO) await repriseRevue.annoter({ api: apiFusion, store, instantane, journal: (l) => console.error(l) });
     pullRequests.ecrireInstantane(PR_INSTANTANE, instantane);
   } catch (err) {
     console.error(`relevé des PR : ${String(err.message).split("\n")[0]}`);
   }
   if (instantane && MAJ_BASE_AUTO) await mettreAJourBasesDepassees(instantane);
+  if (instantane) await reprendreRevues(instantane);
+}
+
+// GitHub peut montrer l'ancienne tentative encore un instant après une relance, et un refus se
+// répéterait à chaque passage : une même tentative n'est redemandée qu'après un quart d'heure.
+const REESSAI_REVUE_MS = 15 * 60_000;
+const revuesDemandees = new Map();
+async function reprendreRevues(instantane) {
+  for (const revue of repriseRevue.aRelancer(instantane)) {
+    const cle = `${revue.depot}#${revue.runId}@${revue.tentative}`;
+    if (Date.now() - (revuesDemandees.get(cle) ?? 0) < REESSAI_REVUE_MS) continue;
+    revuesDemandees.set(cle, Date.now());
+    try {
+      await repriseRevue.relancer({ api: apiFusion, ...revue });
+      console.log(`${revue.depot}#${revue.numero} : revue Claude relancée (relance ${revue.tentative} sur ${repriseRevue.RELANCES_MAX})`);
+    } catch (err) {
+      console.error(`${revue.depot}#${revue.numero} : relance de la revue refusée : ${String(err.message).split("\n")[0]}`);
+    }
+  }
 }
 
 // Une PR d'agent verte sur une base dépassée attendrait sans fin : sa branche est mise à jour
