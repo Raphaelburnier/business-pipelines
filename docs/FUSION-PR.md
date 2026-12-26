@@ -81,6 +81,25 @@ et part en avance rapide.
 Le workflow `agent-gated-merge.yml` d'un dépôt de projet ne voit pas ces preuves. Il ne doit
 donc pas fusionner les branches `agent/` : elles sont laissées au publieur.
 
+## Reprise de la revue Claude
+
+Quand un quota ou une panne arrête la revue Claude d'une PR, le publieur relance cette même revue
+(`src/reprise-revue.js`). Il ne confie jamais la PR à un autre modèle : le relais Codex du workflow
+est en pause, et son étape est sautée tant que `OPENAI_API_KEY` est absente du dépôt.
+
+- **Quoi** : seulement un arrêt dont le commentaire publié porte le motif `quota` ou
+  `provider_error`, sur la tête courante. Une revue négative, partielle ou refusée pour sa taille
+  n'est jamais relancée.
+- **Quand** : l'action masque l'erreur de Claude, donc le quota se lit dans les mesures que le PC
+  envoie au cockpit (même compte). Fenêtre à 95 % ou plus : une minute après sa réinitialisation.
+  Quota disponible : panne, 30 minutes, puis cinq heures après chaque nouvel échec. Aucune mesure
+  récente : cinq heures, la cadence de prudence du moteur.
+- **Combien** : trois relances par run de revue, comptées par GitHub (`run_attempt`). Attendre le
+  quota n'en consomme aucune. Ensuite la page Décisions demande une relance à la main.
+- **Ensuite** : la fin de la revue réveille `agent-gated-merge.yml`, dont les règles ne changent pas.
+
+`PUBLIEUR_REPRISE_REVUE_AUTO=0` laisse toutes les relances à la main.
+
 ## Mise en service
 
 1. Fusionner explicitement les PR du moteur et du registre, puis celle du cockpit :
