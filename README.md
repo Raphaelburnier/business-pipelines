@@ -228,7 +228,7 @@ et ne dépendent d'aucun domaine.
 ## Livrer sur le NAS
 
 ```bash
-bin/livrer.sh              # construit, dépose, déploie : une question, puis le mot de passe sudo du NAS
+bin/livrer.sh              # construit, dépose, déploie : une question, la phrase secrète, puis le mot de passe sudo
 bin/livrer.sh --preparer   # dépose sans déployer, et affiche la commande de bascule
 bin/livrer.sh --local      # construit seulement, dans ~/releases
 ```
@@ -241,6 +241,10 @@ l'archive une fois déposée, puis lance `deploy.sh` (tiré de `deploy/nas/deplo
 sauvegarde, construction des images, bascule, et retour à l'ancienne version si le cockpit ne
 repart pas. Le front se construit et les tests tournent pendant la construction de l'image,
 sur le NAS : un test qui échoue arrête tout avant la bascule.
+
+Ce script est le secours, réservé à un humain : il se connecte avec la clé d'administration
+(`deploy/acces-ssh/README.md`) et demande sa phrase secrète à chaque connexion, trois fois pour
+une livraison. `NAS=` et `CLE=` changent la cible et la clé.
 
 ### Le livreur
 
