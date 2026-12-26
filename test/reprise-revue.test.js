@@ -111,6 +111,15 @@ test("revue négative, partielle, trop grande, en cours ou annulée : jamais rel
   }
 }));
 
+test("mesures illisibles : le relevé des PR continue, aucune revue n'est relancée à l'aveugle", async () => {
+  const m = monter();
+  const erreurs = [];
+  const store = { db: { prepare() { throw new Error("database is locked"); } } };
+  await reprise.annoter({ api: m.api, store, instantane: m.instantane, maintenant: ECHEC + 24 * H, journal: (l) => erreurs.push(l) });
+  assert.match(erreurs.join(), /reprise des revues reportée : database is locked/);
+  assert.deepStrictEqual([m.laPR.revue, reprise.aRelancer(m.instantane, ECHEC + 24 * H)], [undefined, []]);
+});
+
 test("la relance relit GitHub : tête déplacée ou revue déjà repartie, rien ne part", async () => {
   const demande = { depot: DEPOT, numero: 60, runId: 77, tentative: 1 };
   const m = monter();

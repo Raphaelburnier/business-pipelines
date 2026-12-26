@@ -91,9 +91,19 @@ async function lireArret({ api, depot, pr }) {
 // Une base dépassée change bientôt la tête, donc la revue : la relancer ne servirait à rien.
 const aSuivre = (pr) => pr.etat === "open" && !pr.brouillon && pr.interne && pr.versDefaut && SHA.test(String(pr.sha)) && !pr.ci?.basePerimee;
 
-/** Ajoute `revue` aux PR de l'instantané dont la revue attend. Une PR illisible n'arrête rien. */
+/**
+ * Ajoute `revue` aux PR de l'instantané dont la revue attend. Ne lève jamais : le relevé des PR
+ * s'écrit juste après et ne doit pas dépendre de cette reprise.
+ */
 async function annoter({ api, store, instantane, maintenant = Date.now(), journal = () => {} }) {
-  const fenetres = dernieresFenetres(store, maintenant);
+  let fenetres;
+  try {
+    fenetres = dernieresFenetres(store, maintenant);
+  } catch (err) {
+    // Sans les mesures, un quota épuisé passerait pour une cause inconnue : on attend le passage suivant.
+    journal(`mesures de quota illisibles, reprise des revues reportée : ${String(err.message).split("\n")[0]}`);
+    return;
+  }
   for (const d of instantane?.depots || []) {
     for (const pr of (d.ouvertes || []).filter(aSuivre)) {
       try {
