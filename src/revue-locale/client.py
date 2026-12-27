@@ -11,6 +11,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+from urllib.parse import quote
 import urllib.request
 
 try:
@@ -92,9 +93,14 @@ def github(endpoint):
 
 def verify_pr(job, api=github):
     pr = api(f"repos/{job['depot']}/pulls/{job['pr']}")
-    if (pr.get('state') != 'open' or pr.get('base', {}).get('sha') != job['base_sha'] or
-            pr.get('head', {}).get('sha') != job['head_sha'] or
-            pr.get('base', {}).get('repo', {}).get('full_name', '').lower() != job['depot'].lower()):
+    base = pr.get('base', {})
+    if (pr.get('state') != 'open' or pr.get('head', {}).get('sha') != job['head_sha'] or
+            base.get('repo', {}).get('full_name', '').lower() != job['depot'].lower() or not base.get('ref')):
+        raise Unavailable('PR fermée ou révisions périmées.')
+    # base.sha d'une PR reste figé quand la branche cible avance. Le cockpit fixe la tête
+    # courante de cette branche : c'est elle qu'il faut relire.
+    tip = api(f"repos/{job['depot']}/commits/{quote(base['ref'], safe='')}")
+    if tip.get('sha') != job['base_sha']:
         raise Unavailable('PR fermée ou révisions périmées.')
 
 
@@ -144,12 +150,26 @@ def collect(job, api=github):
     return canonical_input(files, 'Rechercher uniquement les défauts démontrables introduits par cette PR, avec interactions entre fichiers.')
 
 
+def decoder_schema(value):
+    """Éviter les répétitions géantes de llama.cpp ; Pydantic garde les bornes.
+
+    Les maxLength (jusqu'à 20 000 pour un patch) dépassent le plafond de
+    compilation de grammaire d'Ollama. Seul le guidage du décodeur les omet :
+    le prompt conserve le schéma complet et parse_review impose ses limites.
+    """
+    if isinstance(value, dict):
+        return {k: decoder_schema(v) for k, v in value.items() if k != 'maxLength'}
+    if isinstance(value, list):
+        return [decoder_schema(v) for v in value]
+    return value
+
+
 def infer(payload, tokenizer, transport=http):
     messages = messages_for(payload)
     expected = len(tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True, return_dict=False))
     if expected + 512 > 2048:
         raise Unavailable('Contexte trop long : revue complète indisponible.')
-    result = transport('/api/chat', {'model': MODEL, 'messages': messages, 'format': REVIEW_SCHEMA,
+    result = transport('/api/chat', {'model': MODEL, 'messages': messages, 'format': decoder_schema(REVIEW_SCHEMA),
         'stream': False, 'keep_alive': 0, 'options': {'temperature': 0, 'seed': 3407, 'num_ctx': 2048, 'num_predict': 512}}, timeout=180)
     used = result.get('prompt_eval_count')
     if (result.get('done') is not True or result.get('done_reason') != 'stop' or type(used) is not int or abs(used - expected) > 8):

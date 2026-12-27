@@ -2,7 +2,7 @@
 #
 # Livre le cockpit sur le NAS en une commande, depuis le PC.
 #
-#   bin/livrer.sh              construit, dépose, puis déploie (mot de passe sudo du NAS)
+#   bin/livrer.sh              construit, dépose, puis déploie (phrase secrète, mot de passe sudo)
 #   bin/livrer.sh --preparer   construit et dépose, sans déployer
 #   bin/livrer.sh --local      construit l'archive ici seulement
 #   bin/livrer.sh --oui        sans question de confirmation
@@ -19,9 +19,15 @@
 # deploy/nas/deploy.sh.modele. C'est lui qui sauvegarde, bascule et restaure en cas
 # d'échec. Seule sa dernière étape demande sudo, donc le mot de passe, et c'est voulu : les
 # agents fusionnent sans relecture humaine, la mise en production reste une décision.
+#
+# L'accès passe par la clé d'administration (deploy/acces-ssh/README.md), dont la phrase
+# secrète est demandée à chaque connexion : trois fois pour une livraison, deux avec
+# --preparer, une avec --livreur. Ni agent SSH ni connexion partagée : une clé déverrouillée
+# ou un canal ouvert serviraient à tout programme du compte pendant la livraison.
 set -euo pipefail
 
 NAS="${NAS:-admindunas@192.168.1.18}"
+CLE="${CLE:-$HOME/.ssh/agenticos-admin}"
 BUSINESS=/volume1/docker/business-pipelines
 RELEASES=/volume1/docker/releases
 
@@ -49,14 +55,23 @@ done
 etape() { printf '\n\033[1;33m» %s\033[0m\n' "$*"; }
 arreter() { echo "Arrêt : $*" >&2; exit 1; }
 
+# Les options passent avant ~/.ssh/config : un alias mal réglé ne rouvre ni agent ni partage.
+OPTIONS_SSH=(-i "$CLE" -o IdentitiesOnly=yes -o IdentityAgent=none -o AddKeysToAgent=no
+  -o PreferredAuthentications=publickey -o ControlMaster=no -o ControlPath=none -o ConnectTimeout=10)
+nas() { ssh "${OPTIONS_SSH[@]}" "$@"; }
+
+if [[ "$mode" != local ]]; then
+  [[ -f "$CLE" ]] || arreter "clé d'administration absente : $CLE (CLE= pour en indiquer une autre)"
+fi
+
 # Le livreur ne se livre pas lui-même (docs/SPEC-livraison.md, §3.6) : sa mise à jour est
 # celle-ci, à la main. Il se construit depuis le code déjà livré dans $BUSINESS, jamais depuis
-# ce poste. Pas de mot de passe : le compte a droit à `sudo -n` sur le seul binaire docker.
+# ce poste. Un seul sudo pour les trois commandes, donc un seul mot de passe.
 if [[ "$mode" == livreur ]]; then
   etape "Livreur : construction et redémarrage depuis la version en place sur le NAS"
-  ssh -n -o BatchMode=yes "$NAS" "cd $BUSINESS && sudo -n /usr/local/bin/docker compose build livreur \
-    && sudo -n /usr/local/bin/docker compose up -d livreur && sleep 5 \
-    && sudo -n /usr/local/bin/docker logs --tail 20 business_livreur"
+  nas -t "$NAS" "sudo sh -c 'cd $BUSINESS && /usr/local/bin/docker compose build livreur \
+    && /usr/local/bin/docker compose up -d livreur && sleep 5 \
+    && /usr/local/bin/docker logs --tail 20 business_livreur'"
   exit 0
 fi
 
@@ -85,16 +100,17 @@ if [[ "$mode" != local ]]; then
   etape "État du NAS"
   # Un volume passé en lecture seule (disques retirés à chaud, le 2026-09-28) ferait
   # échouer le dépôt à mi-chemin : mieux vaut le dire avant de construire quoi que ce soit.
-  # `ssh -n` partout où rien n'est envoyé : sans lui, ssh avalerait l'entrée standard, et
-  # avec elle la réponse à la question de confirmation plus bas.
-  montage="$(ssh -n -o BatchMode=yes -o ConnectTimeout=10 "$NAS" "grep ' /volume1 ' /proc/mounts" || true)"
-  [[ -n "$montage" ]] || arreter "NAS injoignable, ou /volume1 absent"
+  # `-n` : sans lui, ssh avalerait l'entrée standard, et avec elle la réponse à la question de
+  # confirmation plus bas. La phrase secrète, elle, se lit sur le terminal.
+  etat="$(nas -n "$NAS" "grep ' /volume1 ' /proc/mounts; cat $BUSINESS/.release 2>/dev/null; true")" \
+    || arreter "connexion au NAS impossible : NAS injoignable, ou phrase secrète refusée"
+  montage="$(grep ' /volume1 ' <<<"$etat" || true)"
+  [[ -n "$montage" ]] || arreter "/volume1 absent du NAS"
   [[ "$montage" == *" rw,"* ]] || arreter "/volume1 est en lecture seule sur le NAS : vérifier le stockage dans DSM"
 
-  en_production="$(ssh -n -o BatchMode=yes "$NAS" "cat $BUSINESS/.release 2>/dev/null" || true)"
-  cockpit_prod="$(sed -n 's/^cockpit=//p' <<<"$en_production")"
-  moteur_prod="$(sed -n 's/^moteur=//p' <<<"$en_production")"
-  registre_prod="$(sed -n 's/^registre=//p' <<<"$en_production")"
+  cockpit_prod="$(sed -n 's/^cockpit=//p' <<<"$etat")"
+  moteur_prod="$(sed -n 's/^moteur=//p' <<<"$etat")"
+  registre_prod="$(sed -n 's/^registre=//p' <<<"$etat")"
   if [[ -z "$cockpit_prod" ]]; then
     echo "En production : inconnu (release antérieure à bin/livrer.sh)"
   else
@@ -167,21 +183,22 @@ fi
 
 etape "Dépôt sur le NAS ($RELEASES/$release)"
 cible="$RELEASES/$release"
-ssh -n -o BatchMode=yes "$NAS" "umask 077 && mkdir -p '$cible'"
-ssh -o BatchMode=yes "$NAS" "cat > '$cible/$archive'" <"$travail/$archive"
-ssh -o BatchMode=yes "$NAS" "cat > '$cible/deploy.sh' && chmod 700 '$cible/deploy.sh'" <"$travail/deploy.sh"
-distante="$(ssh -n -o BatchMode=yes "$NAS" "sha256sum '$cible/$archive'" | cut -d' ' -f1)"
-[[ "$distante" == "$empreinte" ]] || arreter "empreinte différente sur le NAS ($distante), rien n'a été déployé"
+# Une seule connexion : elle crée le dossier, reçoit les deux fichiers et rend leur empreinte.
+attendues="$(cd "$travail" && sha256sum "$archive" deploy.sh)"
+distantes="$(tar -cf - -C "$travail" "$archive" deploy.sh | nas "$NAS" "umask 077 && mkdir -p '$cible' && cd '$cible' \
+  && tar -xf - && chmod 700 deploy.sh && sha256sum '$archive' deploy.sh")" \
+  || arreter "dépôt interrompu, rien n'a été déployé"
+[[ "$distantes" == "$attendues" ]] || arreter "empreintes différentes sur le NAS, rien n'a été déployé"
 echo "Déposée et vérifiée."
 
 if [[ "$mode" == preparer ]]; then
   echo
   echo "Pour déployer :"
-  echo "  ssh -t $NAS 'sudo sh $cible/deploy.sh'"
+  echo "  ssh -t -i $CLE -o IdentitiesOnly=yes -o IdentityAgent=none $NAS 'sudo sh $cible/deploy.sh'"
   exit 0
 fi
 
-etape "Déploiement (mot de passe sudo du NAS)"
-ssh -t "$NAS" "sudo sh '$cible/deploy.sh'"
+etape "Déploiement (phrase secrète, puis mot de passe sudo du NAS)"
+nas -t "$NAS" "sudo sh '$cible/deploy.sh'"
 echo
 echo "Livré : $version"

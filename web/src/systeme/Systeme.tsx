@@ -12,6 +12,8 @@ import {
   JALONS,
   LIENS,
   OUVERTS,
+  PIPELINE,
+  RELEVE,
   TRANSITIONS,
   type Brique,
   type Etape,
@@ -79,7 +81,6 @@ function Fiche({ id, onSelection, refFiche }: { id: string | null; onSelection: 
           <span className="sens">{sens === "entrant" ? "reçoit de" : "va vers"}</span>
           <strong>{autre?.titre}</strong>
           {l.libelle && <em>{l.libelle}</em>}
-          {l.bloque && <em className="bloque">bloqué</em>}
         </button>
       </li>
     );
@@ -100,6 +101,7 @@ function Fiche({ id, onSelection, refFiche }: { id: string | null; onSelection: 
         <span>{b.sous}</span>
         {b.depuis && <span>depuis le {b.depuis}</span>}
         {b.depot && <span>dépôt {b.depot}</span>}
+        {b.services && <span>service {b.services.join(", ")}</span>}
       </div>
       <p>{b.resume}</p>
       <ul className="faits">
@@ -131,7 +133,7 @@ function Parcours({ famille, selection, onSelection }: { famille: Famille; selec
           const de = PAR_ID.get(l.de);
           const vers = PAR_ID.get(l.vers);
           return (
-            <li key={`${l.de}-${l.vers}`} className={l.bloque ? "bloque" : ""}>
+            <li key={`${l.de}-${l.vers}`}>
               <span className="num">{String(i + 1).padStart(2, "0")}</span>
               <button type="button" aria-pressed={selection === l.de} onClick={() => onSelection(l.de)}>
                 {de?.titre}
@@ -139,7 +141,6 @@ function Parcours({ famille, selection, onSelection }: { famille: Famille; selec
               <span className="fleche">
                 <i aria-hidden="true" />
                 {l.libelle ?? "vers"}
-                {l.bloque && " · bloqué"}
               </span>
               <button type="button" aria-pressed={selection === l.vers} onClick={() => onSelection(l.vers)}>
                 {vers?.titre}
@@ -204,7 +205,7 @@ const ETAPE_PAR_ID = new Map(ETAPES.map((e) => [e.id, e]));
 
 // Le chemin principal d'un run qui réussit ; le reste (quota, budget, échec, correction) se
 // lit comme des embranchements, accrochés à l'étape d'où ils partent.
-const PRINCIPAL = ["b-decision", "b-commande", "b-runner", "b-deps", "b-plan", "b-impl", "b-verify", "b-verdict", "b-livraison", "b-pr", "b-ci", "b-retour"];
+const PRINCIPAL = ["b-decision", "b-commande", "b-runner", "b-plan", "b-impl", "b-verify", "b-lint", "b-revue", "b-livraison", "b-pr", "b-ci", "b-retour", "b-prod"];
 
 const MOT_GENRE: Record<Etape["genre"], string> = {
   humain: "décision humaine",
@@ -218,8 +219,8 @@ function Boucle() {
   return (
     <div className="sy-boucle">
       <p className="sy-intro">
-        Le trajet réel d'un run <b>improve-app@4</b> sur un projet de développement, de la décision jusqu'au retour de <code>main</code> sur le NAS. Budget : 3 $ par run,
-        80 tours au total, 35 par agent. Le seul cycle, <code>correction</code>, couvre implement, verify et verdict avec <code>maxLoops: 1</code>.
+        Le trajet d'un run <b>{PIPELINE}</b> sur un projet de développement, de la décision jusqu'à la production. Les tests, le linter et les revues
+        renvoient au code en cas d'échec : deux corrections au maximum pour tout le cycle.
       </p>
       <div className="sy-genres" aria-label="Nature des étapes">
         {(Object.keys(MOT_GENRE) as Etape["genre"][]).map((g) => (
@@ -285,11 +286,10 @@ function GardeFous() {
 }
 
 const NOM_PROJET: Record<(typeof JALONS)[number]["projet"], string> = {
-  saas: "Saas-generator",
   moteur: "agent-orchestrator",
   cockpit: "business-pipelines",
   registre: "agent-registry",
-  modeles: "OmniRoute",
+  securite: "sécurité",
   runs: "runs",
 };
 
@@ -322,14 +322,13 @@ function Chronologie() {
 
 // ---------- Page ----------
 
-// Le registre relevé le 2026-09-30 (agent-registry d4cd157) : 23 agents en 25 versions, 5
-// versions de pipeline. Les chiffres d'avant (26 et 6) ne correspondaient à aucun dépôt.
+// Compté dans agent-registry au commit dd187ac.
 const CHIFFRES: Array<{ valeur: string; libelle: string }> = [
-  { valeur: String(BRIQUES.filter((b) => b.genre === "service").length), libelle: "services" },
-  { valeur: "23", libelle: "agents · 25 versions" },
-  { valeur: "5", libelle: "versions de pipeline" },
+  { valeur: String(BRIQUES.flatMap((b) => b.services ?? []).length), libelle: "services Docker" },
+  { valeur: "13", libelle: "agents · 22 versions" },
+  { valeur: "4", libelle: "pipelines · 18 versions" },
   { valeur: String(GARDE_FOUS.length), libelle: "garde-fous" },
-  { valeur: String(JALONS.length), libelle: "jalons depuis juillet" },
+  { valeur: String(JALONS.length), libelle: "jalons depuis août" },
 ];
 
 /** `topologie` : le graphe vivant (machines, projets, flux), fourni par la coquille qui garde sa sélection. */
@@ -349,11 +348,11 @@ export function Systeme({ page, aller, topologie }: { page: PageSysteme; aller: 
       {page === "topologie" ? <div className="sy-topologie">{topologie}</div> : page === "fonctionnement" ? <Fonctionnement /> : <>
       <header className="sy-hero">
         <div>
-          <span className="kicker">SYS//MAP · relevé du 2026-09-30</span>
+          <span className="kicker">SYS//MAP · relevé du {RELEVE}</span>
           <h2>Les boucles agentiques, de bout en bout</h2>
           <p>
-            Trois dépôts système (cockpit, moteur, registre), deux machines et un humain. Le NAS décide et stocke, le PC calcule, les agents travaillent
-            dans des pipelines à gates de code, et un run réussi rejoint la production sans clé exposée.
+            Le NAS décide et garde la mémoire, le PC fait travailler les agents, GitHub vérifie avant de fusionner. Raphaël tranche ce qui compte :
+            les décisions, les fusions sensibles et chaque mise en production.
           </p>
         </div>
         <dl className="sy-chiffres">

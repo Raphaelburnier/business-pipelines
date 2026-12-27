@@ -20,7 +20,7 @@ import { NOM_GENRE, type ADecider, type ElementDecision } from "../donnees/aDeci
 import { useHorloge, useSource } from "../donnees/contexte";
 import { attente, type DossierApprobation } from "../donnees/decisions";
 import { confirmationLivraisonCourante, modeleAApprouver } from "../donnees/livraison";
-import { nomCourt, prsDeLaLivraison, type PrLivree, type PullRequestOuverte } from "../donnees/pullRequests";
+import { nomCourt, prsDeLaLivraison, texteRevue, type PrLivree, type PullRequestOuverte } from "../donnees/pullRequests";
 import { depuis } from "../format";
 import { Icone } from "../icones";
 import type { CommitLivraison, EtapeLivraison, Livraison, ModeleLivraison, ReponseLivraison, VersionsLivraison } from "../types";
@@ -403,6 +403,7 @@ function DetailPR({ aDecider, depot, pr, peutAgir, dansLaFile, regle }: { aDecid
         </ul>
       )}
       {pr.raison && !pr.fusionEnCours && <p className="m-0 text-[12.5px] text-douce">Pas de fusion d'ici : {pr.raison}.</p>}
+      {pr.revue && <p className="m-0 text-[12.5px] text-douce">{texteRevue(pr.revue, Date.now())}</p>}
       {pr.ciRelanceEnCours && (
         <p className="m-0 text-[12.5px] text-douce">
           Relance CI demandée (la branche est d'abord mise à jour si la branche par défaut a avancé) ; en cas de nouvel échec, l'autofix CI transmettra les logs à l'agent de cette branche.
