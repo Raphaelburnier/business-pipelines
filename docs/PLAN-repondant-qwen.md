@@ -1,6 +1,6 @@
 # Plan : le répondant Qwen dans « Demander » (étape 28.3)
 
-Statut : proposé le 27 décembre 2026, en attente de validation. Spec :
+Statut : validé par Raphaël le 27 décembre 2026, formats compris. Spec :
 [SPEC-qwen-local.md](SPEC-qwen-local.md), module `repondant`.
 
 ## Résumé
@@ -10,7 +10,7 @@ Statut : proposé le 27 décembre 2026, en attente de validation. Spec :
 - Qwen lit et répond. Il ne lance, ne modifie et ne propose rien.
 - Modèle : `qwen3.5:9b-40k`, qui tient en entier sur la carte. L'évaluation 28.1 mesurait le
   code, pas les réponses : un contrôle sur 8 questions passe avant tout travail d'interface.
-- Prochaine étape : validation de ce plan, puis le service du PC.
+- Prochaine étape : le service du PC (point 1).
 
 ## Fonctionnement
 
@@ -22,7 +22,7 @@ Statut : proposé le 27 décembre 2026, en attente de validation. Spec :
    interroge le NAS. Le code se lit dans une copie de la branche par défaut, sur le PC.
 4. Le service rend la réponse et ses lectures. Le cockpit les affiche sous le texte.
 
-## Choix à valider
+## Choix validés
 
 | Sujet | Choix | Raison |
 | --- | --- | --- |
