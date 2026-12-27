@@ -8,9 +8,12 @@ Statut : validé par Raphaël le 27 décembre 2026, formats compris. Spec :
 - Objectif : choisir « Qwen » dans « Demander » et recevoir une réponse du PC, avec la liste
   de ce qu'il a réellement lu.
 - Qwen lit et répond. Il ne lance, ne modifie et ne propose rien.
-- Modèle : `qwen3.5:9b-40k`, qui tient en entier sur la carte. L'évaluation 28.1 mesurait le
-  code, pas les réponses : un contrôle sur 8 questions passe avant tout travail d'interface.
-- Prochaine étape : le service du PC (point 1).
+- Modèle : `qwen3.5:9b-40k-precis`, qui tient en entier sur la carte. Le modèle prévu au départ,
+  `qwen3.5:9b-40k`, a raté le contrôle des réponses (5 puis 4 sur 8). Raphaël a retenu le
+  27 décembre 2026 les mêmes poids avec une température de 0,2 et sans pénalité de répétition
+  (8 sur 8, puis 7 sur 8 sur des questions ajoutées).
+- Points 1 à 4 écrits : agent-orchestrator #162 et business-pipelines #427. Prochaine étape : les
+  fusions, puis la mise en service (point 5).
 
 ## Fonctionnement
 
@@ -77,8 +80,9 @@ Noms acceptés par `POST /api/conseiller/outil` : `list_runs`, `get_run`, `get_s
 5. **Mise en service et recette**, sur les deux critères de l'étape.
 
 Une PR moteur pour les points 1 et 2, une PR cockpit pour les points 3 et 4. Les deux touchent
-des fichiers sensibles : fusion par Raphaël. Fusionner celle du cockpit juste après celle du
-moteur, sinon le nouveau répondant fait échouer le typecheck des autres PR du cockpit.
+des fichiers sensibles : fusion par Raphaël. Celle du moteur passe d'abord, parce que le cockpit
+utilise ses schémas. Elle ne casse pas les autres PR du cockpit : `chat.agent` ne change pas, et
+Qwen arrive par des champs optionnels (`repondantLocal` dans la liste, `local` sur un message).
 
 ## Ce que Raphaël devra faire
 
