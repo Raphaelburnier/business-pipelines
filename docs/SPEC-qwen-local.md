@@ -1,7 +1,8 @@
 # Qwen local dans le cockpit : répondre et coder
 
 Statut : validée par Raphaël le 23 décembre 2026, avec les deux corrections ci-dessous. Plan du
-module 1 : [PLAN-qwen-evaluation.md](PLAN-qwen-evaluation.md).
+module 1 : [PLAN-qwen-evaluation.md](PLAN-qwen-evaluation.md). Plan du module 3 :
+[PLAN-repondant-qwen.md](PLAN-repondant-qwen.md).
 
 Décision de Raphaël, 27 décembre 2026 : `tache-code` (28.4) est abandonné, `repondant` (28.3)
 est gardé. Aucun modèle n'atteint 6 sur 10 : `qwen3.5:9b` 4, `qwen3:8b` 4, `qwen2.5:14b` 2
