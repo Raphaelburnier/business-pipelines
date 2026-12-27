@@ -3,6 +3,9 @@
 Statut : validé par Raphaël le 23 décembre 2026. Spec : [SPEC-qwen-local.md](SPEC-qwen-local.md), module
 `evaluation`, validée par Raphaël le 23 décembre 2026.
 
+Résultat du 27 décembre 2026 : `qwen3.5:9b` 4/10, `qwen3:8b` 4/10, `qwen2.5:14b` 2/10. Raphaël
+arrête la partie qui code.
+
 ## Résumé
 
 - Objectif : dire, sur des mesures, si un modèle local réussit au moins 6 petites tâches de

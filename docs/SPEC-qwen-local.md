@@ -3,6 +3,10 @@
 Statut : validée par Raphaël le 23 décembre 2026, avec les deux corrections ci-dessous. Plan du
 module 1 : [PLAN-qwen-evaluation.md](PLAN-qwen-evaluation.md).
 
+Décision de Raphaël, 27 décembre 2026 : `tache-code` (28.4) est abandonné, `repondant` (28.3)
+est gardé. Aucun modèle n'atteint 6 sur 10 : `qwen3.5:9b` 4, `qwen3:8b` 4, `qwen2.5:14b` 2
+(rapport dans le dépôt moteur). Ce qui suit sur les tâches de code reste pour mémoire.
+
 ## Résumé
 
 - Objectif : un quatrième répondant « Qwen » dans « Demander », et la possibilité de lui
@@ -116,7 +120,7 @@ ses propres PR. La proposition de tâche depuis le chat arrive avec `tache-code`
   la réponse. Compter des dizaines de secondes.
 - Limites : 8 appels d'outil et 240 secondes par réponse.
 
-## Module 4 : tache-code
+## Module 4 : tache-code (abandonné le 27 décembre 2026)
 
 - Depuis « Demander » : Qwen prépare une carte (dépôt, objectif, critères). Rien ne part
   sans un clic de Raphaël.
@@ -259,12 +263,12 @@ npm --prefix web run build
 
 ## Critères de réussite
 
-1. L'évaluation désigne un modèle à 6/10 ou plus, avec son rapport versionné.
+1. L'évaluation compare les modèles dans un rapport versionné. Fait : aucun à 6/10.
 2. Une étape locale ne joint aucun réseau et ne peut pas modifier les modèles d'Ollama.
 3. La trace d'un run local montre les règles et skills chargés, et les refus.
 4. Dans « Demander », Qwen répond à une question de chacun des quatre sujets, et cite ce
    qu'il a lu pour le cockpit, le code et le vault.
-5. Une tâche lancée depuis le chat et une depuis le Planning donnent chacune une PR en
+5. (Abandonné avec `tache-code`.) Une tâche lancée depuis le chat et une depuis le Planning donnent chacune une PR en
    brouillon sur le dépôt d'essai, avec CI verte.
 6. PC éteint : Qwen est grisé, rien n'est mis en file, les autres répondants fonctionnent.
 
