@@ -93,3 +93,14 @@ test("l'outil du chat lit la base du pont vault, et n'en crée pas si elle manqu
   assert.strictEqual(r.avertissement, undefined);
   assert.strictEqual(r.resultats[0].titre, "Idée neuve");
 });
+
+test("une étape créée seulement par une note se trouve par son numéro et par celui de son lot", () => {
+  const avec = () => [...notes, tache("T-0108", "28.3 · Répondant Qwen", { statut: "en-cours", phase: "developpement" }), tache("T-0110", "2.3 · Ajoutée au lot")];
+  for (const id of ["28.3", "étape 28.3", "T-0108"]) {
+    const [x] = lire({ id }, avec).resultats;
+    assert.deepStrictEqual([x.id, x.tache, x.titre, x.statut, x.lot], ["28.3", "T-0108", "Répondant Qwen", "en cours", "28 · Lot 28"]);
+  }
+  assert.deepStrictEqual(lire({ id: "lot 28" }, avec).resultats.map((x) => x.id), ["28.3"]);
+  assert.deepStrictEqual(lire({ id: "2" }, avec).resultats.map((x) => x.id), ["2.1", "2.3"]);
+  assert.strictEqual(lire({}, avec).lots.find((l) => l.id === "hors-lot").etapes, 1);
+});
