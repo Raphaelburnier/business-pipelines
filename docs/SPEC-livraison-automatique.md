@@ -19,8 +19,9 @@ sensibles, avec des garde-fous stricts, surtout pour la CI/CD. La fusion (sectio
 de l'option à la phase 3 du plan. Les fichiers qui contrôlent la fusion ou la livraison restent
 fusionnés par Raphaël, parce qu'une PR ne peut pas être jugée par la règle qu'elle modifie.
 
-Statut : proposition à valider par Raphaël. Ce document ne change aucune
-règle, aucun code et n'autorise aucune livraison.
+Statut : validée par Raphaël le 28 décembre 2026. Phase 0 faite le même jour : la branche
+principale est protégée. Phase 1, observation, en cours de réalisation. Ce document n'autorise
+à lui seul aucune fusion ni livraison.
 
 ## 1. Existant vérifié
 
@@ -126,7 +127,15 @@ assouplir la règle qui la juge. Fichier absent ou illisible : tout est `humain`
 
 ## 5. Contrats proposés
 
-Ces formats sont soumis à validation. Aucun n'existe aujourd'hui.
+Seul le format d'observation existe, en phase 1. Les autres viendront avec la phase 2.
+
+**Observation (phase 1).** `etat/observation-livraison.json` et `etat/observation-fusion.json`
+portent `version`, `calculeeLe`, la décision courante (`decision` ou `decisions`) et `journal`,
+cent entrées au plus. Une entrée contient `cle` (les trois SHA, ou `dépôt#numéro@SHA`), `classe`,
+`part`, `motifs` (toutes les conditions manquantes), `reserves` (conditions pas encore
+vérifiables), `premierLe`, `dernierLe` et `partiraitLe`. `GET /api/observation` rend les deux.
+Le runner peut écrire dans `etat/` : ces fichiers servent à l'affichage, jamais de preuve. La
+trace de référence est la ligne que chaque service écrit dans son journal quand une décision change.
 
 **Départ.** Le livreur dépose lui-même une commande `livraison.start`, avec le payload actuel,
 `par: "livreur"` et `canal: "auto"`, signée par la clé qu'il possède déjà. Il refuse ce canal si
@@ -232,9 +241,8 @@ avec le SHA vérifié. Une erreur, une donnée manquante ou une réponse illisib
 
 ### 7.4 Préalable : protéger les branches principales
 
-Relevé du 28 décembre 2026 : la branche principale de ce dépôt n'est pas protégée. Un jeton avec
-droit d'écriture peut donc y pousser sans passer par ces contrôles. Avant toute fusion
-automatique d'une PR sensible :
+Fait le 28 décembre 2026. Avant cette date, un jeton avec droit d'écriture pouvait pousser sur la
+branche principale sans passer par ces contrôles. Réglages en place :
 
 - PR obligatoire, jobs de CI exigés et base à jour ;
 - conversations résolues ;
