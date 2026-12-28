@@ -1,4 +1,4 @@
-# SPEC : livrer automatiquement, sous conditions vérifiées
+# SPEC : fusionner et livrer automatiquement, sous conditions vérifiées
 
 ## Résumé
 
@@ -14,10 +14,12 @@ Constats, sur les 100 PR fusionnées du 26 novembre au 26 décembre 2026 :
 - 34 étaient sensibles à la fusion. Assouplir cette règle n'en débloquerait que 3, ou 8 en
   incluant `bin/cockpit.js`, `bin/commande-runner.js` et `package.json`.
 
-Décision proposée : automatiser d'abord la livraison (phases 1 et 2). Traiter la fusion des PR
-sensibles ensuite, séparément (phase 3), parce qu'elle rapporte peu et retire une protection.
+Révision 2, demandée par Raphaël le 28 décembre 2026 : un script pourra aussi fusionner des PR
+sensibles, avec des garde-fous stricts, surtout pour la CI/CD. La fusion (section 7) passe donc
+de l'option à la phase 3 du plan. Les fichiers qui contrôlent la fusion ou la livraison restent
+fusionnés par Raphaël, parce qu'une PR ne peut pas être jugée par la règle qu'elle modifie.
 
-Statut : proposition du 28 décembre 2026, à valider par Raphaël. Ce document ne change aucune
+Statut : proposition à valider par Raphaël. Ce document ne change aucune
 règle, aucun code et n'autorise aucune livraison.
 
 ## 1. Existant vérifié
@@ -51,6 +53,9 @@ Le livreur, par du code déterministe. Il a déjà les miroirs, la version en pr
 pouvoir de déployer, et il n'écoute aucun réseau. Lui confier la décision n'ajoute aucun
 nouveau détenteur de ce pouvoir.
 
+La fusion des PR sensibles revient au publieur, seul détenteur du jeton GitHub, qui fusionne déjà
+sur preuves. Aucun script du PC ne reçoit ce pouvoir.
+
 Hermes ne fusionne pas et ne livre pas. Un modèle peut être influencé par le texte d'une PR ou
 d'une issue, et le dépôt est public. Son rôle possible, hors de cette spec : lire l'état,
 expliquer un échec, envoyer un résumé.
@@ -70,6 +75,12 @@ Toutes sont exigées. La première qui manque arrête la décision et son motif 
    une livraison.
 7. Aucun travail n'est en cours. Le livreur attend sans rien interrompre. Une version en
    attente depuis 24 heures déclenche une alerte.
+8. Il est entre 9 h et 20 h à Zurich, pour que Raphaël puisse réagir.
+9. Moins de deux livraisons automatiques ont eu lieu dans la journée.
+10. La base des événements vient d'être copiée par l'API de sauvegarde SQLite, et la copie passe
+    `PRAGMA integrity_check`. Sans copie valide, rien ne part.
+11. L'écart contient au plus une PR sensible fusionnée automatiquement. Un échec désigne ainsi
+    une seule cause.
 
 La CI de `main` n'est pas une condition. Le livreur n'a pas de jeton GitHub, et le relevé du
 publieur passe par `etat/`, que le runner peut écrire : ce n'est pas une preuve. Les tests
@@ -124,7 +135,8 @@ ne peut porter aucune approbation de modèle.
 
 **Interrupteur.** Nouvelle commande signée `livraison.auto.set`, payload strict
 `{ "active": true | false }`, acceptée seulement d'une identité tailnet autorisée à livrer.
-Désactivé par défaut. Couper l'automatisme n'interrompt pas une bascule en cours.
+Désactivé par défaut. Couper l'automatisme n'interrompt pas une bascule en cours. L'activation
+expire après 30 jours : un interrupteur oublié ne reste pas ouvert.
 
 **Mémoire.** `specs/livraison-auto.json`, écrit par le livreur et non monté dans le runner :
 état actif, suspension et son motif, triplets en échec, date de la dernière livraison
@@ -155,22 +167,82 @@ seconde logique de bascule serait à maintenir.
 **Recette.** Ces contrôles remplacent la recette technique. Une tâche avec `recette: true` reste
 en `recette-attendue` jusqu'à la validation de Raphaël, sans bloquer les livraisons suivantes.
 
-## 7. Phase 3, séparée : fusion de PR sensibles
+## 7. Phase 3 : fusion de PR sensibles
 
-La liste `deploy/fichiers-sensibles.json` resterait la règle par défaut. Une seconde liste,
-courte et explicite, nommerait les chemins sensibles admissibles à la fusion automatique :
+### 7.1 Trois classes
 
-- premier périmètre : `src/routes-*.js`, `src/api-chat.js`, `src/conseiller.js` (3 PR sur 100) ;
-- extension possible : `bin/cockpit.js`, `bin/commande-runner.js`, et `package.json` si seules
-  des entrées de `scripts` changent et qu'aucun test n'est retiré (8 PR sur 100 au total).
+`deploy/fichiers-sensibles.json` reste la règle par défaut. `deploy/fusion-sensible.json` nomme les
+exceptions. Un fichier sensible absent de cette liste reste `humain`.
 
-Conditions en plus de celles du workflow actuel : une revue approuvée et une seconde revue
-centrée sur la sécurité, sur la même tête. Chaque PR concernée coûterait donc deux revues de
-quota. La CI, les règles de fusion, les secrets, les consignes d'agents et le déploiement
-restent fusionnés par Raphaël : une PR qui modifie son propre contrôle ne peut pas être jugée
-par lui.
+| Classe | Fichiers | Fusion |
+| --- | --- | --- |
+| `ordinaire` | aucun fichier sensible | règles actuelles, inchangées |
+| `admissible` | `src/routes-*.js`, `src/api-chat.js`, `src/conseiller.js`, `bin/cockpit.js` ; `package.json` si seules des entrées de `scripts` sont ajoutées | automatique, sous 7.2 |
+| `humain` | tout le reste, dont la liste ci-dessous | Raphaël |
 
-Recommandation : ne pas engager cette phase avant un mois de livraisons automatiques.
+Toujours `humain`, sans exception possible par configuration :
+
+- CI/CD : `.github/`, `deploy/`, Docker, livreur, publieur, règles de fusion et leurs tests ;
+- autorité : accès, signature des commandes, schéma des commandes, `bin/commande-runner.js` ;
+- secrets, fichiers d'environnement, clés, SQL, migrations et lignes de schéma (section 4) ;
+- consignes et outils d'agents : `AGENTS.md`, `CLAUDE.md`, `.claude/`, `agents/`, runners d'agents ;
+- dépendances et fichiers de verrouillage.
+
+Cette seconde liste est écrite dans le code du publieur. Le fichier JSON peut la durcir, jamais
+l'assouplir. `bin/commande-runner.js`, proposé en révision 1, en fait partie : il exécute les
+commandes signées.
+
+### 7.2 Conditions, toutes exigées
+
+1. L'interrupteur de fusion est actif. Il est distinct de celui de la livraison et expire aussi
+   après 30 jours.
+2. La branche principale du dépôt est protégée (section 7.4). Le publieur le relit à chaque fois.
+3. La PR est interne, hors brouillon, sur la branche par défaut, depuis un préfixe d'agent.
+4. La liste des fichiers est complète, anciens noms des renommages compris. Les règles de la base
+   et de la tête sont comparées, la plus stricte s'applique.
+5. La CI de la dernière tentative a réussi sur le triplet exact fusion, tête et base. Chaque job
+   attendu est nommé dans la règle, `navigateur` compris. `skipped`, `neutral`, `cancelled` ou un
+   job absent valent refus.
+6. Les tests ne sont pas affaiblis : aucun fichier de test supprimé ou renommé, aucune ligne
+   ajoutée contenant `.skip`, `.only`, `.todo`, `skipIf`, `continue-on-error` ou `|| true`.
+7. Deux revues approuvent la tête exacte : la revue générale et une revue de sécurité. Chaque
+   verdict vient de l'artefact du workflow de la branche par défaut, jamais d'un commentaire.
+8. Aucune conversation n'est ouverte et aucune revue de cette PR n'a demandé de corrections sur la
+   tête courante. Une contestation d'un constat revient à Raphaël : les agents écrivent avec le
+   même compte GitHub, donc le script ne sait pas qui a fermé un fil.
+9. La PR change au plus 10 fichiers et 400 lignes. Au-delà, Raphaël la relit.
+10. Une alerte est partie et 30 minutes ont passé sans opposition. L'étiquette `bloquer` ou le
+    bouton du cockpit suffit à refuser. Tout nouveau commit remet le délai à zéro.
+11. Aucune livraison n'est en échec, suspendue ou en cours, et la PR sensible précédente est déjà
+    en production avec un contrôle réussi.
+12. Moins de deux PR sensibles ont été fusionnées automatiquement dans la journée.
+
+Juste avant la requête de fusion, le publieur relit toutes ces preuves, puis fusionne en squash
+avec le SHA vérifié. Une erreur, une donnée manquante ou une réponse illisible vaut refus.
+
+### 7.3 Arrêt et traces
+
+- Un arrêt d'urgence unique dans le cockpit coupe la fusion et la livraison.
+- Une restauration, un incident ou une incohérence de preuve coupe les deux. Seul Raphaël
+  réactive, après avoir lu la cause.
+- Chaque décision, refus compris, est consignée hors de `etat/` : PR, SHA, fichiers et classe,
+  preuves lues, motif, heure.
+- Un agent ne peut ni activer un interrupteur, ni réactiver après un arrêt, ni retirer une
+  opposition. Il peut seulement s'opposer ou couper.
+
+### 7.4 Préalable : protéger les branches principales
+
+Relevé du 28 décembre 2026 : la branche principale de ce dépôt n'est pas protégée. Un jeton avec
+droit d'écriture peut donc y pousser sans passer par ces contrôles. Avant toute fusion
+automatique d'une PR sensible :
+
+- PR obligatoire, jobs de CI exigés et base à jour ;
+- conversations résolues ;
+- poussée forcée et suppression interdites ;
+- règles appliquées aussi aux administrateurs.
+
+Ce dépôt est public, la protection y est disponible. Un dépôt où elle ne l'est pas reste exclu de
+la fusion automatique des PR sensibles.
 
 ## 8. Règles à modifier après validation
 
@@ -178,28 +250,36 @@ Recommandation : ne pas engager cette phase avant un mois de livraisons automati
 | --- | --- |
 | `shared/AGENTS.md`, « Livraisons » | Garder « jamais faites par un agent ». Ajouter que le livreur peut livrer seul sous les conditions de cette spec, l'interrupteur appartenant à Raphaël |
 | `SPEC-livraison.md`, sections 3.2 et 9 | Admettre le canal `auto` et retirer la livraison sans clic du hors périmètre |
-| `shared/AGENTS.md`, « Fusions » | Inchangée en phases 1 et 2 |
-| `deploy/fichiers-sensibles.json` | Y ajouter `src/livraison-auto.js`. `deploy/classes-livraison.json` est déjà couvert par le motif `deploy/` |
+| `shared/AGENTS.md`, « Fusions » | Inchangée en phases 1 et 2. En phase 3 : le publieur peut fusionner une PR sensible de classe `admissible` ; l'interdiction reste entière pour les agents |
+| `AGENTS.md` et `docs/FUSION-PR.md` | Décrire les trois classes et les deux revues en phase 3 |
+| `deploy/fichiers-sensibles.json` | Y ajouter `src/livraison-auto.js` et `src/fusion-sensible.js`. `deploy/classes-livraison.json` est déjà couvert par le motif `deploy/` |
 
 Chaque changement passe par une PR fusionnée par Raphaël.
 
 ## 9. Réalisation
 
-Phase 1, observation : classement et décision calculés et affichés, sans aucun départ. Raphaël
-compare pendant une semaine ce qui serait parti avec ce qu'il a livré.
+Phase 0, préalable : protection de la branche principale (section 7.4).
+
+Phase 1, observation : décisions de livraison et de fusion calculées et affichées, sans aucun
+départ. Elle dure au moins une semaine et dix décisions. Une seule décision jugée fausse par
+Raphaël remet le compte à zéro.
 
 Phase 2, départ automatique : canal `auto`, interrupteur, relance unique, contrôle après
 livraison. Le livreur ne se livre pas lui-même : chaque phase demande une mise à jour manuelle
 par `bin/livrer.sh --livreur`.
 
+Phase 3, fusion des PR sensibles admissibles : après cinq livraisons automatiques réussies de
+suite, sans restauration.
+
 | Élément | Emplacement |
 | --- | --- |
 | Décision et classement, fonctions pures | `src/livraison-auto.js` |
-| Boucle et effets | `bin/livreur.js` |
+| Classement et preuves de fusion, fonctions pures | `src/fusion-sensible.js` |
+| Boucle et effets | `bin/livreur.js`, `bin/publieur.js` |
 | Vérification du canal | `src/livreur.js`, `src/signature-commandes.js` |
 | Commande `livraison.auto.set` | `packages/schemas/commandes.js` du moteur |
 | Interrupteur et état | `src/api-livraison.js`, carte Livraison du front |
-| Tests | `test/livraison-auto.test.js`, sur de vrais dépôts git temporaires |
+| Tests | `test/livraison-auto.test.js` et `test/fusion-sensible.test.js`, sur de vrais dépôts git temporaires |
 
 Style : CommonJS et JSDoc comme `src/livreur.js`, fonctions pures qui reçoivent `git`, l'heure
 et l'état.
@@ -242,15 +322,18 @@ Limites de travail :
 9. Une commande d'activation venant du canal local ou d'un compte non autorisé est refusée.
 10. Recette réelle : une livraison automatique réussie et un échec provoqué avant la bascule,
     tous deux suivis par Raphaël.
+11. Chaque condition de 7.2 a un test où elle seule manque, et la fusion est refusée.
+12. Une PR qui ajoute `.github/` ou `deploy/` à la liste des exceptions reste `humain`.
+13. Un job de CI sauté, un test supprimé ou une revue sur une ancienne tête bloque la fusion.
+14. Un commit poussé pendant les 30 minutes, ou juste avant la fusion, l'annule.
+15. L'arrêt d'urgence empêche tout nouveau départ, y compris après un redémarrage.
 
 ## 11. Points à trancher
 
-1. Les seuils proposés conviennent-ils : 10 minutes de stabilité, 2 heures entre deux
-   livraisons, une relance ?
-2. Faut-il une plage horaire, par exemple seulement en journée, pour pouvoir réagir ?
-   Proposition : pas de plage en phase 2, puisque l'automatisme se suspend après une
-   restauration.
-3. La phase 3 est-elle souhaitée, au vu des 3 à 8 PR débloquées sur 100 ?
+1. Les classes de la section 7.1, surtout la liste toujours `humain`.
+2. Les seuils : 9 h à 20 h, deux livraisons et deux fusions sensibles par jour, 30 minutes
+   d'opposition, 10 fichiers et 400 lignes.
+3. Le quota : chaque PR sensible admissible coûte deux revues.
 
 À vérifier au moment du plan : le canal d'alerte à réutiliser (`docs/ALERTES-EXTERNES.md`), et
 l'accès du livreur à `/api/sante` par la boucle locale.
