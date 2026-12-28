@@ -38,14 +38,14 @@ function ecritures(depuis: number): Ecriture[] {
 // Trois notes, priorités 10, 20 et 30, sous un dossier propre au test et à l'essai : l'inventaire
 // remplace tout l'instantané, la file d'écritures des notes retirées est annulée. Au même chemin,
 // une relance garderait l'ordre demandé par l'essai échoué.
-async function deposerInventaire(page: Page, info: TestInfo, cas: string): Promise<{ titres: string[]; depuis: number }> {
+async function deposerInventaire(page: Page, info: TestInfo, cas: string, statuts: readonly ("a-faire" | "en-cours" | "fait")[] = []): Promise<{ titres: string[]; depuis: number }> {
   const titres = IDS.map((id) => `${id} ${cas} (${info.project.name})`);
   const notes = IDS.map((id, i) => {
     const chemin = `Tâches/${cas}-${info.project.name}-${info.repeatEachIndex}-${info.retry}/${id}.md`;
     return {
       chemin,
       empreinte: crypto.createHash("sha256").update(`${chemin}:${i}`).digest("hex"),
-      frontmatter: { tags: ["cockpit/tache"], id, projet: "recette", priorite: (i + 1) * 10, criteres: ["Note de recette produite"] },
+      frontmatter: { tags: ["cockpit/tache"], id, projet: "recette", priorite: (i + 1) * 10, criteres: ["Note de recette produite"], ...(statuts[i] ? { statut: statuts[i] } : {}) },
       titre: titres[i],
       objectif: `Objectif de ${id}.`,
     };
@@ -66,6 +66,26 @@ async function ouvrir(page: Page, adresse = "/taskboard/taches") {
 async function joindre(info: TestInfo, preuves: Record<string, unknown>) {
   await info.attach("api-et-base.json", { body: JSON.stringify(preuves, null, 2), contentType: "application/json" });
 }
+
+test("les tâches en cours précèdent les tâches à faire et les terminées sans réécrire les priorités", async ({ page }, info) => {
+  const { titres: [a, b, c], depuis } = await deposerInventaire(page, info, "statuts", ["fait", "en-cours", "a-faire"]);
+  const envois: Request[] = [];
+  page.on("request", (r) => { if (estOrdre(r)) envois.push(r); });
+  await ouvrir(page);
+  await expect(lignes(page)).toHaveText([b!, c!, a!]);
+  // Une tâche seule dans son groupe ne peut franchir une frontière de statut.
+  for (const id of IDS) {
+    await expect(page.getByRole("button", { name: `Monter ${id}` })).toBeDisabled();
+    await expect(page.getByRole("button", { name: `Descendre ${id}` })).toBeDisabled();
+  }
+  await page.reload();
+  await expect(lignes(page)).toHaveText([b!, c!, a!]);
+  const priorites = (await (await page.request.get("/api/taches")).json()).taches.map((t: { id: string; priorite: number }) => [t.id, t.priorite]);
+  expect(priorites).toEqual([["T-0001", 10], ["T-0002", 20], ["T-0003", 30]]);
+  expect(envois).toHaveLength(0);
+  expect(ecritures(depuis)).toEqual([]);
+  await joindre(info, { priorites, requetes: envois.length, base: ecritures(depuis) });
+});
 
 test("monter une tâche n'écrit que les notes déplacées, ordre relu après rechargement", async ({ page }, info) => {
   const { titres: [a, b, c], depuis } = await deposerInventaire(page, info, "ordre");
