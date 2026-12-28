@@ -1,12 +1,13 @@
 // Onglet « Tâches » du Planning : les notes taguées cockpit/tache du vault Agentic OS
-// (module C). Ordre par glisser-déposer, ou par les boutons Monter et Descendre au clavier
+// (module C). En cours, à faire, terminées, puis priorité dans chaque groupe. Cette priorité
+// se règle par glisser-déposer, ou par les boutons Monter et Descendre au clavier
 // et sur téléphone, où le glisser HTML ne fonctionne pas. Le lancement ne choisit ni
 // pipeline ni agents : le planificateur prend le pipeline par défaut du projet.
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
 import { Bouton } from "../composants/Bouton";
 import { useToasts } from "../composants/Toasts";
 import { useSource } from "../donnees/contexte";
-import { deplacer, lotDe, lotsDe, pastille, raisonNonLancable, type TacheVault } from "../donnees/taches";
+import { deplacer, lotDe, lotsDe, parStatut, pastille, rangStatut, raisonNonLancable, type TacheVault } from "../donnees/taches";
 import { Icone } from "../icones";
 import "./taches.css";
 
@@ -44,6 +45,10 @@ export function TachesVault({ aller }: { aller: (href: string) => void }) {
 
   async function reordonner(de: number, vers: number) {
     if (!taches || de === vers || !source.ordonnerTaches) return;
+    const depart = taches[de];
+    const arrivee = taches[vers];
+    // Le déplacement change la priorité dans un groupe, pas le statut de la tâche.
+    if (!depart || !arrivee || rangStatut(depart.statut) !== rangStatut(arrivee.statut)) return;
     const avant = taches;
     const apres = deplacer(taches, de, vers);
     setTaches(apres); // optimiste : la liste revient en arrière si l'écriture est refusée
@@ -108,7 +113,8 @@ export function TachesVault({ aller }: { aller: (href: string) => void }) {
   }
 
   // `i` reste l'indice dans la liste entière : l'ordre enregistré est celui de toutes les tâches.
-  const visibles = taches.map((t, i) => ({ t, i })).filter(({ t }) => !lot || lotDe(t) === lot);
+  const visibles = taches.map((t, i) => ({ t, i })).filter(({ t }) => !lot || lotDe(t) === lot)
+    .sort(parStatut);
   const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 
   return <>
@@ -119,7 +125,7 @@ export function TachesVault({ aller }: { aller: (href: string) => void }) {
     </select></label>
     <p className="tv-aide" aria-live="polite">{lot ? `${pluriel(visibles.length, "tâche")} sur ${taches.length}` : pluriel(taches.length, "tâche")}</p>
   </div>
-  <ol className="tv-liste" aria-label="Tâches du vault, par priorité">
+  <ol className="tv-liste" aria-label="Tâches du vault, par statut puis priorité">
     {visibles.map(({ t, i }, rang) => {
       const precedente = visibles[rang - 1];
       const suivante = visibles[rang + 1];
@@ -142,8 +148,8 @@ export function TachesVault({ aller }: { aller: (href: string) => void }) {
             <p className="tv-aide">{t.chemin}</p>
           </details>
           <div className="tv-actions">
-            <Bouton taille="petit" disabled={!precedente || Boolean(envoi)} aria-label={`Monter ${t.id}`} onClick={() => precedente && void reordonner(i, precedente.i)}>Monter</Bouton>
-            <Bouton taille="petit" disabled={!suivante || Boolean(envoi)} aria-label={`Descendre ${t.id}`} onClick={() => suivante && void reordonner(i, suivante.i)}>Descendre</Bouton>
+            <Bouton taille="petit" disabled={!precedente || rangStatut(precedente.t.statut) !== rangStatut(t.statut) || Boolean(envoi)} aria-label={`Monter ${t.id}`} onClick={() => precedente && void reordonner(i, precedente.i)}>Monter</Bouton>
+            <Bouton taille="petit" disabled={!suivante || rangStatut(suivante.t.statut) !== rangStatut(t.statut) || Boolean(envoi)} aria-label={`Descendre ${t.id}`} onClick={() => suivante && void reordonner(i, suivante.i)}>Descendre</Bouton>
             {t.phase === "recette-attendue" && t.statut === "en-cours"
               && <Bouton taille="petit" variante="primaire" enCours={occupe} libelleEnCours="Enregistrement…" onClick={() => void recette(t)}>Recette validée</Bouton>}
             {t.phase === "bloque" && t.run
