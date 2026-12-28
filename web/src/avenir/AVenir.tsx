@@ -7,6 +7,7 @@ import { AgentsTache } from "../AgentsTache";
 import { PoigneeTache } from "../PoigneeTache";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { dateCivile, FUSEAU, instantZurich } from "../calendrier/semaine";
+import { formaterInstant } from "../dates";
 import { useCharge, useSource } from "../donnees/contexte";
 import { lignes, type OptionsMission, type PropositionPlan, type SpecMission } from "../donnees/missions";
 import type { AttributionAvenir } from "../donnees/source";
@@ -231,7 +232,7 @@ function Attribution({ etape, attribution, projetNom, agentNom, onRefresh }: {
     {attribution.statut === "waiting_quota" && attribution.attente?.commandeStatut === "pending" && attribution.attente.commandeAutomatique && <p className="av-file-attente">Reprise automatique en file{attribution.attente.runtime ? ` · ${attribution.attente.runtime}` : ""}</p>}
     {attribution.statut === "waiting_quota" && attribution.attente?.commandeStatut === "pending" && !attribution.attente.commandeAutomatique && <p className="av-file-attente">Reprise manuelle en file{attribution.attente.runtime ? ` · ${attribution.attente.runtime}` : ""}</p>}
     {attribution.statut === "waiting_quota" && attribution.attente?.commandeStatut === "taken" && <p className="av-file-attente">{attribution.attente.commandeAutomatique ? "Reprise automatique en cours" : "Reprise manuelle en cours"}{attribution.attente.runtime ? ` · ${attribution.attente.runtime}` : ""}</p>}
-    {attribution.statut === "waiting_quota" && !attribution.attente?.commandeStatut && <p className="av-file-attente">Quota atteint{attribution.attente?.runtime ? ` · ${attribution.attente.runtime}` : ""}{attribution.attente?.prochaineReprise ? ` · reprise automatique prévue ${new Date(attribution.attente.prochaineReprise).toLocaleString("fr-CH")}` : " · aucune reprise automatique planifiée"}</p>}
+    {attribution.statut === "waiting_quota" && !attribution.attente?.commandeStatut && <p className="av-file-attente">Quota atteint{attribution.attente?.runtime ? ` · ${attribution.attente.runtime}` : ""}{attribution.attente?.prochaineReprise ? ` · reprise automatique prévue ${formaterInstant(attribution.attente.prochaineReprise)}` : " · aucune reprise automatique planifiée"}</p>}
     {attribution.attente?.raisonManuelle && <p className="av-attribution-erreur">Reprise manuelle requise : {attribution.attente.raisonManuelle}</p>}
     {attribution.raison && <p className="av-attribution-erreur">{attribution.raison}</p>}
     {attribution.reclassable && <InterrupteurPrioritaire libelleAccessible={`Run prioritaire ${etape.id}`} checked={priorite === "haute"} disabled={reclassement} onChange={(prioritaire) => void reclasser(prioritaire ? "haute" : "normale")} />}

@@ -2,6 +2,7 @@
 // sont pas celles des runs : elles tranchent un plan gelé et le serveur vérifie toujours son
 // empreinte avant d'écrire la trace signée.
 import { useEffect, useMemo, useState } from "react";
+import { formaterInstant } from "../dates";
 import { useSource } from "../donnees/contexte";
 import { lireAction } from "../donnees/decisions";
 import type { Decision, DemandeDecisionRun, DossierApprobation, RapportApprobationRun, ReponseApprobations } from "../donnees/decisions";
@@ -18,7 +19,7 @@ function brouillonDu(dossier: DossierApprobation): Brouillon {
 function dateLisible(iso: string | null | undefined): string | null {
   if (!iso) return null;
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? null : date.toLocaleString("fr-FR");
+  return Number.isNaN(date.getTime()) ? null : formaterInstant(iso);
 }
 
 function Fraicheur({ dossier }: { dossier: DossierApprobation }) {

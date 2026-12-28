@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActionConfirmee } from "../composants/ActionConfirmee";
 import { Bouton } from "../composants/Bouton";
 import { useToasts } from "../composants/Toasts";
+import { formaterInstant } from "../dates";
 import { useSource } from "../donnees/contexte";
 import { lireErreur } from "../donnees/erreurs";
 import { attendreCommande } from "../donnees/lancement";
@@ -107,7 +108,7 @@ export function useControleFile(): ControleFile {
 function heureDe(iso: string | null): string | null {
   if (!iso) return null;
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? null : date.toLocaleTimeString("fr-CH", { hour: "2-digit", minute: "2-digit" });
+  return Number.isNaN(date.getTime()) ? null : formaterInstant(iso, { hour: "2-digit", minute: "2-digit" });
 }
 
 /** Le bandeau ambre, pleine largeur, tant que les démarrages sont suspendus. */

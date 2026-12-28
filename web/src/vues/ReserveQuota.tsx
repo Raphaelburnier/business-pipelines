@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { formaterInstant } from '../dates';
 import { useCharge, useSource } from '../donnees/contexte';
 
 export function ReserveFournisseur({ runtime }: { runtime: 'claude' | 'codex' }) {
@@ -73,7 +74,7 @@ export function ReserveFournisseur({ runtime }: { runtime: 'claude' | 'codex' })
         <p className="mt-2 text-sm text-douce">Les runs attendent entre deux étapes quand la consommation de la fenêtre {fenetre} atteint ton seuil. L’étape en cours finit normalement.</p>
         <p className="mt-2 text-sm" role="status">État appliqué : {libelle}.</p>
         {etat?.mesure && <p className="mt-2 text-sm text-douce">Consommation observée : {etat.mesure.utilisation.toLocaleString('fr-CH')} %.
-          {etat.mesure.reinitialisation && <> Réinitialisation : {new Date(etat.mesure.reinitialisation).toLocaleString('fr-CH')}.</>}
+          {etat.mesure.reinitialisation && <> Réinitialisation : {formaterInstant(etat.mesure.reinitialisation)}.</>}
         </p>}
         <fieldset disabled={verrouille} className="mt-4 grid gap-3">
           <label htmlFor={champ}>Consommation maximale des runs (%)</label>

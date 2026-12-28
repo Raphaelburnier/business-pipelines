@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { formaterInstant } from "../dates";
 import { useSource } from "../donnees/contexte";
 import type { RunDetaille } from "../types";
 import { useCommande } from './ControleExecution';
@@ -38,12 +39,12 @@ export function AttenteRun({ run }: { run: RunDetaille }) {
     {!fraicheur && !machine && !reserve && <p className="mt-1 text-xs text-douce">{attente.runtime ?? "runtime inconnu"} · {attente.machine ?? "machine inconnue"} · {attente.compte}</p>}
     {reserve && <>
       <p className="mt-2">Ton seuil : {attente.reserve?.seuilUtilise} % consommés. Le même run reprendra automatiquement quand une mesure récente l’autorise, ou après désactivation de la réserve.</p>
-      {attente.reserve?.reinitialisation && <p className="mt-1 text-xs text-douce">Fenêtre réévaluée à partir du {new Date(attente.reserve.reinitialisation).toLocaleString('fr-CH')}. Une nouvelle mesure sera nécessaire.</p>}
+      {attente.reserve?.reinitialisation && <p className="mt-1 text-xs text-douce">Fenêtre réévaluée à partir du {formaterInstant(attente.reserve.reinitialisation)}. Une nouvelle mesure sera nécessaire.</p>}
       <p className="mt-1 text-xs text-douce">Progression et session conservées ; aucune tentative de reprise pour quota épuisé n’est consommée.</p>
     </>}
     {machine && <>
       <p className="mt-2">{attente.prochaineReprise ? "Le même run reprendra quand le worker sera connecté et disponible." : attente.raisonManuelle}</p>
-      <p className="mt-1 text-xs text-douce">{attente.tentatives}/{attente.maximum} reprises automatiques · limite : {new Date(attente.limiteLe).toLocaleString("fr-CH")}</p>
+      <p className="mt-1 text-xs text-douce">{attente.tentatives}/{attente.maximum} reprises automatiques · limite : {formaterInstant(attente.limiteLe)}</p>
     </>}
     {fraicheur && <>
       <p className="mt-2">{envoiRefuse
@@ -55,11 +56,11 @@ export function AttenteRun({ run }: { run: RunDetaille }) {
         : "Vérifie la fraîcheur du contexte, puis demande explicitement la reprise si elle reste pertinente. Aucune reprise automatique n'est planifiée."}</p>
     </>}
     {connexion ? <p className="mt-2">Reconnecte le runtime sur sa machine : <code>{attente.reconnexion ?? "connexion du fournisseur"}</code>. La reprise attend ta confirmation.</p> : !fraicheur && !machine && !reserve && <>
-      <p className="mt-2">{attente.resetAt ? `Échéance fournisseur : ${new Date(attente.resetAt).toLocaleString("fr-CH")}` : attente.prochaineReprise ? "Échéance fournisseur inconnue : nouvelle tentative après un délai de prudence, sans garantie de réinitialisation du quota." : "Échéance fournisseur inconnue : reprise manuelle disponible."}</p>
-      <p>{attente.prochaineReprise ? `Prochaine reprise automatique : ${new Date(attente.prochaineReprise).toLocaleString("fr-CH")}` : attente.raisonManuelle}</p>
+      <p className="mt-2">{attente.resetAt ? `Échéance fournisseur : ${formaterInstant(attente.resetAt)}` : attente.prochaineReprise ? "Échéance fournisseur inconnue : nouvelle tentative après un délai de prudence, sans garantie de réinitialisation du quota." : "Échéance fournisseur inconnue : reprise manuelle disponible."}</p>
+      <p>{attente.prochaineReprise ? `Prochaine reprise automatique : ${formaterInstant(attente.prochaineReprise)}` : attente.raisonManuelle}</p>
       <p className="mt-1 text-xs text-douce">{attente.maximum === 0
         ? `${attente.tentatives} reprise(s) automatique(s) · sans limite pour ce run planifié`
-        : `${attente.tentatives}/${attente.maximum} reprises automatiques · limite : ${new Date(attente.limiteLe).toLocaleString("fr-CH")}`}</p>
+        : `${attente.tentatives}/${attente.maximum} reprises automatiques · limite : ${formaterInstant(attente.limiteLe)}`}</p>
     </>}
     {connexion && !enFile && <label className="mt-3 flex items-center gap-2"><input type="checkbox" checked={confirmation} onChange={e => setConfirmation(e.target.checked)} />J'ai reconnecté ce runtime sur cette machine</label>}
     {refus && <p role="alert" className="mt-2 text-alerte">{refus}</p>}
