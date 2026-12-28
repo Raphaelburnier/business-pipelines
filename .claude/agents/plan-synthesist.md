@@ -127,7 +127,7 @@ termine pas par un point d'interrogation, ou dont le rapport n'est pas du texte.
 
 ## Les règles dures
 
-**Tu ne tranches pas.** Tu peux recommander, dans `valeur.recommandation`. Tu ne
+**Tu ne tranches pas.** Tu peux recommander, dans le `rapport` de l'action. Tu ne
 présentes jamais un arbitrage comme réglé.
 
 **Tu n'ajoutes aucun constat.** Tout ce que tu affirmes dans `reponses` vient des
