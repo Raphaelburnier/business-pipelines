@@ -1,6 +1,7 @@
 // Téléchargement en CSV des données déjà affichées par un widget ou un graphique épinglé (22.4).
 // Le fichier se construit dans le navigateur : il contient exactement ce que montre la carte,
 // sans nouvel appel au serveur. Séparateur virgule, point décimal, lisible par pandas.read_csv.
+import { dateCivile } from "../calendrier/semaine";
 import type { Resultat } from "./api";
 
 type Valeur = string | number | null | undefined;
@@ -15,16 +16,17 @@ export function enCsv(colonnes: ReadonlyArray<string>, lignes: ReadonlyArray<Rea
   return `${[colonnes.map(champ).join(","), ...lignes.map((l) => l.map(champ).join(","))].join("\n")}\n`;
 }
 
-/** Un nom de fichier sûr, tiré du titre de la carte. */
-export function nomFichier(titre: string): string {
+/** Un nom de fichier sûr, tiré du titre de la carte et daté du jour civil à Zurich. */
+export function nomFichier(titre: string, maintenant: number = Date.now()): string {
   const base = titre
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
-  return `${base || "donnees"}-${new Date().toISOString().slice(0, 10)}.csv`;
+    .replace(/^-+/, "")
+    .slice(0, 60)
+    .replace(/-+$/, ""); // après la coupe, qui peut tomber sur un tiret
+  return `${base || "donnees"}-${dateCivile(maintenant).date}.csv`;
 }
 
 export function telecharger(nom: string, contenu: string): void {
