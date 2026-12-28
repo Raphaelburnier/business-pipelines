@@ -25,6 +25,11 @@ export function observationPerimee(calculeeLe: string, maintenant: number): bool
   return !Number.isFinite(age) || age > PERIME_MS;
 }
 
+/** Un clic n'est attendu que si une règle l'exige ; un délai ou « à jour » n'attend personne. */
+export function clicExige(decision: DecisionObservee): boolean {
+  return !decision.part && decision.motifs.some((m) => m.includes("clic exigé"));
+}
+
 /** Les décisions distinctes déjà observées, et celles qui seraient parties. */
 export function bilanObservation(etat: EtatObservation): { total: number; parties: number } {
   const toutes = [...(etat.livraison?.journal ?? []), ...(etat.fusion?.journal ?? [])];

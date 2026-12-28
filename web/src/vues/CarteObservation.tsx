@@ -2,13 +2,13 @@
 // phase 1). Aucune action ici : la carte sert à comparer ces décisions avec celles de Raphaël.
 import { Carte } from "../composants/Carte";
 import { useCharge, useHorloge } from "../donnees/contexte";
-import { bilanObservation, observationPerimee, type DecisionObservee } from "../donnees/observation";
+import { bilanObservation, clicExige, observationPerimee, type DecisionObservee } from "../donnees/observation";
 
 function Ligne({ decision, verbe }: { decision: DecisionObservee; verbe: string }) {
   return (
     <li className="flex min-w-0 flex-col gap-0.5 text-[13px]">
       <span className="break-words font-semibold text-encre">
-        {decision.part ? `${verbe} sans clic` : "Attendrait ton clic"}
+        {decision.part ? `${verbe} sans clic` : clicExige(decision) ? "Attendrait ton clic" : "Ne partirait pas pour l'instant"}
         {decision.titre && <span className="font-normal"> · {decision.url ? <a href={decision.url} target="_blank" rel="noreferrer" className="underline">{decision.titre}</a> : decision.titre}</span>}
       </span>
       {decision.motifs.map((m) => <span key={m} className="break-words text-douce">{m}</span>)}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bilanObservation, observationPerimee } from "./observation";
+import { bilanObservation, clicExige, observationPerimee } from "./observation";
 
 const decision = (partiraitLe: string | null) => ({ cle: "x", part: false, motifs: [], reserves: [], partiraitLe });
 
@@ -11,6 +11,14 @@ describe("observation de la fusion et de la livraison automatiques", () => {
       fusion: { calculeeLe: "", decisions: [], journal: [d] },
     })).toEqual({ total: 3, parties: 1 });
     expect(bilanObservation({ livraison: null, fusion: null })).toEqual({ total: 0, parties: 0 });
+  });
+
+  it("n'annonce un clic que si une règle l'exige", () => {
+    const retenue = (...motifs: string[]) => clicExige({ ...decision(null), motifs });
+    expect(retenue("hors de la plage 9 h à 20 h", "clic exigé : Dockerfile")).toBe(true);
+    expect(retenue("règles absentes ou illisibles : clic exigé")).toBe(true);
+    expect(retenue("la production est à jour")).toBe(false);
+    expect(retenue("30 minutes d'opposition en cours")).toBe(false);
   });
 
   it("écarte une réponse vieille ou sans date", () => {
