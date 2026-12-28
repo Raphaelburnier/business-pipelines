@@ -4,6 +4,7 @@ import type { DemandeDecision, ReponseApprobations, ReponseDecision } from "./de
 import type { ReponseEquipe } from "./equipe";
 import type { ReponsePipelines } from "./pipelines";
 import type { AttributionAvenir, Commande, FiltreRuns, Source } from "./source";
+import type { EtatObservation } from "./observation";
 import type { EtatPullRequests } from "./pullRequests";
 import { ErreurApi } from "./erreurs";
 
@@ -152,6 +153,7 @@ export function sourceApi(): Source {
       return (await ecrire<{ commande: { id: string; statut: string } }>(`/api/runs/${encodeURIComponent(id)}/relancer`, {})).commande;
     },
     livraison: () => lire<ReponseLivraison>("/api/livraison"),
+    observation: () => lire<EtatObservation>("/api/observation"),
     async livrer(cible) {
       const reponse = await ecrire<{ commande: { id: string; statut: string } }>("/api/livraisons", cible);
       return reponse.commande;
