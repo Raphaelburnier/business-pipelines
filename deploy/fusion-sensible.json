@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "depots": {
+    "Raphaelburnier/business-pipelines": {
+      "jobs": ["test (1)", "test (2)", "test (3)", "navigateur"],
+      "admissibles": ["^src/routes-[^/]*\\.js$", "^src/(api-chat|conseiller)\\.js$", "^bin/cockpit\\.js$", "^package\\.json$"]
+    }
+  }
+}

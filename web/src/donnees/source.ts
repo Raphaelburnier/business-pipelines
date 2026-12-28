@@ -1,3 +1,4 @@
+import type { EtatObservation } from "./observation";
 import type { AgentTache } from "./agents-taches";
 // La seule frontière entre l'écran et les données.
 //
@@ -118,6 +119,8 @@ export interface Source {
   /** Dépose une commande de livraison des trois SHA proposés ; le livreur l'exécute. */
   // `modele` : l'empreinte du modèle protégé approuvée par ce clic, quand il change.
   livrer(cible: VersionsLivraison & { modele?: string }): Promise<{ id: string; statut: string }>;
+  /** Ce que feraient la fusion et la livraison automatiques ; rien ne part. */
+  observation(): Promise<EtatObservation>;
   /** Les PR GitHub relevées par le publieur, et une fusion demandée (CI verte seulement). */
   pullRequests(): Promise<EtatPullRequests>;
   fusionnerPR(demande: DemandeFusion): Promise<{ id: string; statut: string }>;

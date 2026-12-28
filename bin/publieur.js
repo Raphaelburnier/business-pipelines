@@ -6,6 +6,8 @@ const publieur = require("../src/publieur");
 const pullRequests = require("../src/pull-requests");
 const repriseRevue = require("../src/reprise-revue");
 const suivi = require("../src/suivi-livraisons");
+const observation = require("../src/observation");
+const fusionSensible = require("../src/fusion-sensible");
 const { lireAutorises } = require("../src/livreur");
 const rattachements = require("../src/rattachements");
 const signature = require("../src/signature-commandes");
@@ -30,6 +32,7 @@ const JETON_FUSION = process.env.GITHUB_TOKEN_FUSION || "";
 const CHOIX_JETON_PUBLICATION = publieur.choisirJetonPublication({ fusion: JETON_FUSION, publieur: JETON_PUBLIEUR });
 const JETON_PUBLICATION = CHOIX_JETON_PUBLICATION.jeton;
 const PR_INSTANTANE = process.env.PULL_REQUESTS_ETAT || path.join(RACINE, "etat", "pull-requests.json");
+const OBSERVATION = path.join(path.dirname(PR_INSTANTANE), "observation-fusion.json");
 const PR_DEPOTS = pullRequests.depotsSurveilles({ texte: process.env.PULL_REQUESTS_DEPOTS, miroirs: MIROIRS, projetsDir: PROJETS });
 // Qui peut fusionner : la même liste que pour livrer, relue à chaque commande. Le cockpit la
 // vérifie aussi, mais l'event store où arrive la commande est écrit par d'autres services.
@@ -175,6 +178,19 @@ async function releverPullRequests() {
   }
   if (instantane && MAJ_BASE_AUTO) await mettreAJourBasesDepassees(instantane);
   if (instantane) await reprendreRevues(instantane);
+  if (instantane) await observerFusions(instantane);
+}
+
+// Phase 1 de docs/SPEC-livraison-automatique.md : dit quelles PR sensibles seraient fusionnées,
+// n'en fusionne aucune.
+async function observerFusions(instantane) {
+  try {
+    const etat = await fusionSensible.observer({ api: apiFusion, instantane, precedent: observation.lire(OBSERVATION) });
+    observation.tracer("fusion", etat.decisions);
+    observation.ecrire(OBSERVATION, etat);
+  } catch (err) {
+    console.error(`observation des fusions : ${String(err.message).split("\n")[0]}`);
+  }
 }
 
 // GitHub peut montrer l'ancienne tentative encore un instant après une relance, et un refus se

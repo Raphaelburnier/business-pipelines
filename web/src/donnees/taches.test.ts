@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deplacer, lotDe, lotsDe, pastille, raisonNonLancable, type TacheVault } from "./taches";
+import { deplacer, lotDe, lotsDe, parStatut, pastille, raisonNonLancable, type TacheVault } from "./taches";
 import { tachesMaquette } from "../mock/taches";
 
 const t = (champs: Partial<TacheVault>): TacheVault => ({
@@ -24,6 +24,14 @@ describe("deplacer", () => {
     expect(deplacer(liste, 2, 0)).toEqual(["c", "a", "b"]);
     expect(deplacer(liste, 5, 0)).toEqual(liste);
     expect(liste).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("tri du planning", () => {
+  it("place les tâches en cours en haut et les terminées en bas, en conservant la priorité dans chaque groupe", () => {
+    const liste = ["fait", "a-faire", "en-cours", null, "en-cours", "fait"] as const;
+    const triees = liste.map((statut, i) => ({ t: { statut }, i })).sort(parStatut);
+    expect(triees.map(({ i }) => i)).toEqual([2, 4, 1, 3, 0, 5]);
   });
 });
 

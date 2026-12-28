@@ -19,6 +19,7 @@ import { useToasts } from "../composants/Toasts";
 import { NOM_GENRE, type ADecider, type ElementDecision } from "../donnees/aDecider";
 import { useHorloge, useSource } from "../donnees/contexte";
 import { attente, type DossierApprobation } from "../donnees/decisions";
+import { CarteObservation } from "./CarteObservation";
 import { confirmationLivraisonCourante, modeleAApprouver } from "../donnees/livraison";
 import { nomCourt, prsDeLaLivraison, texteRevue, type PrLivree, type PullRequestOuverte } from "../donnees/pullRequests";
 import { depuis } from "../format";
@@ -696,6 +697,7 @@ export function Decisions({ aDecider, element, aller }: { aDecider: ADecider; el
         <CarteAutresPR aDecider={aDecider} dansLaFile={dansLaFile} />
         {approbations && <CartePlansEnAttente dossiers={approbations.etat.dossiers} />}
         <CarteProduction aDecider={aDecider} />
+        <CarteObservation />
         {approbations && (approbations.modules.apps.length > 0 || approbations.modules.erreur) && (
           <Carte titre="Modules" sousTitre="Où les plans métier validés produisent leurs effets.">
             <Modules modules={approbations.modules} />
