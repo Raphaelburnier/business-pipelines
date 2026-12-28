@@ -27,9 +27,15 @@ export function depuis(iso: string | null, maintenant: number = Date.now()): str
   return Number.isFinite(t) ? duree(maintenant - t) : VIDE;
 }
 
-export const usd = (n: number): string => `${n.toFixed(2)} $`;
+export const usd = (n: number): string => (Number.isFinite(n) ? `${n.toFixed(2)} $` : VIDE);
 
-export const jetons = (n: number): string => (n >= 1000 ? `${(n / 1000).toFixed(1)} k` : String(n));
+/** Un nombre de jetons abrégé : « 999 », « 1.0 k », « 2.5 M ». */
+export function jetons(n: number): string {
+  if (!Number.isFinite(n)) return VIDE;
+  if (n < 1000) return String(n);
+  // Dès 999 950, l'arrondi à une décimale donnerait « 1000.0 k » : on passe au million.
+  return n < 999_950 ? `${(n / 1000).toFixed(1)} k` : `${(n / 1_000_000).toFixed(1)} M`;
+}
 
 type Etat = StatutRun | StatutEtape | EtatMachine | EtatProjet;
 
