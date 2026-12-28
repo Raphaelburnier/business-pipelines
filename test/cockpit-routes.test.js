@@ -409,7 +409,7 @@ test("un hôte que le cockpit ne connaît pas n'obtient aucune donnée de run", 
   try {
     // La défense contre le rebinding DNS s'applique aussi aux routes de lecture : un nom
     // qui résout vers 127.0.0.1 ne suffit pas à parler au cockpit.
-    for (const chemin of ["/api/topology", "/api/usage", "/api/modeles", "/api/chat", "/api/runs", "/api/machines", "/api/stream", "/api/ai-studio/profiles", "/api/livraison", "/", "/app", "/pipelines", "/pipelines/improve-app", "/run", "/run/run-2026-10-20", "/ai-studio", "/systeme", "/systeme/", "/systeme/fonctionnement", "/systeme/fonctionnement/", "/decisions", "/decisions/pipelines"]) {
+    for (const chemin of ["/api/topology", "/api/usage", "/api/modeles", "/api/chat", "/api/runs", "/api/machines", "/api/stream", "/api/ai-studio/profiles", "/api/livraison", "/api/observation", "/", "/app", "/pipelines", "/pipelines/improve-app", "/run", "/run/run-2026-10-20", "/ai-studio", "/systeme", "/systeme/", "/systeme/fonctionnement", "/systeme/fonctionnement/", "/decisions", "/decisions/pipelines"]) {
       const refus = await requete(PORT + 1, chemin, { host: "cockpit.exemple.test" });
       assert.strictEqual(refus.code, 403, `${chemin} doit refuser un hôte inconnu`);
       assert.match(refus.corps, /hôte refusé/);
