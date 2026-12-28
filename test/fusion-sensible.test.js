@@ -103,6 +103,15 @@ test("package.json : seuls des scripts ajoutés passent", async () => {
   assert.strictEqual(await cas({ ...avant, scripts: { a: "1", b: "2" } }), true);
   assert.strictEqual(await cas({ ...avant, scripts: { a: "2" } }), false);
   assert.strictEqual(await cas({ ...avant, dependencies: { z: "2" } }), false);
+  for (const nom of ["preinstall", "install", "postinstall", "prepare", "prepublishOnly", "prepack", "dependencies", "prea", "posta"]) {
+    assert.strictEqual(await cas({ ...avant, scripts: { a: "1", [nom]: "2" } }), false, nom);
+  }
+});
+
+test("un package.json de sous-dossier refuse la PR, même absent des fichiers sensibles", async () => {
+  const { part, motifs } = await apresDelai({ fichiers: [FICHIER, { ...FICHIER, filename: "web/package.json" }] });
+  assert.strictEqual(part, false);
+  assert.ok(motifs.includes("réservé à Raphaël : web/package.json"), motifs.join(", "));
 });
 
 test("deux fusions simulées par jour au plus", async () => {
@@ -119,7 +128,7 @@ test("aucune configuration n'ouvre les fichiers réservés à Raphaël", () => {
     ".github/workflows/ci.yml", "deploy/fusion-sensible.json", "deploy/fichiers-sensibles.json", "docker-compose.yaml", "Dockerfile", "deploy.sh",
     "src/acces.js", "src/routes-approbations.js", "src/signature-commandes.js", "src/livreur.js", "src/routes-livraison.js", "src/api-livraison.js", "src/livraison-auto.js", "src/fusion-sensible.js",
     "src/pull-requests.js", "src/github-merge-gates.js", "bin/publieur.js", "bin/livrer.sh", "bin/commande-runner.js", "bin/modele-livraison.js", "packages/schemas/commandes.js",
-    "AGENTS.md", "CLAUDE.md", ".claude/settings.json", "agents/a.md", ".env", "specs/marketing.env", "src/token.js", "a.sql", "package-lock.json", "src/worker.js", "src/agent-runner.js",
+    "AGENTS.md", "CLAUDE.md", ".claude/settings.json", "agents/a.md", ".env", "specs/marketing.env", "src/token.js", "a.sql", "package-lock.json", "web/package.json", "src/worker.js", "src/agent-runner.js",
   ]) assert.strictEqual(fusion.classer({ depot: DEPOT, sensibles: [f], regles: ouvertes }).classe, "humain", f);
 });
 

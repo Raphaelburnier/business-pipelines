@@ -17,11 +17,13 @@ const TOUJOURS_HUMAIN = [
   /secret|credential|token/, /(^|\/)[^/]*\.env(\.|$)/, /\.(pem|key|crt|p12|pfx|cer|sql)$/, /(^|\/)(migrations?|specs)\//,
   /(^|\/)(AGENTS|CLAUDE)(\.local)?\.md$/, /(^|\/)(CODEOWNERS|copilot-instructions\.md|\.mcp\.json|\.gitattributes|\.npmrc)$/,
   /(^|\/)(\.claude|agents|skills)\//, /(^|\/)(agent-runner|codex-runner|workers?|maitre)[^/]*\.js$/,
-  /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml)$/,
+  /\/package\.json$/, /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml)$/,
 ].map((m) => new RegExp(m.source, "i"));
 
 const SCHEMA = /\b(CREATE|ALTER|DROP)\s+TABLE\b|\buser_version\b/i;
 const AFFAIBLI = /\.(skip|only|todo)\b|\bskipIf\b|continue-on-error|\|\|\s*true\b/;
+// npm lance ces scripts sans qu'on les appelle (installation, publication, autour d'un autre script).
+const SCRIPT_AUTOMATIQUE = /^(pre|post)|^(install|uninstall|prepare|publish|pack|version|dependencies|test|start|stop|restart)$/i;
 const TEST = /(^|\/)tests?\/|\.(test|spec)\.[cm]?[jt]sx?$|(^|\/)test_[^/]*\.py$|_test\.py$/;
 const BRANCHES = /^(codex|claude|agent|automation)\//;
 const FICHIERS_MAX = 10;
@@ -41,11 +43,12 @@ function classer({ depot, sensibles, regles = REGLES }) {
   return { classe: humains.length ? "humain" : "admissible", humains };
 }
 
-/** Vrai si le package.json n'a fait que gagner des entrées de `scripts`. */
+/** Vrai si le package.json n'a fait que gagner des entrées de `scripts` que npm ne lance pas seul. */
 function scriptsAjoutesSeulement(avant, apres) {
   const { scripts: a = {}, ...resteA } = avant;
   const { scripts: b = {}, ...resteB } = apres;
-  return JSON.stringify(resteA) === JSON.stringify(resteB) && Object.entries(a).every(([nom, valeur]) => b[nom] === valeur);
+  return JSON.stringify(resteA) === JSON.stringify(resteB) && Object.entries(a).every(([nom, valeur]) => b[nom] === valeur)
+    && Object.keys(b).every((nom) => Object.hasOwn(a, nom) || !SCRIPT_AUTOMATIQUE.test(nom));
 }
 
 /** Les manques que montrent les fichiers de la PR. Un patch absent vaut manque. */
@@ -102,7 +105,7 @@ async function motifsPR({ api, depot, parDefaut, pr, regles = REGLES }) {
   motifs.push(...motifsFichiers(fichiers));
   if (fichiers.some((f) => f.filename === "package.json")) {
     const [avant, apres] = await Promise.all([pr.baseSha, pr.sha].map((sha) => lirePackage({ api, depot, sha })));
-    if (!scriptsAjoutesSeulement(avant, apres)) motifs.push("package.json : autre chose que des scripts ajoutés");
+    if (!scriptsAjoutesSeulement(avant, apres)) motifs.push("package.json : autre chose que des scripts ajoutés, ou script lancé seul par npm");
   }
   const verdict = await verdictPublie({ api, depot, numero: pr.numero, sha: pr.sha });
   if (verdict !== "APPROUVÉ") motifs.push(`revue ${verdict ? verdict.toLowerCase() : "absente"} sur cette tête`);
