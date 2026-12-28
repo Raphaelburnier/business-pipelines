@@ -13,6 +13,9 @@ const livreur = require("../src/livreur");
 const signature = require("../src/signature-commandes");
 const delais = require("../src/delais-livraison");
 const modeles = require("../src/modeles-livraison");
+const observation = require("../src/observation");
+const livraisonAuto = require("../src/livraison-auto");
+const apiLivraison = require("../src/api-livraison");
 const { executerSousMaintenance, verifierBaseExistante } = require("../src/maintenance-livraison");
 
 const BUSINESS = process.env.LIVREUR_BUSINESS || "/volume1/docker/business-pipelines";
@@ -21,6 +24,7 @@ const MIROIRS_DIR = process.env.LIVREUR_MIROIRS || "/git/systeme";
 const RELEASES = process.env.LIVREUR_RELEASES || "/volume1/docker/releases";
 const SAUVEGARDES = process.env.LIVREUR_SAUVEGARDES || "/volume1/docker/business-pipelines-backups";
 const PROPOSITION = path.join(BUSINESS, "etat", "livraison.json");
+const OBSERVATION = path.join(BUSINESS, "etat", "observation-livraison.json");
 const AUTORISES = path.join(BUSINESS, "specs", "livraison.json");
 const MODELES = path.join(BUSINESS, "specs", "livraison-modeles.json");
 const DELAIS = path.join(BUSINESS, "specs", "livraison-delais.json");
@@ -46,10 +50,28 @@ function publierProposition(store) {
     if (store.maintenance.etat().active) throw new Error("Maintenance conservée : vérifier l'issue de la livraison et suivre la procédure opérateur avant de libérer les départs");
     if (fs.existsSync(INCIDENT)) throw new Error(`livraison suspendue : ${fs.readFileSync(INCIDENT, "utf8").trim()}`);
     const release = livreur.lireRelease(path.join(BUSINESS, ".release"));
-    livreur.ecrireJson(PROPOSITION, livreur.proposition({ git, miroirs, release, modelesFichier: MODELES }));
+    const proposition = livreur.proposition({ git, miroirs, release, modelesFichier: MODELES });
+    livreur.ecrireJson(PROPOSITION, proposition);
+    observerLivraison(store, proposition);
   } catch (err) {
     // Miroirs pas encore créés par le publieur, par exemple : dit au cockpit, sans planter.
     livreur.ecrireJson(PROPOSITION, { erreur: String(err.message).split("\n")[0], calculeeLe: new Date().toISOString() });
+  }
+}
+
+// Phase 1 de docs/SPEC-livraison-automatique.md : dit ce qui serait parti, ne dépose rien. Une
+// erreur ici ne doit jamais priver Raphaël de la proposition ni arrêter le service.
+function observerLivraison(store, proposition) {
+  try {
+    const suspendu = fs.existsSync(INCIDENT) || store.maintenance.etat().active;
+    let occupe = false;
+    try { store.maintenance.verifierRepos(); } catch { occupe = true; }
+    const { historique } = apiLivraison.etat({ store, propositionFichier: PROPOSITION, autorisesFichier: AUTORISES, qui: null });
+    const etat = livraisonAuto.observer({ git, miroirs, proposition, suspendu, occupe, historique, precedent: observation.lire(OBSERVATION) });
+    observation.tracer("livraison", [etat.decision]);
+    observation.ecrire(OBSERVATION, etat);
+  } catch (err) {
+    console.error(`observation de la livraison : ${String(err.message).split("\n")[0]}`);
   }
 }
 
