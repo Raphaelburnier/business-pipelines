@@ -1,7 +1,8 @@
-// Les notes de tâche du vault Agentic OS, mises à la forme de la feuille pour « Demander »
-// (src/taskboard-chat.js). Une étape ouverte se suit dans sa note ; la feuille ne garde que les
-// défauts et l'historique des étapes faites. Fonctions pures, sans base ni fichier.
+// Les notes de tâche du vault Agentic OS, réunies à l'historique figé pour « Demander »
+// (src/taskboard-chat.js). Une étape ou un défaut ouvert se suit dans sa note ; l'historique ne
+// garde que ce qui était fait avant la conversion. Fonctions pures, sans base ni fichier.
 const NUMERO = /^\d+\.\d+[a-z]?$/;
+const DEFAUT = /^[A-Z]\d+$/;
 const HORS_LOT = { id: "hors-lot", titre: "Tâches sans lot" };
 
 /** Les puces d'une section « ## … » du corps d'une note. */
@@ -10,7 +11,7 @@ function puces(/** @type {string} */ corps, /** @type {RegExp} */ titre) {
   return section ? section.split("\n").filter((l) => l.startsWith("- ")).map((l) => l.slice(2).trim()) : [];
 }
 
-/** Une note, à la forme d'une étape de la feuille. */
+/** Une note, à la forme d'une étape de l'historique. */
 function etapeDe(/** @type {any} */ t, /** @type {string|null} */ ref) {
   const corps = t.objectif || "";
   const suivi = puces(corps, /^Suivi/);
@@ -34,44 +35,32 @@ function etapeDe(/** @type {any} */ t, /** @type {string|null} */ ref) {
   };
 }
 
+const parNumero = (/** @type {any} */ a, /** @type {any} */ b) => a.id.localeCompare(b.id, "fr", { numeric: true });
+
 /**
- * La feuille où chaque étape suivie dans une note est remplacée par cette note. Une étape
- * ouverte de la feuille sans note n'est pas rendue, son statut n'est plus tenu : elle est
- * seulement nommée dans `sansNote`.
- * @param {any} feuille feuille assemblée avec son archive
+ * L'historique complété par les notes. Une note porte son numéro en tête de titre : « 1.2 · … »
+ * pour une étape, « R8 · … » pour un défaut. Elle prime sur l'entrée figée de même numéro.
+ * @param {any} historique
  * @param {any[]} taches rendues par taches-vault.lister
  */
-function avecNotes(feuille, taches) {
-  const refs = new Set(feuille.lots.flatMap((/** @type {any} */ l) => l.etapes.map((/** @type {any} */ e) => e.id)));
+function avecNotes(historique, taches) {
+  /** @type {Map<string, any>} */
   const parRef = new Map();
-  /** @type {Map<string, any[]>} */
-  const nouvelles = new Map();
   const horsLot = [];
   for (const t of taches) {
     const debut = / · /.test(t.titre) ? t.titre.split(" · ", 1)[0] : null;
-    if (debut && refs.has(debut) && !parRef.has(debut)) parRef.set(debut, etapeDe(t, debut));
-    // Une étape créée après la conversion n'existe que par sa note : elle garde son numéro.
-    else if (debut && NUMERO.test(debut) && !refs.has(debut) && !parRef.has(debut)) {
-      const lot = debut.split(".")[0];
-      parRef.set(debut, etapeDe(t, debut));
-      nouvelles.set(lot, [...(nouvelles.get(lot) ?? []), parRef.get(debut)]);
-    }
+    if (debut && (NUMERO.test(debut) || DEFAUT.test(debut)) && !parRef.has(debut)) parRef.set(debut, etapeDe(t, debut));
     else horsLot.push(etapeDe(t, null));
   }
-  /** @type {string[]} */
-  const sansNote = [];
-  const lots = feuille.lots.map((/** @type {any} */ lot) => ({
-    ...lot,
-    etapes: [...lot.etapes.flatMap((/** @type {any} */ e) => {
-      if (parRef.has(e.id)) return [parRef.get(e.id)];
-      if (e.statut === "fait") return [e];
-      sansNote.push(e.id);
-      return [];
-    }), ...(nouvelles.get(lot.id) ?? [])],
-  }));
-  for (const [id, etapes] of nouvelles) if (!lots.some((/** @type {any} */ l) => l.id === id)) lots.push({ id, titre: `Lot ${id}`, etapes });
+  const reunir = (/** @type {any[]} */ figees, /** @type {any[]} */ notes) => [...figees.filter((e) => !parRef.has(e.id)), ...notes].sort(parNumero);
+  const etapes = [...parRef.values()].filter((e) => NUMERO.test(e.id));
+  const duLot = (/** @type {string} */ id) => etapes.filter((e) => e.id.split(".")[0] === id);
+  const lots = historique.lots.map((/** @type {any} */ lot) => ({ ...lot, etapes: reunir(lot.etapes, duLot(lot.id)) }));
+  for (const id of new Set(etapes.map((e) => e.id.split(".")[0]))) {
+    if (!lots.some((/** @type {any} */ l) => l.id === id)) lots.push({ id, titre: `Lot ${id}`, etapes: duLot(id).sort(parNumero) });
+  }
   if (horsLot.length) lots.push({ ...HORS_LOT, etapes: horsLot });
-  return { feuille: { ...feuille, lots }, sansNote };
+  return { lots, defauts: reunir(historique.defauts, [...parRef.values()].filter((e) => DEFAUT.test(e.id))) };
 }
 
 module.exports = { avecNotes };

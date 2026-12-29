@@ -3,7 +3,7 @@
 // Elle respecte exactement l'interface de la source API. Remplacer l'une par l'autre ne
 // touche aucune vue (annexe A).
 import type { Evenement } from "../types";
-import type { AttributionAvenir, Commande, FiltreRuns, Source } from "../donnees/source";
+import type { Commande, FiltreRuns, Source } from "../donnees/source";
 import { chatMaquette } from "./chat";
 import { discussionsMaquette } from "./discussions";
 import { approbationsMaquette } from "./decisions";
@@ -30,7 +30,6 @@ export function sourceMaquette({ t0 = Date.now(), maintenant = () => Date.now(),
   const equipe = equipeMaquette(maintenant);
   const prs = pullRequestsMaquette(maintenant);
   const commandes = new Map<string, Commande>();
-  const attributions: AttributionAvenir[] = [];
   const nomsPipelines = new Map<string, string>();
   const rattachements: Rattachement[] = [];
   // La file d'exécution : la maquette autorise la pause, appliquée dès la commande déposée.
@@ -87,7 +86,6 @@ export function sourceMaquette({ t0 = Date.now(), maintenant = () => Date.now(),
       return { id, statut: "pending" };
     },
     modeles: async () => catalogueMaquette(maintenant()),
-    attributionsAvenir: async () => [...attributions],
     fils: chat.fils,
     fil: chat.fil,
     poser: chat.poser,
@@ -123,8 +121,6 @@ export function sourceMaquette({ t0 = Date.now(), maintenant = () => Date.now(),
           discussion: { gabarit: "marketing-dialogue@1", competences: ["brand-analyst", "economy-analyst", "plan-synthesist"], versNature: "developpement" } },
       ] };
     },
-    async planifierGroupe() { throw new Error("La maquette ne réserve pas de tâches système. Utiliser le cockpit connecté pour valider les plans."); },
-    async deplacerPlan() { throw new Error("Déplacement de départ disponible dans le cockpit connecté."); },
     async preparerMission(projectId, pipelineIndex) {
       const projet = etat().topologie.projets.find((p) => p.id === projectId);
       if (!projet) throw new Error("Projet inconnu");
@@ -154,23 +150,7 @@ export function sourceMaquette({ t0 = Date.now(), maintenant = () => Date.now(),
           resultat: { type: "livrables", depot: null, description: "Maquette : aucun run réel." }, degrade: false, avertissements: [] } };
     },
     async lancerPlan(demande) {
-      const commande = await this.lancerRun(demande.spec.projectId, 0);
-      const ref = demande.spec.contexte?._roadmapObjective;
-      if (ref && typeof ref === "object" && "id" in ref && "revision" in ref) {
-        const projet = etat().topologie.projets.find((p) => p.id === demande.spec.projectId);
-        const runtime = demande.spec.runtimesExclus?.includes("claude") ? "codex" : "claude";
-        attributions.unshift({ objectif: { id: String(ref.id), revision: Number(ref.revision) }, commandeId: commande.id,
-          runId: commandes.get(commande.id)?.run ?? null, projetId: demande.spec.projectId,
-          agent: { id: null, nom: runtime === "codex" ? "Codex (maquette)" : "Claude (maquette)", llm: { via: runtime, model: runtime === "codex" ? "gpt-5.6-terra" : "sonnet" } },
-          statut: "queued", priorite: demande.scheduling?.priority ?? "normale", positionFile: null, reclassable: true,
-          attente: null, creeLe: new Date(maintenant()).toISOString(), raison: null, livraison: null });
-      }
-      return commande;
-    },
-    async reclasserObjectif(objectifId, priorite) {
-      const attribution = attributions.find((a) => a.objectif.id === objectifId);
-      if (!attribution?.reclassable) throw new Error("Cette tâche n'est plus reclassable.");
-      attribution.priorite = priorite;
+      return this.lancerRun(demande.spec.projectId, 0);
     },
     async reprendreRun() { throw new Error("La reprise des runtimes nécessite les données réelles du cockpit."); },
     async relancerRun() { throw new Error("La relance depuis le blocage nécessite les données réelles du cockpit."); },

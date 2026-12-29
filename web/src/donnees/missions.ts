@@ -15,4 +15,3 @@ export function specStructuree(texte: string): Record<string, unknown> {
   return spec as Record<string, unknown>;
 }
 
-export type GroupePlan = z.input<typeof plan.groupePlan>;

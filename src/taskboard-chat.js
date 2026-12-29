@@ -1,11 +1,12 @@
-// Le TaskBoard vu par « Demander ». Les étapes ouvertes viennent des notes de tâche du vault
-// Agentic OS, telles que le Planning les affiche ; les défauts et les étapes faites avant la
-// conversion viennent de la feuille livrée avec cette version. Lecture seule, sans réseau ni PC.
+// Le TaskBoard vu par « Demander ». Les étapes et les défauts ouverts viennent des notes de tâche
+// du vault Agentic OS, telles que le Planning les affiche ; ce qui était fait avant la
+// conversion viennent de l'historique figé livré avec cette version. Lecture seule, sans réseau
+// ni PC.
 const fs = require("fs");
 const path = require("path");
-const { assemblerFeuille, LIBELLES_PHASE } = require("./cadrage-lots.mjs");
 const { avecNotes } = require("./taskboard-vault");
 
+const LIBELLES_PHASE = { "a-faire": "À faire", developpement: "Développement", "fusion-attendue": "Fusion attendue", "recette-attendue": "Recette attendue", bloque: "Bloqué", clos: "Clos" };
 const STATUTS = { "a-faire": "pas commencé", "en-cours": "en cours", fait: "terminé" };
 const DETAIL_MAX = 900;
 const PREUVES_MAX = 6;
@@ -20,8 +21,8 @@ const couper = (/** @type {string} */ t, max = DETAIL_MAX) => (t.length > max ? 
 // « proxys » trouve « proxy », sans qu'un mot court comme « ci » ne trouve « circuit ».
 const racine = (/** @type {string} */ m) => (m.length > 3 ? m.replace(/[sx]$/, "") : m);
 
-function chargerFeuille() {
-  return assemblerFeuille(require("../web/src/avenir/feuille.json"), require("../web/src/avenir/feuille-archive.json"));
+function chargerHistorique() {
+  return { ...require("./historique/etapes.json"), ...require("./historique/defauts.json") };
 }
 
 /** Le commit et la date de construction de la version servie ; nuls hors d'une livraison. */
@@ -64,12 +65,12 @@ function bilanLot(/** @type {any} */ lot) {
 }
 
 /**
- * La feuille à jour des notes. Sans note lisible, la feuille seule, avec un avertissement : ses
- * statuts d'étapes sont figés depuis la conversion et ne doivent pas passer pour actuels.
- * @param {any} feuille
+ * L'historique complété par les notes. Sans note lisible, l'historique seul, avec un
+ * avertissement : il ne contient que du travail fait et ne doit pas passer pour un état complet.
+ * @param {any} historique
  * @param {(() => any[])|null} lireTaches
  */
-function aJour(feuille, lireTaches) {
+function aJour(historique, lireTaches) {
   let taches = [];
   let motif = "aucune note de tâche reçue du vault";
   try {
@@ -78,15 +79,13 @@ function aJour(feuille, lireTaches) {
     motif = `notes de tâche illisibles : ${err instanceof Error ? err.message : String(err)}`;
   }
   if (!taches.length) {
-    return { feuille, source: { source: "TaskBoard livré avec le cockpit", avertissement: `${motif} ; le statut des étapes ouvertes est celui de la version livrée, il peut être périmé` } };
+    return { feuille: historique, source: { source: "Historique livré avec le cockpit", avertissement: `${motif} ; seul le travail terminé avant le suivi par notes est rendu, les étapes et défauts ouverts manquent` } };
   }
-  const { feuille: fusionnee, sansNote } = avecNotes(feuille, taches);
   return {
-    feuille: fusionnee,
+    feuille: avecNotes(historique, taches),
     source: {
-      source: "Étapes portant un champ « tache » : notes du vault, comme dans le Planning. Défauts et autres étapes : TaskBoard livré avec le cockpit.",
+      source: "Entrées portant un champ « tache » : notes du vault, comme dans le Planning. Les autres : historique terminé, livré avec le cockpit.",
       derniereNoteRecueLe: taches.reduce((m, t) => (t.recuLe > m ? t.recuLe : m), ""),
-      ...(sansNote.length ? { etapesSansNote: sansNote } : {}),
     },
   };
 }
@@ -94,12 +93,12 @@ function aJour(feuille, lireTaches) {
 /**
  * Quatre lectures : un numéro (étape, défaut ou lot entier), des mots, un filtre seul (la
  * liste entière, sans détail), ou rien (le bilan de chaque lot). `version` est ce qui est
- * livré : elle date les défauts et l'historique, pas les étapes suivies dans une note.
+ * livré : elle date l'historique, pas ce qui est suivi dans une note.
  * @param {{ id?: string|null, recherche?: string|null, statut?: "a-faire"|"en-cours"|"fait"|null, phase?: string|null, limite?: number }} demande
  * @param {{ feuille?: any, taches?: (() => any[])|null, version?: { commit: string|null, construiteLe: string|null } }} [options]
  */
-function lireTaskboard({ id = null, recherche = null, statut = null, phase = null, limite = 5 }, { feuille: livree = chargerFeuille(), taches = null, version = versionLivree() } = {}) {
-  const { feuille, source: origine } = aJour(livree, taches);
+function lireTaskboard({ id = null, recherche = null, statut = null, phase = null, limite = 5 }, { feuille: historique = chargerHistorique(), taches = null, version = versionLivree() } = {}) {
+  const { feuille, source: origine } = aJour(historique, taches);
   const source = { ...origine, ...version };
   const garde = (/** @type {any} */ x) => (!statut || x.statut === statut) && (!phase || x.suivi?.phase === phase);
   const entrees = [
