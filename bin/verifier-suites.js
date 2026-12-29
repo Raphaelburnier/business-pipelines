@@ -27,9 +27,15 @@ function estCite(fichier, mots) {
   return mots.some(mot => mot === fichier || mot.endsWith("/" + fichier));
 }
 
+// Retire les guillemets et la ponctuation de commande collés au début ou à la fin d'un mot.
+function nettoyerMot(mot) {
+  return mot.replace(/^[('"`]+/, "").replace(/[)'"`;,&|]+$/, "");
+}
+
 function motsDesScripts(scripts) {
   return Object.values(scripts)
-    .flatMap(script => String(script).split(/\s+/));
+    .flatMap(script => String(script).split(/\s+/))
+    .map(nettoyerMot);
 }
 
 // Mots des fichiers .yml/.yaml de .github/workflows/, guillemets simples ou doubles retirés.
@@ -54,7 +60,7 @@ function motsDeLaCI(racine) {
     }
     for (const ligne of brut.split(/\r?\n/)) {
       if (/^\s*#/.test(ligne)) continue;
-      mots.push(...ligne.split(/\s+/).map(mot => mot.replace(/^['"](.*)['"]$/, "$1")));
+      mots.push(...ligne.split(/\s+/).map(nettoyerMot));
     }
   }
   return mots;

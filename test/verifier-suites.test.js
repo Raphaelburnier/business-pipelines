@@ -112,6 +112,21 @@ test("un nom contenu dans un autre n'est pas marqué lancé pour autant", () => 
   }
 });
 
+test("un script qui cite les tests entre guillemets ne les marque pas oubliés", () => {
+  const racine = creerDossier();
+  try {
+    ecrireProjet(racine, {
+      scripts: { test: "node --test \"test/a.test.js\" 'test/b.test.js'; python3 \"test/c_test.py\"" },
+      suites: ["a.test.js", "b.test.js", "c_test.py"],
+    });
+    const r = lancer(racine);
+    assert.equal(r.status, 0);
+    assert.equal(r.stdout, "");
+  } finally {
+    fs.rmSync(racine, { recursive: true, force: true });
+  }
+});
+
 test("un fichier cité seulement par la CI, avec guillemets, n'est pas oublié", () => {
   const racine = creerDossier();
   try {
