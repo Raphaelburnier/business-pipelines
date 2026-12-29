@@ -3,6 +3,8 @@
 const acces = require("./acces");
 const apiLivraison = require("./api-livraison");
 const apiPullRequests = require("./api-pull-requests");
+const observation = require("./observation");
+const path = require("path");
 
 async function traiter(req, res, chemin, qui, c) {
   const { PORTEE, LIVRAISON_PROPOSITION, LIVRAISON_AUTORISES, PULL_REQUESTS, json, corpsJson, store } = c;
@@ -35,6 +37,16 @@ async function traiter(req, res, chemin, qui, c) {
       }
     }
     return json(res, 405, { erreur: "méthode non prise en charge" });
+  }
+
+  // Ce que feraient la fusion et la livraison automatiques (docs/SPEC-livraison-automatique.md,
+  // phase 1). Lecture seule : null tant que le service concerné n'a rien écrit.
+  if (req.method === "GET" && chemin === "/api/observation") {
+    const dossier = path.dirname(LIVRAISON_PROPOSITION);
+    return json(res, 200, {
+      livraison: observation.lire(path.join(dossier, "observation-livraison.json")),
+      fusion: observation.lire(path.join(dossier, "observation-fusion.json")),
+    });
   }
 
   // ---- livraison du cockpit (docs/SPEC-livraison.md, §6) ----

@@ -9,6 +9,7 @@ import { discussionsMaquette } from "./discussions";
 import { approbationsMaquette } from "./decisions";
 import { equipeMaquette } from "./equipe";
 import { livraisonMaquette } from "./livraison";
+import { observationMaquette } from "./observation";
 import { pullRequestsMaquette } from "./pullRequests";
 import { catalogueMaquette } from "./modeles";
 import { etatA } from "./scenario";
@@ -181,6 +182,7 @@ export function sourceMaquette({ t0 = Date.now(), maintenant = () => Date.now(),
     livraison: livraison.livraison,
     livrer: livraison.livrer,
     etatRevueLocale: async () => ({ active: false, available: false, model: "qwen2.5-coder:7b", model_origin: "base", reason: "Maquette : aucun modèle local appelé." }),
+    observation: async () => observationMaquette(maintenant()),
     pullRequests: prs.pullRequests,
     fusionnerPR: prs.fusionnerPR,
     relancerCIPR: prs.relancerCIPR,

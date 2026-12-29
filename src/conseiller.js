@@ -15,7 +15,8 @@ const ESSAIS_MAX = 3;
 // trois minutes, elle expire, sans nouvel essai.
 const GRAPHIQUE_MAX_MS = 3 * 60_000;
 const revueLocale = require("./revue-locale");
-const GENRES = ["note", "graphique", "revue-code"];
+const reponseChat = require("./reponse-chat");
+const GENRES = ["note", "graphique", "revue-code", reponseChat.GENRE];
 
 class RefusConseiller extends Error {
   constructor(code, message) {
@@ -64,6 +65,8 @@ function avec(base, travail) {
       db.exec("ALTER TABLE travaux ADD COLUMN resultat TEXT");
     } catch {}
     try { db.exec("ALTER TABLE agent ADD COLUMN revue_code TEXT"); } catch {}
+    try { db.exec("ALTER TABLE agent ADD COLUMN annonce TEXT"); } catch {}
+    try { db.exec("ALTER TABLE travaux ADD COLUMN appels INTEGER"); } catch {}
     vault.preparer(db);
     return travail(db);
   } finally {
@@ -194,19 +197,21 @@ function prendre(base, { genres = ["note"], maintenant = Date.now() } = {}) {
   return avec(base, (db) => {
     db.exec("BEGIN IMMEDIATE");
     try {
-      db.prepare("UPDATE travaux SET statut = 'abandonne', fini_le = ?, bail = NULL WHERE genre NOT IN ('note', 'graphique', 'revue-code') AND statut IN ('a_faire', 'en_cours')").run(iso(maintenant));
+      db.prepare("UPDATE travaux SET statut = 'abandonne', fini_le = ?, bail = NULL WHERE genre NOT IN (SELECT value FROM json_each(?)) AND statut IN ('a_faire', 'en_cours')").run(iso(maintenant), JSON.stringify(GENRES));
       db.prepare("UPDATE travaux SET statut = 'a_faire', pris_le = NULL, bail = NULL WHERE genre = 'note' AND statut = 'en_cours' AND pris_le < ?").run(iso(maintenant - PRIS_MAX_MS));
       expirerGraphiques(db, maintenant);
       expirerRevues(db, maintenant);
+      reponseChat.expirer(db, maintenant);
       let t = null;
-      if (acceptes.includes("graphique")) t = db.prepare("SELECT * FROM travaux WHERE genre = 'graphique' AND statut = 'a_faire' ORDER BY id LIMIT 1").get();
+      if (acceptes.includes(reponseChat.GENRE)) t = db.prepare("SELECT * FROM travaux WHERE genre = ? AND statut = 'a_faire' ORDER BY id LIMIT 1").get(reponseChat.GENRE);
+      if (!t && acceptes.includes("graphique")) t = db.prepare("SELECT * FROM travaux WHERE genre = 'graphique' AND statut = 'a_faire' ORDER BY id LIMIT 1").get();
       if (!t && acceptes.includes("revue-code")) t = db.prepare("SELECT * FROM travaux WHERE genre = 'revue-code' AND statut = 'a_faire' ORDER BY id LIMIT 1").get();
       if (!t && acceptes.includes("note")) t = db.prepare("SELECT * FROM travaux WHERE genre = 'note' AND statut = 'a_faire' AND essais < ? ORDER BY id LIMIT 1").get(ESSAIS_MAX);
       if (!t) { db.exec("COMMIT"); return null; }
       const bail = crypto.randomUUID();
       db.prepare("UPDATE travaux SET statut = 'en_cours', pris_le = ?, bail = ?, essais = essais + 1 WHERE id = ?").run(iso(maintenant), bail, t.id);
       db.exec("COMMIT");
-      if (t.genre === "revue-code") return { id: t.id, genre: t.genre, charge: json(t.charge, {}), bail };
+      if (t.genre === "revue-code" || t.genre === reponseChat.GENRE) return { id: t.id, genre: t.genre, charge: json(t.charge, {}), bail };
       if (t.genre === "graphique") return { id: t.id, genre: "graphique", demande: json(t.charge, {}), bail };
       return { id: t.id, genre: 'note', note: json(t.charge, {}), bail };
     } catch (err) {
@@ -220,6 +225,7 @@ function rendre(base, id, corps, { maintenant = Date.now() } = {}) {
   return avec(base, (db) => {
     const genre = db.prepare("SELECT genre FROM travaux WHERE id = ?").get(Number(id));
     if (genre?.genre === "revue-code") return rendreRevue(db, id, corps, maintenant);
+    if (genre?.genre === reponseChat.GENRE) return rendreReponse(db, id, corps, maintenant);
     const t = db.prepare("SELECT * FROM travaux WHERE id = ?").get(Number(id));
     if (!t) throw new RefusConseiller(404, "travail inconnu");
     if (!GENRES.includes(t.genre)) return { ignore: "conseiller retiré" };
@@ -256,6 +262,107 @@ function rendreRevue(db, id, corps, maintenant) {
     db.exec("COMMIT");
     return { statut };
   } catch (err) { db.exec("ROLLBACK"); throw err; }
+}
+
+function enTransaction(db, travail) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const rendu = travail();
+    db.exec("COMMIT");
+    return rendu;
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
+
+/** Le travail dont ce bail tient encore, ou un refus. */
+function travailTenu(db, id, bail, maintenant) {
+  reponseChat.expirer(db, maintenant);
+  const t = db.prepare("SELECT * FROM travaux WHERE id = ?").get(Number(id));
+  return reponseChat.tient(t, bail) ? t : null;
+}
+
+function rendreReponse(db, id, corps, maintenant) {
+  // Les refus se lèvent après la transaction : l'expiration ou l'échec qu'elle vient d'écrire reste.
+  const refus = enTransaction(db, () => {
+    const t = travailTenu(db, id, corps?.bail, maintenant);
+    if (!t) return new RefusConseiller(409, "Bail expiré ou réponse déjà rendue.");
+    const motif = reponseChat.ranger(db, t, corps, maintenant);
+    return motif ? new RefusConseiller(400, motif) : null;
+  });
+  if (refus) throw refus;
+  return { statut: corps.erreur ? "echec" : "fait" };
+}
+
+/** L'annonce du service Qwen du PC. Elle ne touche pas à la ligne du pont. */
+function annoncerRepondant(base, annonce, maintenant = Date.now()) {
+  return avec(base, (db) => {
+    try { reponseChat.annoncer(db, annonce, maintenant); }
+    catch (err) { if (err?.name === "ZodError") throw new RefusConseiller(400, "annonce du répondant local invalide"); throw err; }
+    return { accepte: true };
+  });
+}
+
+function etatRepondant(base, maintenant = Date.now()) {
+  return avec(base, (db) => {
+    reponseChat.expirer(db, maintenant);
+    return reponseChat.etat(db, maintenant);
+  });
+}
+
+/** Dépose une question pour Qwen, refusée s'il n'est plus libre : rien ne s'empile. */
+function demanderReponse(base, demande, maintenant = Date.now()) {
+  const charge = reponseChat.charge(demande);
+  return avec(base, (db) => enTransaction(db, () => {
+    reponseChat.expirer(db, maintenant);
+    const { disponible, motif } = reponseChat.etat(db, maintenant);
+    if (!disponible) throw new RefusConseiller(409, motif);
+    reponseChat.deposer(db, charge, maintenant);
+  }));
+}
+
+/** Autorise une lecture du cockpit au nom du bail en cours, et la compte. */
+function autoriserLecture(base, corps, maintenant = Date.now()) {
+  const demande = reponseChat.demandeLecture.safeParse(corps);
+  if (!demande.success) throw new RefusConseiller(400, "lecture refusée : outil ou forme non prévus");
+  const { id, bail, appel } = demande.data;
+  const refus = avec(base, (db) => enTransaction(db, () => {
+    const t = travailTenu(db, id, bail, maintenant);
+    if (!t) return "Bail expiré : la question n'attend plus de réponse.";
+    return reponseChat.compterLecture(db, t, appel) ? null : `lecture ${appel} déjà faite`;
+  }));
+  if (refus) throw new RefusConseiller(409, refus);
+  return demande.data;
+}
+
+/**
+ * Les travaux des réponses citées, par message ; `null` si la base est illisible. Le flux d'un
+ * fil relit quatre fois par seconde : la base n'est ouverte en écriture que pour faire expirer.
+ * @returns {Map<string, ReturnType<typeof reponseChat.vue>>|null}
+ */
+function lireReponses(base, messageIds, maintenant = Date.now()) {
+  const relever = (db) => messageIds.flatMap((id) => {
+    const t = db.prepare("SELECT * FROM travaux WHERE cle = ?").get(reponseChat.cle(id));
+    return t ? [{ id, t }] : [];
+  });
+  let db = null;
+  try {
+    db = new DatabaseSync(base, { readOnly: true });
+    db.exec("PRAGMA busy_timeout = 1000");
+    let lus = relever(db);
+    if (lus.some(({ t }) => reponseChat.enRetard(t, maintenant))) {
+      lus = avec(base, (ouverte) => {
+        reponseChat.expirer(ouverte, maintenant);
+        return relever(ouverte);
+      });
+    }
+    return new Map(lus.map(({ id, t }) => [id, reponseChat.vue(t)]));
+  } catch {
+    return null;
+  } finally {
+    try { db?.close(); } catch {}
+  }
 }
 
 function etatRevuePc(base, maintenant = Date.now()) {
@@ -394,4 +501,4 @@ function noter(base, dossier, maintenant = Date.now()) {
 
 module.exports = { RefusConseiller, erreurConfiguration, jetonValide, battement,
   inventaireVault, recevoirVault, chercherVault, lireVault, vaultPourChat,
-  prendre, rendre, etatRevuePc, demanderRevue, lireRevue, etatNotes, noter, entreeVault, demanderGraphique, lireGraphique, GENRES };
+  prendre, rendre, annoncerRepondant, etatRepondant, demanderReponse, autoriserLecture, lireReponses, etatRevuePc, demanderRevue, lireRevue, etatNotes, noter, entreeVault, demanderGraphique, lireGraphique, GENRES };
