@@ -33,25 +33,6 @@ export interface Commande {
   resultat: { ok: boolean; raison?: string; detail?: Record<string, unknown> } | null;
 }
 
-export interface AttributionAvenir {
-  objectif: { id: string; revision: number };
-  commandeId: string;
-  runId: string | null;
-  projetId: string;
-  agents?: AgentTache[];
-  agent: { id: string | null; nom: string; llm: import("../types").Llm } | null;
-  statut: string;
-  priorite?: "haute" | "normale" | "basse";
-  /** Départ planifié depuis À venir : le moteur n'admet pas la commande avant cette date. */
-  prevuLe?: string | null;
-  positionFile?: number | null;
-  reclassable?: boolean;
-  attente?: { runtime: string | null; prochaineReprise: string | null; raisonManuelle: string | null; commandeStatut?: string | null; commandeAutomatique?: boolean; tentatives?: number; maximum?: number } | null;
-  creeLe: string;
-  raison: string | null;
-  livraison: { statut: string | null; termineeLe: string | null } | null;
-}
-
 export interface Source {
   etatRevueLocale?(): Promise<import("./revuesLocales").EtatRevueLocale>;
   demanderRevueLocale?(demande: { depot: string; pr: number }): Promise<{ id: number; statut: string }>;
@@ -81,8 +62,6 @@ export interface Source {
   resultatsPipelines(): Promise<import("../types").ResultatsPipelines>;
   /** Le dernier relevé des modèles poussé par le PC. */
   modeles(): Promise<ReponseModeles>;
-  /** Dernière attribution connue par objectif de la feuille de route. */
-  attributionsAvenir(): Promise<AttributionAvenir[]>;
   /** `llm` s'applique à tous les nœuds agents du run ; absent, chaque nœud garde le sien. */
   lancerRun(projectId: string, pipelineIndex?: number, llm?: Llm | null): Promise<{ id: string; statut: string }>;
   /** Les branches métier déclarées, avec leurs pipelines et leurs projets. */
@@ -93,7 +72,6 @@ export interface Source {
   proposerPlan(spec: SpecMission): Promise<PropositionPlan>;
   /** Met en file le plan présenté ; refusé s'il a changé depuis sa présentation. */
   lancerPlan(demande: LancementPlan): Promise<{ id: string; statut: string }>;
-  reclasserObjectif(objectifId: string, priorite: "haute" | "normale" | "basse"): Promise<void>;
   optionsDiscussion(projectId: string): Promise<OptionsDiscussion>;
   contexteRunDiscussion(runId: string, noeud?: string): Promise<ContexteRunDiscussion>;
   filsEquipe(projectId?: string): Promise<ResumeFilEquipe[]>;
@@ -132,8 +110,6 @@ export interface Source {
   /** Tranche l'approbation d'un run : le runner écrit la décision puis reprend le run. */
   deciderRun(approbationId: string, demande: DemandeDecisionRun): Promise<{ id: string; statut: string }>;
   /** L'équipe d'agents : qui est libre, sur quel projet, et le budget du mois qui reste. */
-  planifierGroupe(demande: import("./missions").GroupePlan): Promise<{ objectifs: import("../calendrier/api").Objectif[] }>;
-  deplacerPlan(demande: { commandeId: string; prevuLe: string; date: string }): Promise<void>;
   equipe(): Promise<ReponseEquipe>;
   /** Associe ces agents à un projet (existant ou nouveau), ou les libère avec `null`. */
   affecter(agents: string[], projet: string | null): Promise<void>;

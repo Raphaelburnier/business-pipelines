@@ -3,13 +3,11 @@
 import "./calendrier.css";
 import { AgentsTache } from "../AgentsTache";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { LOTS } from "../avenir/feuille";
-import { useCharge, useHorloge, useSource } from "../donnees/contexte";
+import { useHorloge, useSource } from "../donnees/contexte";
 import { lignes } from "../donnees/missions";
 import { InterrupteurPrioritaire } from "../InterrupteurPrioritaire";
-import { naviguer } from "../navigation";
 import { sourceCalendrierApi, sourceCalendrierMaquette, type Catalogue, type Objectif, type Priorite, type Repetition, type SourceCalendrier } from "./api";
-import { dateCivile, decaler, departEnRetard, departModifiable, departsFeuille, enRetard, etatDepartFeuille, etatEntree, FUSEAU, joursDeLaSemaine, lundi, MOT_REPETITION, semaine, type DepartFeuille, type Entree } from "./semaine";
+import { dateCivile, decaler, departEnRetard, departModifiable, enRetard, etatEntree, FUSEAU, joursDeLaSemaine, lundi, MOT_REPETITION, semaine, type Entree } from "./semaine";
 import { lireErreur } from "../donnees/erreurs";
 
 const JOURS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
@@ -174,39 +172,6 @@ function Carte({ entree, choisie, onChoisir }: { entree: Entree; choisie: boolea
   </li>;
 }
 
-const ETAPES = new Map(LOTS.flatMap((lot) => lot.etapes.map((e) => [e.id, { lot: lot.id, titre: e.titre }] as const)));
-
-/** Un objectif de la feuille de route planifié depuis l'onglet Tâches : son suivi reste là-bas. */
-function CarteFeuille({ depart }: { depart: DepartFeuille }) {
-  const etat = etatDepartFeuille(depart);
-  const etape = ETAPES.get(depart.objectifId);
-  const ancre = `av-etape-${depart.objectifId}`;
-  return <li draggable={!depart.runId && depart.statut === "queued"} data-task-payload={JSON.stringify({ type: "depart", commandeId: depart.cle, prevuLe: depart.prevuLe })}>
-    <a
-      className={`cal-carte feuille ${etat.ton}`}
-      href={`/taskboard/taches#${ancre}`}
-      onClick={(event) => {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        // L'ancre reste dans l'adresse : AVenir la lit au rendu pour déplier le lot, puis la tâche vient à l'écran.
-        // Un lot replié à la main garde son attribut `open` à vrai côté React : on le rouvre ici.
-        event.preventDefault();
-        naviguer(`/taskboard/taches#${ancre}`);
-        requestAnimationFrame(() => {
-          const tache = document.getElementById(ancre);
-          const lot = tache?.closest("details");
-          if (lot && !lot.open) lot.open = true;
-          tache?.scrollIntoView({ block: "center" });
-        });
-      }}
-    >
-      <span className="cal-heure">{depart.heure}</span>
-      <strong>{depart.objectifId} · {etape?.titre ?? "Objectif de la feuille de route"}</strong>
-      <small>{depart.projetId} · Tâches, lot {etape?.lot ?? "?"}</small>
-      <span className={`cal-etat ${etat.ton}`} title={etat.mot}>{etat.mot}</span>
-    </a>
-  </li>;
-}
-
 export function Calendrier({ integre = false, lectureSeule = false, sourceCalendrier, revisionExterne = 0, onChangement }: { integre?: boolean; lectureSeule?: boolean; sourceCalendrier?: SourceCalendrier; revisionExterne?: number; onChangement?: () => void } = {}) {
   const { source: principale } = useSource();
   const source = useMemo(() => (sourceCalendrier ?? (principale.nom === "maquette" ? sourceCalendrierMaquette() : sourceCalendrierApi)), [principale.nom, sourceCalendrier]);
@@ -230,23 +195,20 @@ export function Calendrier({ integre = false, lectureSeule = false, sourceCalend
   const debutGrilleMois = lundi(debutMois);
   const moisAffiche = dateVue.slice(0, 7);
   const parJour = useMemo(() => semaine(objectifs ?? [], debut), [objectifs, debut]);
-  const { donnees: attributions } = useCharge((s) => s.attributionsAvenir(), [objectifs, revisionExterne]);
-  const feuilleParJour = useMemo(() => departsFeuille(attributions ?? [], debut), [attributions, debut]);
   const parJourMois = useMemo(() => {
-    const resultats = new Map<string, Array<Entree | DepartFeuille>>();
+    const resultats = new Map<string, Entree[]>();
     for (let semaineNo = 0; semaineNo < 6; semaineNo++) {
       const semaineDebut = decaler(debutGrilleMois, semaineNo * 7);
       const runs = semaine(objectifs ?? [], semaineDebut);
-      const feuille = departsFeuille(attributions ?? [], semaineDebut);
       for (const jour of joursDeLaSemaine(semaineDebut)) {
-        resultats.set(jour, [...(runs.get(jour) ?? []), ...(feuille.get(jour) ?? [])].sort((a, b) => a.heure.localeCompare(b.heure)));
+        resultats.set(jour, runs.get(jour) ?? []);
       }
     }
     return resultats;
-  }, [objectifs, attributions, debutGrilleMois]);
+  }, [objectifs, debutGrilleMois]);
   const retards = (objectifs ?? []).filter((o) => enRetard(o, maintenant));
   const actifs = (objectifs ?? []).filter((o) => o.active && o.nextAt);
-  const aujourdhuiEntrees = [...(semaine(objectifs ?? [], lundi(aujourdhui)).get(aujourdhui) ?? []), ...(departsFeuille(attributions ?? [], lundi(aujourdhui)).get(aujourdhui) ?? [])];
+  const aujourdhuiEntrees = semaine(objectifs ?? [], lundi(aujourdhui)).get(aujourdhui) ?? [];
   const selection = objectifs?.find((o) => o.id === choisi) ?? null;
   const fin = decaler(debut, 6);
   const aujourdHuiDansLaPeriode = vue === "semaine"
@@ -263,7 +225,6 @@ export function Calendrier({ integre = false, lectureSeule = false, sourceCalend
         <p className="kicker">Lot 12 · heure de Zurich</p>
         <h2>Runs planifiés</h2>
         <p>Chaque départ prévu devient une commande à son heure ; le moteur la lance dès qu'un worker et son quota sont disponibles, après les reprises interrompues.</p>
-        <p>Les objectifs de la feuille de route se planifient depuis <a href="/a-venir">À venir</a> ; ils apparaissent ici à leur date.</p>
       </div>
       <dl className="cal-chiffres">
         <div><dt>Aujourd'hui</dt><dd>{aujourdhuiEntrees.length}</dd></div>
@@ -300,13 +261,10 @@ export function Calendrier({ integre = false, lectureSeule = false, sourceCalend
     {objectifs === null && !erreur && <p className="cal-aide">Chargement du calendrier…</p>}
     {objectifs && vue === "semaine" && <ol className="cal-semaine">
       {joursDeLaSemaine(debut).map((jour, i) => {
-        const cartes = [
-          ...(parJour.get(jour) ?? []).map((e) => ({ cle: e.cle, heure: e.heure, carte: <Carte key={e.cle} entree={e} choisie={choisi === e.objectif.id} onChoisir={() => setChoisi(choisi === e.objectif.id ? null : e.objectif.id)} /> })),
-          ...(feuilleParJour.get(jour) ?? []).map((d) => ({ cle: d.cle, heure: d.heure, carte: <CarteFeuille key={d.cle} depart={d} /> })),
-        ].sort((a, b) => a.heure.localeCompare(b.heure));
+        const cartes = (parJour.get(jour) ?? []).map((e) => <Carte key={e.cle} entree={e} choisie={choisi === e.objectif.id} onChoisir={() => setChoisi(choisi === e.objectif.id ? null : e.objectif.id)} />);
         return <li key={jour} data-calendar-date={jour} className={`cal-jour ${jour === aujourdhui ? "aujourdhui" : ""} ${jour < aujourdhui ? "passe" : ""}`}>
           <h3><span>{JOURS[i]}</span> {jourLisible(jour)}</h3><span className="cal-drop-indice">Déposer ici</span>
-          {cartes.length ? <ul>{cartes.map((c) => c.carte)}</ul>
+          {cartes.length ? <ul>{cartes}</ul>
             : <p className="cal-vide">Rien de prévu</p>}
         </li>;
       })}
@@ -314,17 +272,15 @@ export function Calendrier({ integre = false, lectureSeule = false, sourceCalend
     {objectifs && vue === "mois" && <ol className="cal-mois" aria-label="Calendrier du mois">
       {JOURS.map((jour) => <li key={`entete-${jour}`} className="cal-mois-entete">{jour}</li>)}
       {Array.from({ length: 42 }, (_, index) => decaler(debutGrilleMois, index)).map((jour) => {
-        const cartes = (parJourMois.get(jour) ?? []).map((entree) => "objectifId" in entree
-          ? { cle: entree.cle, heure: entree.heure, carte: <CarteFeuille key={entree.cle} depart={entree} /> }
-          : { cle: entree.cle, heure: entree.heure, carte: <Carte key={entree.cle} entree={entree} choisie={choisi === entree.objectif.id} onChoisir={() => setChoisi(choisi === entree.objectif.id ? null : entree.objectif.id)} /> });
+        const cartes = (parJourMois.get(jour) ?? []).map((entree) => <Carte key={entree.cle} entree={entree} choisie={choisi === entree.objectif.id} onChoisir={() => setChoisi(choisi === entree.objectif.id ? null : entree.objectif.id)} />);
         return <li key={jour} data-calendar-date={jour} className={`cal-mois-jour ${jour.slice(0, 7) !== moisAffiche ? "hors-mois" : ""} ${jour === aujourdhui ? "aujourdhui" : ""}`}>
           <h3><b>{new Date(`${jour}T12:00:00Z`).getUTCDate()}</b></h3><span className="cal-drop-indice">Déposer ici</span>
-          {cartes.length > 0 && <ul>{cartes.slice(0, 3).map((c) => c.carte)}</ul>}
+          {cartes.length > 0 && <ul>{cartes.slice(0, 3)}</ul>}
           {cartes.length > 3 && <span className="cal-plus">+{cartes.length - 3} autres</span>}
         </li>;
       })}
     </ol>}
-    {objectifs && !objectifs.length && !(attributions ?? []).some((a) => a.prevuLe) && <p className="cal-aide">{lectureSeule
+    {objectifs && !objectifs.length && <p className="cal-aide">{lectureSeule
       ? "Aucun départ programmé. Les runs se lancent désormais depuis l’onglet Tâches, à partir des notes du vault."
       : "Aucun run planifié. « Planifier un run » choisit un pipeline, son objectif et sa journée."}</p>}
     {selection && <div ref={detail} className="cal-detail-ancre"><Detail objectif={selection} source={source} lectureSeule={lectureSeule} onChange={() => { void recharger(); onChangement?.(); }} /></div>}

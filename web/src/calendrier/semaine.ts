@@ -1,6 +1,5 @@
 // Le calendrier raisonne en dates civiles de Zurich, comme le programmateur du cockpit
 // (src/atelier-dates.js) : une semaine va du lundi au dimanche, une heure est celle du mur.
-import type { AttributionAvenir } from "../donnees/source";
 import type { Objectif, Occurrence, Repetition } from "./api";
 
 export const FUSEAU = "Europe/Zurich";
@@ -87,35 +86,6 @@ export function entreesDe(objectif: Objectif, debut: string): Entree[] {
     genre = "prevu";
   }
   return entrees;
-}
-
-/** Un objectif de la feuille de route planifié depuis À venir. */
-export interface DepartFeuille {
-  cle: string;
-  objectifId: string;
-  projetId: string;
-  prevuLe?: string;
-  date: string;
-  heure: string;
-  statut: string;
-  runId: string | null;
-}
-
-export function departsFeuille(attributions: AttributionAvenir[], debut: string): Map<string, DepartFeuille[]> {
-  const fin = decaler(debut, 6);
-  const parJour = new Map<string, DepartFeuille[]>();
-  for (const a of attributions) {
-    if (!a.prevuLe) continue;
-    const { date, heure } = dateCivile(a.prevuLe);
-    if (date < debut || date > fin) continue;
-    parJour.set(date, [...(parJour.get(date) ?? []), { cle: a.commandeId, objectifId: a.objectif.id, projetId: a.projetId, date, heure, statut: a.statut, runId: a.runId, prevuLe:a.prevuLe }]);
-  }
-  return parJour;
-}
-
-export function etatDepartFeuille(d: DepartFeuille): { mot: string; ton: Ton } {
-  if (d.statut === "queued" && !d.runId) return { mot: "planifié", ton: "attente" };
-  return ETATS[d.statut] ?? { mot: d.statut, ton: "neutre" };
 }
 
 export function semaine(objectifs: Objectif[], debut: string): Map<string, Entree[]> {
