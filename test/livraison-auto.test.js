@@ -70,6 +70,9 @@ for (const [nom, depot, fichiers, attendu] of [
   ["ces règles elles-mêmes", "cockpit", { "src/livraison-auto.js": "x\n" }, "src/livraison-auto.js"],
   ["le compose déplacé", "cockpit", { "docker-compose.yaml": null, "docs/ancien.yaml": "services: {}\n" }, "docker-compose.yaml"],
   ["le schéma des commandes", "moteur", { "packages/schemas/commandes.js": "x\n" }, "packages/schemas/commandes.js"],
+  ["une définition d'agent", "registre", { "agents/a.md": "b\n" }, "agents/a.md"],
+  ["un pipeline", "registre", { "pipelines/improve-app/v12/pipeline.json": "{}\n" }, "pipelines/improve-app/v12/pipeline.json"],
+  ["un skill numéroté", "registre", { "skills/revue-code/v10/SKILL.md": "x\n" }, "skills/revue-code/v10/SKILL.md"],
   ["une ligne ALTER TABLE", "moteur", { "src/event-store.js": "db.exec('alter table runs add x')\n" }, "src/event-store.js"],
 ]) {
   test(`${nom} attend un clic et nomme le fichier`, () => {
@@ -105,11 +108,11 @@ test("des règles absentes ou illisibles exigent un clic", () => {
   }
 });
 
-test("la documentation seule ne livre rien, un prompt d'agent si", () => {
+test("la documentation seule ne livre rien, un skill de session si, sans clic", () => {
   const m = monter();
   m.commiter("cockpit", { "docs/a.md": "ALTER TABLE cité dans une doc\n" });
   assert.deepStrictEqual(stable(m).decision.motifs, ["aucun effet en production : rien à livrer"]);
-  m.commiter("registre", { "agents/a.md": "b\n" });
+  m.commiter("registre", { "skills/agentic-os/SKILL.md": "b\n" });
   assert.strictEqual(stable(m).decision.part, true);
 });
 
