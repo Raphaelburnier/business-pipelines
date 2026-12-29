@@ -105,6 +105,10 @@ Classe `humain` :
 - le code d'autorité : `src/acces.js`, `src/signature-commandes.js`, `src/api-livraison.js`,
   livreur, publieur, règles de fusion, maintenance ;
 - dans le moteur : `src/maintenance-execution.js` et `packages/schemas/commandes.js` ;
+- dans le registre : `agents/`, `pipelines/` et les skills numérotés (`skills/<nom>/vN/`). Ils
+  changent ce que font les runs, et `pipelines/` comme `skills/` ne sont pas sensibles à la
+  fusion : sans ce clic, personne ne verrait passer le changement. Un skill de session, sans
+  numéro, reste `auto` ;
 - tout diff de code, quel que soit le fichier, qui ajoute ou retire une ligne contenant
   `CREATE TABLE`, `ALTER TABLE`, `DROP TABLE` ou `user_version` ;
 - le fichier de classement lui-même.
@@ -120,7 +124,7 @@ assouplir la règle qui la juge. Fichier absent ou illisible : tout est `humain`
 {
   "version": 1,
   "sansEffet": { "cockpit": ["^docs/"], "moteur": ["^docs/"], "registre": ["^docs/"] },
-  "humain": { "cockpit": ["^deploy/nas/"], "moteur": ["^src/maintenance-execution\\.js$"], "registre": [] },
+  "humain": { "cockpit": ["^deploy/nas/"], "moteur": ["^src/maintenance-execution\\.js$"], "registre": ["^pipelines/"] },
   "contenuHumain": ["\\b(CREATE|ALTER|DROP)\\s+TABLE\\b", "\\buser_version\\b"]
 }
 ```
