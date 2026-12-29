@@ -1,5 +1,11 @@
 # TaskBoard : cadrage fiable et clôture vérifiable
 
+> Document historique. La feuille de route versionnée, son catalogue et ses outils
+> (`feuille.json`, `feuille-archive.json`, `objectifs.json`, `cadrage-lots.mjs`,
+> `valider-feuille.js`, `etat-feuille.js`) ont été retirés fin décembre 2026. Les étapes et
+> les défauts se suivent dans les notes de tâche du vault, voir
+> [Tâches du cockpit](../obsidian/cockpit-taches/README.md) et `src/historique/` pour le travail terminé.
+
 Résumé : donner aux tâches système un cadrage commun au navigateur et au serveur,
 transmettre tous les critères à la mission et refuser un départ dont les dépendances
 ne sont pas terminées. Distinguer développement, fusion et recette sans confondre la

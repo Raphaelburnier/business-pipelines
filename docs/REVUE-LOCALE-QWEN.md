@@ -86,7 +86,6 @@ Les résultats déjà conservés restent lisibles ; le modèle n'est ni supprim�
 ## Vérifications reproductibles
 
 ```sh
-node bin/valider-feuille.js --base origin/main
 node --test test/revue-locale.test.js
 python3 -m unittest discover -s test -p 'revue_locale_client_test.py' -v
 npm test
