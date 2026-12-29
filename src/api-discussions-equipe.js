@@ -11,7 +11,12 @@ function creerRouteur({ store, json, corpsJson, projetsDir, rosterFichier, affec
     const params = () => ({ projetsDir, roster: equipe.lireRoster(rosterFichier), affectations: equipe.lireAffectations(affectationsFichier) });
     const verifierBackend = runtime.verifier({ viaParMachine, machines: api.machines(s) });
     try {
-      if (req.method === "GET" && chemin === "/api/equipes/marketing/options") {
+      if (req.method === "GET" && chemin === "/api/equipes/marketing/contexte-run") {
+        const url = new URL(req.url, "http://cockpit");
+        const runId = url.searchParams.get("run");
+        if (!runId) throw new Error("Le run est requis.");
+        json(res, 200, discussions.contexteRun({ store: s, params: params(), runId, noeud: url.searchParams.get("noeud") || undefined }));
+      } else if (req.method === "GET" && chemin === "/api/equipes/marketing/options") {
         const projectId = new URL(req.url, "http://cockpit").searchParams.get("projet");
         json(res, 200, discussions.lireOptions({ ...params(), projectId }).options);
       } else if (chemin === "/api/equipes/marketing" && req.method === "GET") {

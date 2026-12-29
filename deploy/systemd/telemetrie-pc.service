@@ -1,0 +1,22 @@
+# Collecteur de télémétrie du PC (lot 22.2) : pousse les tokens Claude Code et Codex, et la
+# VRAM d'Ollama, vers la page Analyse du cockpit.
+#
+# Installation (PC, utilisateur) :
+#   install -m 755 bin/collecter-telemetrie.js ~/.local/bin/collecter-telemetrie
+#   cp deploy/systemd/telemetrie-pc.{service,timer} ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now telemetrie-pc.timer
+#
+# URL et jeton : ceux qui poussent déjà le quota (QUOTA_COCKPIT_URL, QUOTA_JETON), sinon ceux
+# du pont vault. Aucun nouveau secret à créer.
+[Unit]
+Description=Pousse la télémétrie du PC vers la page Analyse du cockpit
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Nice=10
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=-%h/.config/conseiller-pc/conseiller.env
+EnvironmentFile=-%h/.config/claude-quota/cockpit.env
+ExecStart=%h/.local/bin/collecter-telemetrie

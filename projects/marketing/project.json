@@ -4,7 +4,7 @@
   "business": "marketing",
   "homeMachine": "pc",
   "repo": "/git/marketing.git",
-  "repoWorkers": "ssh://admindunas@192.168.1.18/volume1/docker/git/marketing.git",
+  "repoWorkers": "agenticos-git:/volume1/docker/git/marketing.git",
   "pipelines": [
     {
       "extends": "marketing@1",

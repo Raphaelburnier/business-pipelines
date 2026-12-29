@@ -64,6 +64,8 @@ jobs:
           if [[ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]]; then
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
+      # 80 tours : l'instantané admet 60 fichiers, et une PR de 24 fichiers en a déjà demandé 45.
+      # L'action refuse tout résultat au-delà de la limite ; timeout-minutes borne la durée.
       - name: Review the frozen diff
         id: agent
         if: steps.preparer.outputs.ready == 'true' && env.FORCER_CODEX != 'true'
@@ -100,7 +102,7 @@ jobs:
             déjà commentée ou issue de Claude doit tout de même recevoir son propre verdict
             sur cet instantané. N'assimile jamais une erreur ou un quota à une approbation.
           claude_args: |
-            --max-turns 40
+            --max-turns 80
             --restricted
             --tools Read,Glob,Grep
             --allowedTools Read,Glob,Grep
@@ -125,7 +127,7 @@ jobs:
         if: always() && steps.finaliser.outputs.relais == 'true' && env.CODEX_DISPONIBLE == 'true'
         continue-on-error: true
         timeout-minutes: 20
-        uses: openai/codex-action@bdf19a4a223ec2549a3e2274a0cf61556bc07675 # v1.13
+        uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec # v1.14
         env:
           GH_TOKEN: ''
         with:

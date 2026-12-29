@@ -9,6 +9,7 @@ import { EtatErreur, EtatVide, Squelette } from "../composants/Etats";
 import { Onglets } from "../composants/Onglets";
 import { useToasts } from "../composants/Toasts";
 import { useCharge, useHorloge, useSource } from "../donnees/contexte";
+import { deposerContexteRun } from "../donnees/discussion-run";
 import type { MembreEquipe } from "../donnees/equipe";
 import { lireErreur } from "../donnees/erreurs";
 import { construireGraphe, grapheJson, type EtatNoeud, type GraphePipeline, type LienPipeline, type NoeudPipeline } from "../donnees/pipelineGraphe";
@@ -324,10 +325,11 @@ function InspecteurLien({ graphe, lien, membres }: { graphe: GraphePipeline; lie
   );
 }
 
-function InspecteurNoeud({ run, graphe, noeud, membres }: { run: RunDetailleAvecOutils; graphe: GraphePipeline; noeud: NoeudPipeline; membres: Map<string, MembreEquipe> }) {
+function InspecteurNoeud({ run, graphe, noeud, membres, aller }: { run: RunDetailleAvecOutils; graphe: GraphePipeline; noeud: NoeudPipeline; membres: Map<string, MembreEquipe>; aller: (href: string) => void }) {
   const { source } = useSource();
   const toasts = useToasts();
   const [envoye, setEnvoye] = useState(false);
+  const [discussionErreur, setDiscussionErreur] = useState<string | null>(null);
   const entrees = graphe.liens.filter((l) => l.vers === noeud.id);
   const sorties = graphe.liens.filter((l) => l.de === noeud.id);
   const membre = noeud.membre ? membres.get(noeud.membre) : undefined;
@@ -350,6 +352,10 @@ function InspecteurNoeud({ run, graphe, noeud, membres }: { run: RunDetailleAvec
     setEnvoye(true);
     if (decision === "approved") toasts.succes(`« ${noeud.titre} » validée : le run reprend.`);
     else toasts.succes(`Refus de « ${noeud.titre} » envoyé au moteur.`);
+  }
+  async function discuter() {
+    try { setDiscussionErreur(null); const contexte = await source.contexteRunDiscussion(run.id, noeud.id); deposerContexteRun(contexte); aller(`/marketing/${encodeURIComponent(contexte.run.projet)}`); }
+    catch (err) { setDiscussionErreur(lireErreur(err).message); }
   }
 
   const liste = (liens: LienPipeline[], sens: "de" | "vers") =>
@@ -430,6 +436,8 @@ function InspecteurNoeud({ run, graphe, noeud, membres }: { run: RunDetailleAvec
         </div>
       </div>
       {outils.length > 0 && <pre>{outils.join("\n")}</pre>}
+      {run.projet && run.mission && noeud.membre && <div className="pl-actions"><Bouton onClick={discuter}>Discuter avec {membre?.nom ?? noeud.membre}</Bouton></div>}
+      {discussionErreur && <Erreur>{discussionErreur}</Erreur>}
       {decidable && !envoye && (
         <div className="pl-actions">
           <ActionConfirmee
@@ -570,7 +578,7 @@ function Rattacher({ id, connu, catalogue, change }: { id: string; connu: Pipeli
 }
 
 /** L'en-tête du run : son état, le nom de son pipeline (renommable), d'où il vient, et son arrêt. */
-function EnTete({ run, connus, catalogue, renomme }: { run: RunDetailleAvecOutils; connus: ReadonlyMap<string, PipelineConnu>; catalogue: ReponsePipelines | null; renomme: () => void }) {
+function EnTete({ run, connus, catalogue, renomme, aller }: { run: RunDetailleAvecOutils; connus: ReadonlyMap<string, PipelineConnu>; catalogue: ReponsePipelines | null; renomme: () => void; aller: (href: string) => void }) {
   const { source } = useSource();
   const toasts = useToasts();
   const maintenant = useHorloge(30_000);
@@ -579,6 +587,7 @@ function EnTete({ run, connus, catalogue, renomme }: { run: RunDetailleAvecOutil
   const nom = nomPipeline(run.pipeline, connus);
   const [edition, setEdition] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [discussionErreur, setDiscussionErreur] = useState<string | null>(null);
 
   async function enregistrer(valeur: string | null) {
     setErreur(null);
@@ -590,6 +599,10 @@ function EnTete({ run, connus, catalogue, renomme }: { run: RunDetailleAvecOutil
     } catch (err) {
       setErreur(lireErreur(err).message);
     }
+  }
+  async function discuter() {
+    try { setDiscussionErreur(null); const contexte = await source.contexteRunDiscussion(run.id); deposerContexteRun(contexte); aller(`/marketing/${encodeURIComponent(contexte.run.projet)}`); }
+    catch (err) { setDiscussionErreur(lireErreur(err).message); }
   }
 
   return (
@@ -629,6 +642,7 @@ function EnTete({ run, connus, catalogue, renomme }: { run: RunDetailleAvecOutil
           </form>
         )}
         <ControleRun key={run.id} run={run} />
+        {run.projet && run.mission && <Bouton onClick={discuter}>Discuter avec l'équipe</Bouton>}
       </div>
       <p className="pl-sous">
         <span>{run.projet ?? "sans projet"}</span>
@@ -642,6 +656,7 @@ function EnTete({ run, connus, catalogue, renomme }: { run: RunDetailleAvecOutil
       </p>
       <EchecRun key={`echec-${run.id}`} run={run} />
       {erreur && <Erreur>{erreur}</Erreur>}
+      {discussionErreur && <Erreur>{discussionErreur}</Erreur>}
       {catalogue && <Rattacher id={id} connu={connu} catalogue={catalogue} change={renomme} />}
     </section>
   );
@@ -705,7 +720,7 @@ function DetailRun({ runId, aller }: { runId: string; aller: (href: string) => v
 
   return (
     <div className="pl-run">
-      <EnTete run={run} connus={connus} catalogue={catalogue} renomme={relire} />
+      <EnTete run={run} connus={connus} catalogue={catalogue} renomme={relire} aller={aller} />
       {erreur && (
         <div className="pl-run-plein">
           <Erreur onReessayer={recharger}>Relecture du run impossible : {erreur}. Le run affiché date de la dernière lecture réussie.</Erreur>
@@ -772,7 +787,7 @@ function DetailRun({ runId, aller }: { runId: string; aller: (href: string) => v
                   <pre className="json">{grapheJson(run, graphe)}</pre>
                 </div>
               )}
-              {noeudChoisi && <InspecteurNoeud key={`${run.id}:${noeudChoisi.id}`} run={run} graphe={graphe} noeud={noeudChoisi} membres={membres} />}
+              {noeudChoisi && <InspecteurNoeud key={`${run.id}:${noeudChoisi.id}`} run={run} graphe={graphe} noeud={noeudChoisi} membres={membres} aller={aller} />}
               {lienChoisi && <InspecteurLien graphe={graphe} lien={lienChoisi} membres={membres} />}
             </>
           )}

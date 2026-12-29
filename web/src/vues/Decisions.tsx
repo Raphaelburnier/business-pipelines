@@ -9,6 +9,7 @@
 // livreur exécute sur le NAS. Pendant la bascule, le cockpit redémarre : l'API ne répond plus
 // quelques dizaines de secondes, la carte le dit, réessaie, puis affiche l'issue.
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { RevueLocale } from "../composants/RevueLocale";
 import { ActionConfirmee } from "../composants/ActionConfirmee";
 import { Bouton } from "../composants/Bouton";
 import { Carte } from "../composants/Carte";
@@ -18,8 +19,9 @@ import { useToasts } from "../composants/Toasts";
 import { NOM_GENRE, type ADecider, type ElementDecision } from "../donnees/aDecider";
 import { useHorloge, useSource } from "../donnees/contexte";
 import { attente, type DossierApprobation } from "../donnees/decisions";
+import { CarteObservation } from "./CarteObservation";
 import { confirmationLivraisonCourante, modeleAApprouver } from "../donnees/livraison";
-import { nomCourt, prsDeLaLivraison, type PrLivree, type PullRequestOuverte } from "../donnees/pullRequests";
+import { nomCourt, prsDeLaLivraison, texteRevue, type PrLivree, type PullRequestOuverte } from "../donnees/pullRequests";
 import { depuis } from "../format";
 import { Icone } from "../icones";
 import type { CommitLivraison, EtapeLivraison, Livraison, ModeleLivraison, ReponseLivraison, VersionsLivraison } from "../types";
@@ -388,6 +390,7 @@ function DetailPR({ aDecider, depot, pr, peutAgir, dansLaFile, regle }: { aDecid
         {pr.fusionEnCours && <Statut ton="bleu" vivant>fusion en cours</Statut>}
       </div>
       {!dansLaFile && <p className="m-0">{pr.pourquoi ?? pr.titre}</p>}
+      <RevueLocale depot={depot} numero={pr.numero} headSha={pr.sha} baseSha={pr.baseSha} operateur={peutAgir} />
       <p className="m-0 font-mono text-[11.5px] text-douce [overflow-wrap:anywhere]">
         {pr.titre} · {pr.branche} · {pluriel(pr.fichiers, "fichier")}
       </p>
@@ -401,6 +404,7 @@ function DetailPR({ aDecider, depot, pr, peutAgir, dansLaFile, regle }: { aDecid
         </ul>
       )}
       {pr.raison && !pr.fusionEnCours && <p className="m-0 text-[12.5px] text-douce">Pas de fusion d'ici : {pr.raison}.</p>}
+      {pr.revue && <p className="m-0 text-[12.5px] text-douce">{texteRevue(pr.revue, Date.now())}</p>}
       {pr.ciRelanceEnCours && (
         <p className="m-0 text-[12.5px] text-douce">
           Relance CI demandée (la branche est d'abord mise à jour si la branche par défaut a avancé) ; en cas de nouvel échec, l'autofix CI transmettra les logs à l'agent de cette branche.
@@ -693,6 +697,7 @@ export function Decisions({ aDecider, element, aller }: { aDecider: ADecider; el
         <CarteAutresPR aDecider={aDecider} dansLaFile={dansLaFile} />
         {approbations && <CartePlansEnAttente dossiers={approbations.etat.dossiers} />}
         <CarteProduction aDecider={aDecider} />
+        <CarteObservation />
         {approbations && (approbations.modules.apps.length > 0 || approbations.modules.erreur) && (
           <Carte titre="Modules" sousTitre="Où les plans métier validés produisent leurs effets.">
             <Modules modules={approbations.modules} />

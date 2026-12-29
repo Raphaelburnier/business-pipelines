@@ -1,0 +1,9 @@
+{
+  "id": "cockpit-taches",
+  "name": "Cockpit tâches",
+  "version": "0.1.0",
+  "minAppVersion": "1.4.0",
+  "description": "Prévient l'agent local du cockpit quand une note taguée cockpit/tache est créée, modifiée, renommée ou supprimée.",
+  "author": "business-pipelines",
+  "isDesktopOnly": true
+}

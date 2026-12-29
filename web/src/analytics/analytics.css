@@ -1,0 +1,18 @@
+/* Séries catégorielles de la page Analyse : quatre teintes de la palette de référence du
+   skill dataviz, sans vert, orange ni rouge (réservés aux statuts : succès ou local, quota ou
+   cloud, échec ou rejet). Validées par son script sur les deux surfaces du cockpit : sombre
+   #151a21, tous les contrôles passent ; clair #ffffff, contraste < 3:1 pour le jaune et
+   l'aqua, d'où la vue tableau de chaque widget. Le magenta est écarté : indiscernable de
+   l'aqua pour un daltonien deutéranope. */
+:root {
+  --serie-1: #338ced;
+  --serie-2: #d28e05;
+  --serie-3: #9887ef;
+  --serie-4: #00a888;
+}
+:root[data-theme="jour"] {
+  --serie-1: #257de0;
+  --serie-2: #f2a600;
+  --serie-3: #6a4ce2;
+  --serie-4: #00b894;
+}

@@ -280,6 +280,43 @@ test("discussions d'équipe : gabarit, compétences et nature cible viennent de 
   } finally { f.fermer(); }
 });
 
+test("discussion préparée depuis un run : équipe, agent seul, membre absent, run sans projet, aucune écriture", () => {
+  const f = fixture();
+  try {
+    const { contexteRun } = require("../src/discussions-equipe");
+    const participants = [
+      { noeud: "plan", membre: "margaux", nom: "Margaux" }, { noeud: "synthese", membre: "margaux", nom: "Margaux" },
+      { noeud: "marque", membre: "camille", nom: "Camille" }, { noeud: "ancien", membre: "parti", nom: "Membre parti" }, { noeud: "libre", nom: "Sans membre" },
+    ];
+    const run = { id: "r1", project_id: "marketing", pipeline_ref: "marketing@1", status: "running" };
+    const etapes = [{ node_id: "marque", status: "failed" }, { node_id: "marque", status: "succeeded" }];
+    // Seules les lectures existent : toute écriture de contexteRun ferait échouer le test.
+    const magasin = (r, p = participants) => ({ run: () => r, commandeLancementRun: () => (p ? { payload: { mission: { participants: p } } } : null), etapes: () => etapes });
+    const lire = (noeud, r = run, p = participants, params = f.params) => contexteRun({ store: magasin(r, p), params, runId: "r1", noeud });
+
+    const equipe = lire();
+    assert.deepEqual(equipe.participants.map((x) => x.membre), ["margaux", "camille"], "chaque membre une seule fois");
+    assert.deepEqual(equipe.absents, [{ membre: "parti", nom: "Membre parti" }]);
+    for (const cite of ["r1", "marketing@1", "running"]) assert.ok(equipe.contenu.includes(cite), `le message cite ${cite}`);
+
+    const seul = lire("marque");
+    assert.deepEqual(seul.participants.map((x) => x.membre), ["camille"]);
+    assert.match(seul.contenu, /Étape : marque \(succeeded\)/, "statut de la dernière tentative");
+    assert.deepEqual(lire("ancien").participants, []);
+    assert.deepEqual(lire("ancien").absents.map((x) => x.membre), ["parti"]);
+
+    assert.throws(() => lire("libre"), /pas de membre/);
+    assert.throws(() => lire("inconnu"), /Nœud absent/);
+    assert.throws(() => lire(undefined, { ...run, project_id: null }), /aucun projet/);
+    assert.throws(() => lire(undefined, null), /Run inconnu/);
+    assert.throws(() => lire(undefined, run, null), /Contrat de mission introuvable/);
+
+    const nombreux = Array.from({ length: 8 }, (_, i) => ({ ...f.params.roster.find((m) => m.id === "camille"), id: `m${i}`, nom: `M${i}` }));
+    const large = lire(undefined, run, nombreux.map((m) => ({ noeud: m.id, membre: m.id, nom: m.nom })), { ...f.params, roster: nombreux });
+    assert.equal(large.participants.length, 6, "limite du contrat d'ouverture");
+  } finally { f.fermer(); }
+});
+
 const moteurSansNatures = typeof require("agent-orchestrator/src/registre").lireNatures !== "function" && "moteur sans lireNatures";
 const moteurSansDiscussion = !require("agent-orchestrator/packages/schemas").schemas.nature?.shape?.discussion && "schéma nature sans discussion";
 

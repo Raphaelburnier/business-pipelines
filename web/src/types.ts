@@ -59,6 +59,8 @@ export type FilChat = z.infer<typeof chat.fil>;
 export type FilDetaille = z.infer<typeof chat.filDetaille>;
 export type ListeFils = z.infer<typeof chat.listeFils>;
 export type AgentChat = z.infer<typeof chat.agent>;
+/** `AgentChat`, plus Qwen, qui répond depuis le PC et se décrit à part. */
+export type Repondant = z.infer<typeof chat.repondant>;
 export type ActionChat = z.infer<typeof chat.action>;
 
 export type VersionsLivraison = z.infer<typeof livraison.versions>;

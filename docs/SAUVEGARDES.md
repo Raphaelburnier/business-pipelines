@@ -4,7 +4,7 @@ Résumé : le PC tire chaque jour une copie cohérente de SQLite et de la config
 
 ## Installation sur le PC
 
-Prérequis : Linux avec systemd utilisateur, Node 22.16+ (API `node:sqlite.backup`), Python 3.8+, `tar`, `flock` et OpenSSH. La session du PC doit déjà joindre le NAS avec sa clé et une empreinte d’hôte connue ; le compte existant doit pouvoir appeler `sudo -n /usr/local/bin/docker exec`. Aucun nouveau droit NAS n’est ajouté. Le cockpit doit fonctionner, faute de quoi l’export échoue.
+Prérequis : Linux avec systemd utilisateur, Node 22.16+ (API `node:sqlite.backup`), Python 3.8+, `tar`, `flock` et OpenSSH. La session du PC doit déjà joindre le NAS avec sa clé et une empreinte d’hôte connue ; le compte existant doit pouvoir appeler `sudo -n /usr/local/bin/docker exec`. Aucun nouveau droit NAS n’est ajouté. Avec les clés limitées de `deploy/acces-ssh/README.md`, `"acces": "services"` dans la configuration remplace ce droit : le PC demande seulement `sauvegarde`, et l’export est celui de l’image installée. Le cockpit doit fonctionner, faute de quoi l’export échoue.
 
 ```sh
 bash bin/installer-sauvegarde.sh utilisateur@nas

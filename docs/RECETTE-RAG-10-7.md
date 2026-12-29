@@ -47,3 +47,9 @@ La recette de fidélité doit couvrir les dix situations fixées avant implémen
 Le moteur #144 est fusionné en `6b33d30135412fdb046ea843f31b71dd45319632`, le registre #60 en `16bec4a667ac66eb324ce7642b23d4c3d9511d08` et le cockpit #368 en `e443f997ebd84a69bf63e57245ec87f365d1959b`. Les six contrôles GitHub du cockpit sont verts sur `7a810a2`, dont la construction Docker ; le verdict de revue approuve cette même tête sans constat. Le NAS sert déjà le moteur et le registre, mais conserve le cockpit précédent au contrôle.
 
 10.7 reste en cours, en phase de recette attendue. Raphaël doit demander la livraison depuis le cockpit, puis le client PC préparé pourra être activé. La recette des dix situations et le comportement sans PC restent à consigner. Aucune livraison NAS ni activation du client n’a été effectuée par cette session.
+
+## Contrôles complémentaires du 16 décembre
+
+Les attentes de livraison et d’activation du raccordement sont levées. Deux conversations réelles ont permis de vérifier six citations contre les lignes source, le signalement de la fraîcheur et le repli lorsque les notes sont indisponibles. Ces contrôles ne suffisent pas à valider l’ensemble de la recette.
+
+La première synthèse contient une durée mal calculée et attribue un avertissement de métadonnées à une référence documentaire. La fidélité reste à examiner, avec la couverture des dix situations prévues. 10.7 demeure en cours, en phase de recette attendue. Les données détaillées de ces vérifications sont conservées dans un rapport privé.

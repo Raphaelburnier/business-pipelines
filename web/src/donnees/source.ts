@@ -1,3 +1,4 @@
+import type { EtatObservation } from "./observation";
 import type { AgentTache } from "./agents-taches";
 // La seule frontière entre l'écran et les données.
 //
@@ -8,14 +9,14 @@ import type { AgentTache } from "./agents-taches";
 // Le flux ne porte pas l'état, il dit qu'il a changé : une vue recharge ce qu'elle affiche à
 // l'arrivée d'un événement. Reconstruire l'état à partir des événements finirait par
 // diverger de la base le jour où un événement manque.
-import type { AgentChat, Evenement, FilDetaille, ListeFils, Llm, ReponseLivraison, ReponseModeles, Run, RunDetailleAvecOutils, StatutRun, Topologie, Usage, VersionsLivraison } from "../types";
+import type { Evenement, FilDetaille, ListeFils, Llm, Repondant, ReponseLivraison, ReponseModeles, Run, RunDetailleAvecOutils, StatutRun, Topologie, Usage, VersionsLivraison } from "../types";
 import type { DemandeDecision, DemandeDecisionRun, ReponseApprobations, ReponseDecision } from "./decisions";
 import type { ChangementProfil, ReponseEquipe } from "./equipe";
 import type { ReponsePipelines } from "./pipelines";
 import type { DemandeFusion, DemandeRelanceCI, EtatPullRequests } from "./pullRequests";
 import type { OptionsMission, DemandeMission, SpecMission, PropositionPlan, LancementPlan } from "./missions";
 import type { ReponseNatures } from "./natures";
-import type { OptionsDiscussion, OuvrirDiscussion, MessageEquipe, FilEquipe, ResumeFilEquipe, BrouillonEquipe, DemandeBrouillon } from "./discussions";
+import type { OptionsDiscussion, OuvrirDiscussion, MessageEquipe, FilEquipe, ResumeFilEquipe, BrouillonEquipe, DemandeBrouillon, ContexteRunDiscussion } from "./discussions";
 
 export interface FiltreRuns {
   project?: string;
@@ -52,6 +53,18 @@ export interface AttributionAvenir {
 }
 
 export interface Source {
+  etatRevueLocale?(): Promise<import("./revuesLocales").EtatRevueLocale>;
+  demanderRevueLocale?(demande: { depot: string; pr: number }): Promise<{ id: number; statut: string }>;
+  revueLocale?(id: number): Promise<import("./revuesLocales").RevueLocale>;
+  /** Tâches du vault Agentic OS (module C) ; absentes d'une source plus ancienne. */
+  tachesVault?(): Promise<import("./taches").TacheVault[]>;
+  /** Prévient quand l'instantané des tâches change ; rend l'arrêt de l'écoute. */
+  ecouterTaches?(surMaj: () => void): () => void;
+  /** Nouvel ordre du Planning : le serveur réécrit `priorite` par pas de 10. */
+  ordonnerTaches?(ordre: string[]): Promise<void>;
+  /** Lancement fail-closed : refusé avec un motif lisible si la note a changé ou n'est pas prête. */
+  lancerTache?(id: string, empreinte: string): Promise<{ commande: { id: string; statut: string }; pipeline: string }>;
+  validerRecette?(id: string, empreinte: string): Promise<void>;
   reserveQuota?(runtime?: 'claude' | 'codex'): Promise<import('../types').ReserveQuota>;
   reglerReserveQuota?(configuration: import('../types').ReserveQuota['configuration'], runtime?: 'claude' | 'codex'): Promise<{ id: string; statut: string }>;
   etatExecution?(): Promise<{ pause: boolean; par: string | null; depuis: string | null; autorise: boolean }>;
@@ -82,6 +95,7 @@ export interface Source {
   lancerPlan(demande: LancementPlan): Promise<{ id: string; statut: string }>;
   reclasserObjectif(objectifId: string, priorite: "haute" | "normale" | "basse"): Promise<void>;
   optionsDiscussion(projectId: string): Promise<OptionsDiscussion>;
+  contexteRunDiscussion(runId: string, noeud?: string): Promise<ContexteRunDiscussion>;
   filsEquipe(projectId?: string): Promise<ResumeFilEquipe[]>;
   filEquipe(id: string): Promise<FilEquipe>;
   ouvrirDiscussion(demande: OuvrirDiscussion): Promise<FilEquipe>;
@@ -96,8 +110,8 @@ export interface Source {
   /** « Demander au cockpit » : les fils, un fil, et poser une question (nouveau fil sans `filId`). */
   fils(): Promise<ListeFils>;
   fil(id: string): Promise<FilDetaille | null>;
-  /** `agent` : qui répond (l'assistant du cockpit, ou un conseiller Claude ou Codex). */
-  poser(contenu: string, filId?: string | null, agent?: AgentChat, documentation?: { mode: "rag"; runId: string }): Promise<FilDetaille>;
+  /** `agent` : qui répond (l'assistant du cockpit, un conseiller Claude ou Codex, ou Qwen sur le PC). */
+  poser(contenu: string, filId?: string | null, agent?: Repondant, documentation?: { mode: "rag"; runId: string }): Promise<FilDetaille>;
   /** Suit un fil pendant qu'une réponse s'écrit ; `surFin` quand plus rien n'est en cours. Rend l'arrêt. */
   ecouterFil(id: string, surFil: (fil: FilDetaille) => void, surFin: () => void): () => void;
   /** La livraison du cockpit : proposition du livreur, livraison en cours, historique. */
@@ -105,6 +119,8 @@ export interface Source {
   /** Dépose une commande de livraison des trois SHA proposés ; le livreur l'exécute. */
   // `modele` : l'empreinte du modèle protégé approuvée par ce clic, quand il change.
   livrer(cible: VersionsLivraison & { modele?: string }): Promise<{ id: string; statut: string }>;
+  /** Ce que feraient la fusion et la livraison automatiques ; rien ne part. */
+  observation(): Promise<EtatObservation>;
   /** Les PR GitHub relevées par le publieur, et une fusion demandée (CI verte seulement). */
   pullRequests(): Promise<EtatPullRequests>;
   fusionnerPR(demande: DemandeFusion): Promise<{ id: string; statut: string }>;

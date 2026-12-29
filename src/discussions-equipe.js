@@ -11,6 +11,8 @@ const missions = require("./missions");
 const natures = require("./natures");
 
 const MAX_TOURS = 40;
+// Limite du contrat d'ouverture : au-delà, le formulaire prérempli serait refusé à l'envoi.
+const MAX_PARTICIPANTS = 6;
 const OCCUPE = new Set(["pending", "taken", "running", "waiting_auth", "waiting_quota", "waiting_machine", "waiting_freshness", "waiting_approval", "cancelled"]);
 const maintenant = () => new Date().toISOString();
 const noeudDe = (membre) => `repond-${membre}`;
@@ -65,6 +67,45 @@ function lireOptions({ projetsDir, projectId, roster, affectations }) {
   const base = { projet: { ...resolution.projet, publier: false }, ...gabarit, budget: gabarit.pipeline.budget };
   const configuration = mission.empreinte({ base, membres });
   return { base, discussion, options: schema.options.parse({ projectId, nom: resolution.projet.name, configuration, membres }) };
+}
+
+/** Prépare, sans écrire, le formulaire de discussion depuis un run ou l'un de ses nœuds. */
+function contexteRun({ store, params, runId, noeud }) {
+  const run = store.run(runId);
+  if (!run) throw new Error("Run inconnu.");
+  if (!run.project_id) throw new Error("Ce run n'est rattaché à aucun projet.");
+  const contrat = store.commandeLancementRun(runId)?.payload?.mission;
+  if (!contrat) throw new Error("Contrat de mission introuvable pour ce run.");
+  const acteurs = contrat.participants;
+  if (!Array.isArray(acteurs)) throw new Error("Contrat de mission sans participants.");
+  const { options } = lireOptions({ ...params, projectId: run.project_id });
+  let selection = acteurs.filter((a) => a?.membre);
+  let etape = null;
+  if (noeud) {
+    const acteur = acteurs.find((a) => a.noeud === noeud);
+    if (!acteur) throw new Error("Nœud absent du contrat de mission.");
+    if (!acteur.membre) throw new Error("Cette étape n'a pas de membre associé.");
+    selection = [acteur];
+    // Un nœud corrigé a plusieurs tentatives : la dernière porte son statut actuel.
+    etape = store.etapes(runId).filter((e) => e.node_id === noeud).at(-1) || null;
+  }
+  const absents = [];
+  const vus = new Set();
+  const participants = [];
+  for (const acteur of selection) {
+    if (vus.has(acteur.membre)) continue;
+    vus.add(acteur.membre);
+    const membre = options.membres.find((m) => m.membre === acteur.membre);
+    if (membre) participants.push({ membre: membre.membre, llm: membre.llm });
+    else absents.push({ membre: acteur.membre, nom: acteur.nom || acteur.membre });
+  }
+  const pipeline = run.pipeline_ref || "pipeline inconnu";
+  const statut = run.status || "inconnu";
+  const suffixe = noeud ? `\nÉtape : ${noeud}${etape ? ` (${etape.status})` : ""}.` : "";
+  return { run: { id: run.id, projet: run.project_id, pipeline, statut, noeud: noeud || null }, options,
+    participants: participants.slice(0, MAX_PARTICIPANTS), absents,
+    objectif: `Discuter du run ${run.id}`,
+    contenu: `Run ${run.id} · pipeline ${pipeline} · statut ${statut}.${suffixe}` };
 }
 
 /** La discussion dont un fil a lancé le gabarit, retrouvée par la référence du gabarit. */
@@ -249,4 +290,4 @@ function origineBrouillon(store, id, projectId, nature) {
   if (d.projectId !== projectId || nature !== versNature) throw new Error(`Cette spec doit être envoyée à un workflow ${versNature} du même projet.`);
   return { origine: d.origine, contexte: { objectifProjet: d.objectifProjet, directives: d.directives, propositionOriginale: { titre: d.titre, objectif: d.objectif, criteres: d.criteres, document: d.document } } };
 }
-module.exports = { lireOptions, discussionDuProjet, discussionDuFil, liste, fil, ouvrir, envoyer, preparerBrouillon, lireBrouillon, origineBrouillon };
+module.exports = { lireOptions, contexteRun, discussionDuProjet, discussionDuFil, liste, fil, ouvrir, envoyer, preparerBrouillon, lireBrouillon, origineBrouillon };

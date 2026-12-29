@@ -104,7 +104,7 @@ export function Planifier({ source, aujourdhui, onPlanifie, onFermer }: { source
   </form>;
 }
 
-function Detail({ objectif, source, onChange }: { objectif: Objectif; source: SourceCalendrier; onChange: () => void }) {
+function Detail({ objectif, source, onChange, lectureSeule = false }: { objectif: Objectif; source: SourceCalendrier; onChange: () => void; lectureSeule?: boolean }) {
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
   const instant = departModifiable(objectif);
@@ -126,11 +126,15 @@ function Detail({ objectif, source, onChange }: { objectif: Objectif; source: So
       <h3>{objectif.titre}</h3>
       <p>{MOT_REPETITION[objectif.repetition]} à {objectif.heure} · {objectif.active ? "active" : "en pause"}</p>
     </header>
-    <div className="cal-actions">
+    {/* Lecture seule (Planning piloté par le vault) : on peut encore arrêter un départ déjà
+        programmé, plus le réactiver, le déplacer ni changer sa priorité. */}
+    {lectureSeule ? objectif.active && <div className="cal-actions">
+      <button type="button" className="cal-action" disabled={envoi} onClick={() => void changer({ active: false })}>Mettre en pause</button>
+    </div> : <div className="cal-actions">
       <button type="button" className="cal-action" disabled={envoi} onClick={() => void changer({ active: !objectif.active })}>{objectif.active ? "Mettre en pause" : "Activer"}</button>
       <InterrupteurPrioritaire checked={objectif.priority === "haute"} disabled={envoi} onChange={(prioritaire) => void changer({ priority: prioritaire ? "haute" : "normale" })} />
-    </div>
-    {prochain && <form className="cal-champs" onSubmit={deplacer} key={objectif.revision}>
+    </div>}
+    {prochain && !lectureSeule && <form className="cal-champs" onSubmit={deplacer} key={objectif.revision}>
       <label>Prochain départ<input type="date" name="date" defaultValue={prochain.date} required /></label>
       <label>Heure<input type="time" name="heure" defaultValue={prochain.heure} required /></label>
       <button type="submit" className="cal-lien" disabled={envoi}>Déplacer</button>
@@ -203,7 +207,7 @@ function CarteFeuille({ depart }: { depart: DepartFeuille }) {
   </li>;
 }
 
-export function Calendrier({ integre = false, sourceCalendrier, revisionExterne = 0, onChangement }: { integre?: boolean; sourceCalendrier?: SourceCalendrier; revisionExterne?: number; onChangement?: () => void } = {}) {
+export function Calendrier({ integre = false, lectureSeule = false, sourceCalendrier, revisionExterne = 0, onChangement }: { integre?: boolean; lectureSeule?: boolean; sourceCalendrier?: SourceCalendrier; revisionExterne?: number; onChangement?: () => void } = {}) {
   const { source: principale } = useSource();
   const source = useMemo(() => (sourceCalendrier ?? (principale.nom === "maquette" ? sourceCalendrierMaquette() : sourceCalendrierApi)), [principale.nom, sourceCalendrier]);
   const { objectifs, erreur, recharger } = useCalendrier(source, revisionExterne);
@@ -282,10 +286,10 @@ export function Calendrier({ integre = false, sourceCalendrier, revisionExterne 
         <button type="button" aria-pressed={vue === "semaine"} onClick={() => setVue("semaine")}>Semaine</button>
         <button type="button" aria-pressed={vue === "mois"} onClick={() => setVue("mois")}>Mois</button>
       </div>
-      <button type="button" className="cal-action" onClick={() => setFormulaire((v) => !v)} aria-expanded={formulaire}>Planifier un run</button>
+      {!lectureSeule && <button type="button" className="cal-action" onClick={() => setFormulaire((v) => !v)} aria-expanded={formulaire}>Planifier un run</button>}
     </div>
 
-    {formulaire && <Planifier source={source} aujourdhui={aujourdhui} onFermer={() => setFormulaire(false)} onPlanifie={() => { setFormulaire(false); void recharger(); onChangement?.(); }} />}
+    {formulaire && !lectureSeule && <Planifier source={source} aujourdhui={aujourdhui} onFermer={() => setFormulaire(false)} onPlanifie={() => { setFormulaire(false); void recharger(); onChangement?.(); }} />}
     {erreur && <p className="cal-erreur" role="alert">Calendrier indisponible : {erreur}</p>}
     {!!retards.length && <section className="cal-retards" aria-label="Départs en retard">
       <h3>En retard</h3>
@@ -320,7 +324,9 @@ export function Calendrier({ integre = false, sourceCalendrier, revisionExterne 
         </li>;
       })}
     </ol>}
-    {objectifs && !objectifs.length && !(attributions ?? []).some((a) => a.prevuLe) && <p className="cal-aide">Aucun run planifié. « Planifier un run » choisit un pipeline, son objectif et sa journée.</p>}
-    {selection && <div ref={detail} className="cal-detail-ancre"><Detail objectif={selection} source={source} onChange={() => { void recharger(); onChangement?.(); }} /></div>}
+    {objectifs && !objectifs.length && !(attributions ?? []).some((a) => a.prevuLe) && <p className="cal-aide">{lectureSeule
+      ? "Aucun départ programmé. Les runs se lancent désormais depuis l’onglet Tâches, à partir des notes du vault."
+      : "Aucun run planifié. « Planifier un run » choisit un pipeline, son objectif et sa journée."}</p>}
+    {selection && <div ref={detail} className="cal-detail-ancre"><Detail objectif={selection} source={source} lectureSeule={lectureSeule} onChange={() => { void recharger(); onChangement?.(); }} /></div>}
   </div>;
 }

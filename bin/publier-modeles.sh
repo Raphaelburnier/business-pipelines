@@ -33,5 +33,8 @@ releve="$(mktemp)"
 trap 'rm -f "$releve"' EXIT
 node "$MOTEUR/bin/orch.js" modeles --sortie "$releve" || true
 # Écriture puis renommage côté NAS : le cockpit ne lit jamais un fichier à moitié arrivé.
-ssh -o BatchMode=yes -o ConnectTimeout=10 "$NAS_SSH" \
-  "cat > '$NAS_CATALOGUE.tmp' && mv '$NAS_CATALOGUE.tmp' '$NAS_CATALOGUE'" < "$releve"
+# Avec la clé « Services » (deploy/acces-ssh), le NAS fait ce geste lui-même : on n'envoie
+# que le nom de l'action, et le chemin du catalogue est fixé là-bas.
+commande="cat > '$NAS_CATALOGUE.tmp' && mv '$NAS_CATALOGUE.tmp' '$NAS_CATALOGUE'"
+if [[ "${NAS_ACCES:-}" == services ]]; then commande=modeles; fi
+ssh -o BatchMode=yes -o ConnectTimeout=10 "$NAS_SSH" "$commande" < "$releve"

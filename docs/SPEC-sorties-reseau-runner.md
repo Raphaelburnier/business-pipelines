@@ -99,8 +99,9 @@ du proxy dans la santé de la plateforme, restent hors périmètre.
    les journaux du proxy.
 2. Sans proxy (variables retirées pour la commande), la même requête échoue aussi : le réseau
    interne n'a pas de sortie.
-3. Un run réel du NAS réussit : agent Claude et collecte finance. Le relecteur Codex est
-   observé s'il fait partie du run.
+3. Un appel réel à un modèle part du runner et réussit. Un run Finance ne le prouve pas :
+   constaté le 19 décembre, `finance-snapshot` relit le cache du NAS sans appeler internet, et
+   les agents du pipeline tournent sur le PC.
 4. Le runner reste `healthy`, le maître le voit, et le cockpit affiche ses runs.
 
 ## Retour arrière

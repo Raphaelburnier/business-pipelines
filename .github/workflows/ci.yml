@@ -89,6 +89,15 @@ jobs:
         working-directory: business-pipelines/web
         run: npm ci
 
+      # Contrôles CPU uniquement : aucun téléchargement de poids ni appel Ollama.
+      - name: Verify local review client without GPU
+        if: matrix.groupe == 1
+        working-directory: business-pipelines
+        run: |
+          python3 -m venv /tmp/ci-review-tests
+          /tmp/ci-review-tests/bin/pip install pydantic==2.14.4
+          /tmp/ci-review-tests/bin/python -m unittest discover -s test -p 'revue_locale_client_test.py' -v
+
       - name: Run server tests (group ${{ matrix.groupe }} of 3)
         working-directory: business-pipelines
         run: node bin/tests-groupe.js ${{ matrix.groupe }} 3

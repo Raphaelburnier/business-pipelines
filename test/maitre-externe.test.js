@@ -72,7 +72,9 @@ test("le compose sépare le code d'agent des chemins d'identité et n'expose pas
   assert.equal(s["cockpit-relais"].read_only, true); assert.deepEqual(s["cockpit-relais"].cap_drop, ["ALL"]);
 });
 
-test("le processus maître séparé reçoit une étape SQLite et la fait exécuter par un vrai worker", { timeout: 10000 }, async t => {
+test("le processus maître séparé reçoit une étape SQLite et la fait exécuter par un vrai worker", { timeout: 60000 }, async t => {
+  // Ce test tourne aussi pendant la construction de l'image sur le NAS, machine alors chargée :
+  // les délais bornent une panne, ils ne mesurent pas une vitesse.
   const { spawn } = require("node:child_process");
   const http = require("node:http");
   const { once } = require("node:events");
@@ -104,12 +106,12 @@ test("le processus maître séparé reçoit une étape SQLite et la fait exécut
   const client = new MaitreExterne({ url: `http://127.0.0.1:${port}/sante` });
   worker.connecter();
   const jusqua = async condition => {
-    for (let i = 0; i < 200; i++) { if (await condition()) return; await new Promise(r => setTimeout(r, 20)); }
+    for (let i = 0; i < 1000; i++) { if (await condition()) return; await new Promise(r => setTimeout(r, 20)); }
     assert.fail(`maître ou worker indisponible : ${sortie}`);
   };
   await jusqua(async () => { await client.sonder(); return client.machineDisponible("pc"); });
   const runId = store.creerRun({ pipelineRef: "recette@1", projectId: "recette", trigger: "test" });
-  const resultat = await new MaitreDistant({ store, sondeMs: 10, delaiMaxMs: 3000 }).executer("pc", { runId, stepId: "s1", noeud: { id: "script", type: "script" }, env: { AUTORITE_RECETTE: "run" } });
+  const resultat = await new MaitreDistant({ store, sondeMs: 10, delaiMaxMs: 20_000 }).executer("pc", { runId, stepId: "s1", noeud: { id: "script", type: "script" }, env: { AUTORITE_RECETTE: "run" } });
   assert.equal(resultat.statut, "succeeded"); assert.equal(resultat.outcome, "recette");
   assert.equal(recu.env.AUTORITE_RECETTE, "maitre");
   assert.ok(!JSON.stringify(store.commandes({ limite: 10 })).includes("AUTORITE_RECETTE"));
