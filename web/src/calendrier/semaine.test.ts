@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Objectif } from "./api";
-import { dateCivile, departEnRetard, departsFeuille, etatDepartFeuille, instantZurich, departModifiable, enRetard, entreesDe, etatEntree, joursDeLaSemaine, lundi, semaine, suivante } from "./semaine";
+import { dateCivile, departEnRetard, instantZurich, departModifiable, enRetard, entreesDe, etatEntree, joursDeLaSemaine, lundi, semaine, suivante } from "./semaine";
 
 function objectif(partiel: Partial<Objectif>): Objectif {
   return {
@@ -72,19 +72,5 @@ describe("semaine du calendrier", () => {
     expect(instantZurich("2026-10-25", "02:30")).toBe("2026-10-25T00:30:00.000Z");
     // 29 mars 2026 : 02:30 n'existe pas.
     expect(() => instantZurich("2026-03-29", "02:30")).toThrow(/n'existe pas/);
-  });
-
-  it("place les objectifs planifiés depuis À venir à leur jour", () => {
-    const base = { objectif: { id: "11.3", revision: 1 }, runId: null, projetId: "business-pipelines", agent: null, creeLe: "", raison: null, livraison: null };
-    const parJour = departsFeuille([
-      { ...base, commandeId: "c1", statut: "queued", prevuLe: "2026-10-24T05:30:00.000Z" },
-      { ...base, commandeId: "c2", statut: "queued", prevuLe: null },
-      { ...base, commandeId: "c3", statut: "queued", prevuLe: "2026-11-02T05:30:00.000Z" },
-    ], "2026-10-19");
-    expect([...parJour.keys()]).toEqual(["2026-10-24"]);
-    const [d] = parJour.get("2026-10-24")!;
-    expect(d).toMatchObject({ objectifId: "11.3", heure: "07:30" });
-    expect(etatDepartFeuille(d!).mot).toBe("planifié");
-    expect(etatDepartFeuille({ ...d!, statut: "running", runId: "r" }).mot).toBe("en cours");
   });
 });

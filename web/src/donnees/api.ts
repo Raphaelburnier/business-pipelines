@@ -3,7 +3,7 @@ import type { Evenement, FilDetaille, ListeFils, ReponseLivraison, ReponseModele
 import type { DemandeDecision, ReponseApprobations, ReponseDecision } from "./decisions";
 import type { ReponseEquipe } from "./equipe";
 import type { ReponsePipelines } from "./pipelines";
-import type { AttributionAvenir, Commande, FiltreRuns, Source } from "./source";
+import type { Commande, FiltreRuns, Source } from "./source";
 import type { EtatObservation } from "./observation";
 import type { EtatPullRequests } from "./pullRequests";
 import { ErreurApi } from "./erreurs";
@@ -47,7 +47,6 @@ export function sourceApi(): Source {
     pauseExecution: pause => ecrire("/api/execution/pause", { pause }),
     annulerRun: runId => ecrire(`/api/runs/${encodeURIComponent(runId)}/annuler`, {}),
     decisionsRapides: texte => lire(`/api/decisions-rapides?q=${encodeURIComponent(texte)}`),
-    planifierGroupe: (demande) => ecrire('/api/missions/planifier-groupe', demande),
     tachesVault: async () => (await lire<{ taches: import("./taches").TacheVault[] }>("/api/taches")).taches,
     ecouterTaches(surMaj) {
       // Le serveur n'envoie que « quelque chose a changé » : la vue relit la liste.
@@ -58,7 +57,6 @@ export function sourceApi(): Source {
     async ordonnerTaches(ordre) { await ecrire("/api/taches/priorites", { ordre }); },
     lancerTache: (id, empreinte) => ecrire(`/api/taches/${encodeURIComponent(id)}/lancer`, { empreinte }),
     async validerRecette(id, empreinte) { await ecrire(`/api/taches/${encodeURIComponent(id)}/recette`, { empreinte }); },
-    async deplacerPlan(demande) { await ecrire('/api/missions/deplacer', demande); },
     topologie: () => lire<Topologie>("/api/topology"),
     async runs(filtre: FiltreRuns = {}) {
       const params = new URLSearchParams();
@@ -78,7 +76,6 @@ export function sourceApi(): Source {
     },
     usage: () => lire<Usage>("/api/usage"),
     modeles: () => lire<ReponseModeles>("/api/modeles"),
-    attributionsAvenir: async () => (await lire<{ attributions: AttributionAvenir[] }>("/api/avenir/objectifs")).attributions,
     optionsDiscussion: (id) => lire(`/api/equipes/marketing/options?projet=${encodeURIComponent(id)}`),
     contexteRunDiscussion: (id, noeud) => lire(`/api/equipes/marketing/contexte-run?run=${encodeURIComponent(id)}${noeud ? `&noeud=${encodeURIComponent(noeud)}` : ""}`),
     filsEquipe: async (id) => (await lire<{ fils: import("./discussions").ResumeFilEquipe[] }>(`/api/equipes/marketing${id ? `?projet=${encodeURIComponent(id)}` : ""}`)).fils,
@@ -141,9 +138,6 @@ export function sourceApi(): Source {
     proposerPlan: (spec) => ecrire<import("./missions").PropositionPlan>("/api/missions/plan", { spec }),
     async lancerPlan(demande) {
       return (await ecrire<{ commande: { id: string; statut: string } }>("/api/missions/lancer", demande)).commande;
-    },
-    async reclasserObjectif(objectifId, priorite) {
-      await ecrire(`/api/avenir/objectifs/${encodeURIComponent(objectifId)}/priorite`, { priorite });
     },
     commande: async (id) => (await lire<{ commande: Commande }>(`/api/commands/${encodeURIComponent(id)}`)).commande,
     async reprendreRun(id, waitId, reconnexionConfirmee = false) {

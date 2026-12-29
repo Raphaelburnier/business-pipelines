@@ -53,48 +53,17 @@
 .task-poignee:active { cursor: grabbing; }
 
 /* Calendrier et tâches embarqués dans leur onglet. */
-.cal-embarque, .av-embarque { width: 100%; margin: 0; padding: 0; }
-.av-embarque { gap: 12px; }
-.av-embarque-titre { display: flex; }
-.av-chiffres-compact { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.av-chiffres-compact div { min-width: 64px; padding: 6px 10px; }
-.av-chiffres-compact dd { font-size: 17px; }
+.cal-embarque { width: 100%; margin: 0; padding: 0; }
 .cal-chiffres-compact { gap: 6px; }
 .cal-chiffres-compact div { min-width: 88px; padding: 6px 10px; }
 .cal-chiffres-compact dd { font-size: 18px; }
-.av-embarque .av-filtres-bloc { padding: 12px; }
-.av-embarque .av-filtres { gap: 6px; }
-.av-embarque .av-filtres label { margin-left: 0; }
-.av-embarque .av-lot > header, .av-embarque details.av-section > summary { padding: 12px 14px; }
-.av-embarque .av-lot ul > li, .av-embarque .av-defaut { padding: 10px 14px; }
-.av-embarque .av-section-but { font-size: 12.5px; }
-.av-page .av-filtres-dropdown { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: 10px; }
-.av-page .av-filtres-dropdown label { display: flex; flex-direction: column; align-items: stretch; gap: 5px; margin: 0; min-width: 0; font-size: 12px; }
-.av-page .av-filtres-dropdown select, .av-page .av-filtres-dropdown input { width: 100%; min-height: 34px; flex: initial; }
-.av-page .av-filtres-dropdown .av-recherche { grid-column: 1 / 4; }
-.av-page .av-filtres-dropdown .av-action { grid-column: 4; justify-self: end; margin: 0; }
-.taskboard-taches .av-ligne { align-items: center; gap: 6px 9px; }
-.taskboard-taches .av-titre { flex-basis: 190px; font-weight: 600; }
-.taskboard-taches .av-description { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 12.5px; line-height: 1.5; margin: 8px 0; }
-.taskboard-taches .av-description.deplie { display: block; overflow: visible; }
-.taskboard-taches .av-description + .av-lien-action { display: flex; width: fit-content; margin: -6px 0 4px; }
 /* Le défilement vers le détail d'un départ laisse voir l'en-tête et la barre du bas du téléphone. */
 .cal-detail-ancre { scroll-margin: 72px 0 96px; }
 /* Sous 16 px, Safari iOS zoome la page au focus d'un champ et ne revient pas. */
 @media (pointer: coarse) {
   :root .taskboard-page :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { font-size: 16px; }
 }
-.av-fichiers-details { margin-top: 8px; font-size: 12px; color: var(--color-douce); }
-.av-fichiers-details > summary { cursor: pointer; }
-.av-attribution:has(> .av-action:only-child) { padding: 0; border: 0; background: transparent; }
-.av-form { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
-.av-form > label, .av-form > fieldset { width: 100%; box-sizing: border-box; }
-.av-form .av-case { display: flex; flex-direction: row; align-items: center; gap: 9px; color: var(--color-encre); }
-.av-case input[type="checkbox"], .taskboard-case input[type="checkbox"] { flex: 0 0 18px; width: 18px; height: 18px; margin: 0; accent-color: var(--color-accent); }
-.av-choix-agents label { display: flex; flex-direction: column; align-items: stretch; gap: 4px; font-size: 12.5px; }
-.av-choix-agents p { font-size: 12px; line-height: 1.5; }
-.av-choix-agents select { min-height: 34px; }
-.av-plan-indisponible { color: var(--color-douce); font-size: 12.5px; margin: 8px 0; }
+.taskboard-case input[type="checkbox"] { flex: 0 0 18px; width: 18px; height: 18px; margin: 0; accent-color: var(--color-accent); }
 .taskboard-equipes { width: 100%; }
 .taskboard-equipes fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 8px; }
 .taskboard-equipes fieldset legend, .taskboard-equipes fieldset > p { grid-column: 1 / -1; }
@@ -155,11 +124,7 @@
 @media (max-width: 720px) {
   .taskboard-calendrier, .taskboard-taches, .taskboard-activite-panneau { padding: 12px; }
   .taskboard-quota { border-radius: var(--radius-lg); }
-  .av-chiffres-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .av-page .av-filtres-dropdown { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .av-page .av-filtres-dropdown .av-recherche, .av-page .av-filtres-dropdown .av-action { grid-column: 1 / -1; }
   .taskboard-equipes fieldset { grid-template-columns: 1fr; }
-  .taskboard-taches .av-titre { flex-basis: calc(100% - 80px); }
   .cal-barre { align-items: center; }
   .cal-periode { flex: 1 1 140px; }
   .cal-vues { order: 2; }
