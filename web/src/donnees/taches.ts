@@ -65,6 +65,15 @@ export interface LotTaches {
 
 export const SANS_LOT = "sans-lot";
 
+/** Regroupe les statuts sans changer l'ordre de priorité au sein de chaque groupe. */
+export function rangStatut(statut: StatutTache | null): number {
+  return statut === "en-cours" ? 0 : statut === "fait" ? 2 : 1;
+}
+
+export function parStatut<T extends { t: Pick<TacheVault, "statut">; i: number }>(a: T, b: T): number {
+  return rangStatut(a.t.statut) - rangStatut(b.t.statut) || a.i - b.i;
+}
+
 /** Le lot d'une tâche, lu dans le numéro d'étape en tête du titre (« 18.12 · … » : lot 18). */
 export function lotDe(t: Pick<TacheVault, "titre">): string {
   return /^(\d+)\.\d+\S* · /.exec(t.titre)?.[1] ?? SANS_LOT;
