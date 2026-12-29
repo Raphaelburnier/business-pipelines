@@ -14,46 +14,24 @@ const contrat = require("agent-orchestrator/src/mission");
 const planificateur = require("../src/planificateur");
 const plansMissions = require("../src/api-plans-missions");
 const api = require("../src/api-lecture");
-const objectifsAvenirs = require("../src/objectifs-avenirs");
-const catalogueObjectifs = require("../web/src/avenir/objectifs.json");
+const { CRITERE_SECURITE, verifierDepartMission } = require("../src/exigence-securite");
 
-test("catalogue des objectifs : IDs admissibles, révisions et cohérence avec la feuille", () => {
-  const donnees = require("../web/src/avenir/feuille.json");
-  const feuille = [...donnees.lots.flatMap(l => l.etapes), ...donnees.defauts];
-  assert.ok(catalogueObjectifs.length > 0);
-  assert.equal(new Set(catalogueObjectifs.map((o) => o.id)).size, catalogueObjectifs.length);
-  for (const objectif of catalogueObjectifs) {
-    if (objectif.projet) assert.equal(objectifsAvenirs.validerReference(objectif, objectif.projet).id, objectif.id);
-    else assert.throws(() => objectifsAvenirs.validerReference(objectif), /hors du cockpit/);
-    const ligne = feuille.find(e => e.id === objectif.id);
-    assert.ok(ligne, `${objectif.id} doit exister dans la feuille`);
-    assert.equal(ligne.statut, "a-faire");
-    assert.deepEqual(objectif.fichiers, Array.isArray(ligne.fichiers) ? ligne.fichiers : ligne.fichiers.split(/\s*[;,]\s*(?=(?:BP|AO|REG|AS)\s)/));
-    assert.equal(objectif.raisonSensibilite, ligne.raisonSensibilite);
-    assert.equal(Number.isInteger(objectif.revision) && objectif.revision > 0, true);
-  }
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "inconnu", revision: 1 }), /objectif.*inconnu/i);
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "0.1", revision: 1 }), /non attribuable/i, "une ligne déjà en cours doit être refusée");
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "1.1", revision: 1 }), /non attribuable/i, "la CI croisée en cours ne doit pas être attribuée une seconde fois");
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "1.4", revision: 1 }), /non attribuable/i, "la normalisation agent-secrets en cours ne doit pas être attribuée une seconde fois");
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "10.4", revision: 1 }), /non attribuable/i, "l'arrêt depuis En cours, en cours de run, ne doit pas être attribué une seconde fois");
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "4.1", revision: 1 }), /non attribuable/i, "l'arrêt d'urgence en cours ne doit pas être attribué une seconde fois");
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "21.1", revision: 2 }), /non attribuable/i, "les cartes d'action rapides en cours ne doivent pas être attribuées une seconde fois");
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "20.1", revision: 3 }), /non attribuable/i, "les tests navigateur en cours ne doivent pas être attribués une seconde fois");
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "18.19", revision: 1 }), /non attribuable/i, "le découpage du serveur, clos après recette, ne doit plus être attribué");
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "18.22", revision: 1 }), /non attribuable/i, "l'évaluation de la revue de sécurité, close après recette, ne doit plus être attribuée");
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "2.12", revision: 1 }), /non attribuable/i, "les quotas de l'accueil, clos après recette sur bureau et téléphone, ne doivent plus être attribués");
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "21.1", revision: 2 }), /non attribuable/i, "les cartes d'action sous la recherche, closes après recette, ne doivent plus être attribuées");
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "6.1", revision: 1 }), /non attribuable/i, "la revue GitHub terminée ne doit pas être attribuée une seconde fois");
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "C4", revision: 1 }), /non attribuable/i, "le défaut de revue corrigé ne doit plus être attribuable");
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "6.3", revision: 1 }), /non attribuable/i, "le correcteur de revue en cours ne doit pas être attribué une seconde fois");
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "6.2", revision: 1 }), /non attribuable/i, "le gate de revue en cours ne doit pas être attribué une seconde fois");
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "6.5", revision: 1 }), /non attribuable/i, "le hook Stop local terminé ne doit pas être attribué une seconde fois");
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "7.3", revision: 1 }), /non attribuable/i, "la livraison respectueuse des runs vivants en cours ne doit pas être attribuée une seconde fois");
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "5.4", revision: 1 }), /non attribuable/i, "l'escalade par changement de modèle terminée ne doit pas être attribuée une seconde fois");
-  assert.throws(() => objectifsAvenirs.validerReference({ id: catalogueObjectifs[0].id, revision: 2 }), /révision/i);
-  assert.throws(() => objectifsAvenirs.validerReference({ id: catalogueObjectifs[0].id, revision: "1" }), /référence/i);
-  assert.throws(() => objectifsAvenirs.validerReference({ id: "3.7", revision: 1 }, "agent-registry"), /se traite dans business-pipelines/);
+test("anciens objectifs de la feuille de route : refusés au plan, à la mission et au départ", () => {
+  const f = fixture();
+  try {
+    for (const cle of ["_roadmapObjective", "_taskBoardObjective"]) {
+      const contexte = { [cle]: { id: "3.8", revision: 1 } };
+      assert.throws(() => planificateur.proposer({ spec: spec({ contexte }), params: f.params, etat: {} }), /ancienne feuille de route/);
+      const { lancement } = planificateur.planifier({ spec: spec(), params: f.params, etat: {} });
+      const demande = { ...lancement, requestId: crypto.randomUUID(), demande: { ...lancement.demande, spec: contexte } };
+      assert.throws(() => require("../src/missions").construire(f.params, demande), /ancienne feuille de route/);
+    }
+    for (const _mission of [{ objectifFeuille: { id: "3.8", revision: 1 } }, { taskBoardObjective: { id: "10.2", revision: 1 } }]) {
+      assert.throws(() => verifierDepartMission({ resolution: { spec: { _mission } } }), /ancienne feuille de route/);
+    }
+    assert.doesNotThrow(() => verifierDepartMission({ resolution: { spec: { _mission: { projectId: "app" } } } }));
+    assert.doesNotThrow(() => verifierDepartMission(null));
+  } finally { f.fermer(); }
 });
 
 const {fixture,ROSTER,YANIS,claudeSonnet,claudeOpus,codex}=require('./fixtures/planificateur');
@@ -470,6 +448,7 @@ test("revue de sécurité exigée : décision demandée si la fiche ne l'active 
     const p = planificateur.proposer({ spec: spec({ exigences: ["revue-securite"] }), params: g.params, etat: {} });
     assert.equal(p.statut, "lancable");
     assert.deepEqual(p.plan.criteres[0].jugePar, ["verify", "review", "review-security"]);
+    assert.ok(p.plan.criteres.some((c) => c.texte === CRITERE_SECURITE && c.jugePar.includes("review-security")));
   } finally { g.fermer(); }
 });
 
@@ -531,30 +510,17 @@ test("lancement refusé si le plan a changé depuis sa présentation ou s'il est
   } finally { f.fermer(); }
 });
 
-test("objectif À venir : référence signée, lancement idempotent, réservation exclusive et état projeté", () => {
-  const f = fixture({ securite: true, roster: [...ROSTER, YANIS] });
-  const missions = require("../src/missions");
+// Les attributions d'avant le retrait de la feuille restent lisibles dans l'event store.
+const marquerAttribution = (store, commandeId, id) => store.db.prepare(
+  "UPDATE commands SET payload_json = json_set(payload_json, '$.mission.resolution.spec._mission.objectifFeuille', json(?)) WHERE id = ?").run(JSON.stringify({ id, revision: 1 }), commandeId);
+
+test("ancienne attribution : son état reste projeté depuis l'event store", () => {
+  const f = fixture();
   const reference = { id: "3.8", revision: 1 };
-  const app = JSON.parse(fs.readFileSync(path.join(f.projets, "app", "project.json")));
-  fs.mkdirSync(path.join(f.projets, "agent-orchestrator"));
-  fs.writeFileSync(path.join(f.projets, "agent-orchestrator", "project.json"), JSON.stringify({ ...app, id: "agent-orchestrator", name: "Moteur" }));
-  const lancerObjectif = (requestId = crypto.randomUUID(), objectif = reference, scheduling = { priority: "normale" }, projectId = "agent-orchestrator") => {
-    const preparation = planificateur.planifier({ spec: spec({ projectId, contexte: { _roadmapObjective: objectif } }), params: f.params, etat: {} });
-    const demande = structuredClone(preparation.lancement);
-    demande.requestId = requestId;
-    demande.demande.spec._roadmapObjective = objectif;
-    return missions.demander({ store: f.store, qui, params: f.params, demande, plan: preparation.proposition.plan, scheduling });
-  };
   try {
-    const demandeId = crypto.randomUUID();
-    const premiere = lancerObjectif(demandeId);
-    assert.deepEqual(premiere.payload.mission.resolution.spec._mission.objectifFeuille, reference);
-    assert.equal(premiere.payload.scheduling.priority, "normale");
-    assert.equal(lancerObjectif(demandeId, reference, { priority: "haute" }).id, premiere.id, "la priorité ne change ni l'idempotence ni le plan créé");
-    assert.throws(() => lancerObjectif(), (err) => err.code === "OBJECTIF_OCCUPE");
-    assert.throws(() => lancerObjectif(crypto.randomUUID(), { id: "0.1", revision: 1 }), /non attribuable/i);
-    assert.throws(() => lancerObjectif(crypto.randomUUID(), { id: "7.2", revision: 1 }), /non attribuable/i);
-    assert.throws(() => lancerObjectif(crypto.randomUUID(), reference, { priority: "normale" }, "app"), /se traite dans agent-orchestrator/);
+    const p = planificateur.proposer({ spec: spec(), params: f.params, etat: {} });
+    const premiere = planificateur.lancer({ store: f.store, qui, params: f.params, corps: { spec: spec(), empreinte: p.empreinte, requestId: crypto.randomUUID() }, etat: {} });
+    marquerAttribution(f.store, premiere.id, reference.id);
 
     let affectation = api.objectifsAvenirs(f.store).find((a) => a.objectif.id === reference.id);
     assert.equal(affectation.statut, "queued");
@@ -562,7 +528,7 @@ test("objectif À venir : référence signée, lancement idempotent, réservatio
     assert.equal(affectation.positionFile, 1);
     assert.equal(affectation.reclassable, true);
     f.store.prendreCommande({ kinds: ["run.start"] });
-    const { run } = f.store.ouvrirRunCommande(premiere.id, { projectId: "agent-orchestrator", pipelineRef: "improve-app@7" });
+    const { run } = f.store.ouvrirRunCommande(premiere.id, { projectId: "app", pipelineRef: "improve-app@7" });
     f.store.statutRun(run.id, "waiting_quota");
     affectation = api.objectifsAvenirs(f.store).find((a) => a.objectif.id === reference.id);
     assert.equal(affectation.runId, run.id);
@@ -587,7 +553,6 @@ test("objectif À venir : référence signée, lancement idempotent, réservatio
     affectation = api.objectifsAvenirs(f.store).find((a) => a.objectif.id === reference.id);
     assert.equal(affectation.statut, "failed");
     assert.equal(affectation.reclassable, false);
-    assert.notEqual(lancerObjectif().id, premiere.id, "un objectif terminal peut recevoir une nouvelle attribution");
   } finally { f.fermer(); }
 });
 
@@ -661,7 +626,7 @@ test("routes HTTP : origine contrôlée, plan proposé, plan changé refusé, la
     });
     req.on("error", rejeter); req.end(brut);
   });
-  const enfant = spawn(process.execPath, ["--require", path.join(__dirname, "fixtures", "cadrage-preload.js"), path.join(__dirname, "..", "bin", "cockpit.js")], { stdio: ["ignore", "pipe", "pipe"],
+  const enfant = spawn(process.execPath, [path.join(__dirname, "..", "bin", "cockpit.js")], { stdio: ["ignore", "pipe", "pipe"],
     env: { ...process.env, COCKPIT_PORT: String(port), APPROVALS_DIR: path.join(f.dir, "approvals"), ORCH_EVENT_STORE: path.join(f.dir, "events.sqlite"),
       COCKPIT_OPERATEUR_LOCAL: "test", COCKPIT_PROJETS_DIR: f.projets, COCKPIT_EQUIPE_ROSTER: roster, ORCH_REGISTRE: f.reg } });
   try {
@@ -676,10 +641,7 @@ test("routes HTTP : origine contrôlée, plan proposé, plan changé refusé, la
     assert.equal(finance.corps.statut, "degrade", "la capacité est évaluée côté serveur ; le plan reste dégradé sans équipe Finance complète");
     assert.equal(finance.corps.blocages.some((b) => b.code === "capacite-absente"), false, "un champ HTTP ne remplace pas la capacité réelle du serveur");
     assert.equal((await poster("/api/missions/lancer", { spec: specFinance(), empreinte: "0".repeat(64), requestId: crypto.randomUUID() })).code, 409);
-    const app = JSON.parse(fs.readFileSync(path.join(f.projets, "app", "project.json")));
-    fs.mkdirSync(path.join(f.projets, "agent-orchestrator"));
-    fs.writeFileSync(path.join(f.projets, "agent-orchestrator", "project.json"), JSON.stringify({ ...app, id: "agent-orchestrator", name: "Moteur" }));
-    const specObjectif = spec({ projectId: "agent-orchestrator", contexte: { _roadmapObjective: { id: "3.8", revision: 1 } } });
+    const specObjectif = spec();
     const proposition = await poster("/api/missions/plan", { spec: specObjectif });
     assert.equal(proposition.code, 200, JSON.stringify(proposition.corps));
     assert.equal(proposition.corps.statut, "lancable");
@@ -694,12 +656,13 @@ test("routes HTTP : origine contrôlée, plan proposé, plan changé refusé, la
     assert.equal(commande.par, "test");
     assert.equal(commande.payload.mission.plan.pipeline.ref, "improve-app@7");
     assert.equal(commande.payload.scheduling.priority, "haute", "une répétition avec une priorité changée garde la commande initiale");
+    marquerAttribution(f.store, commande.id, "3.8");
     const reclasser = await poster("/api/avenir/objectifs/3.8/priorite", { priorite: "basse" });
     assert.equal(reclasser.code, 200, JSON.stringify(reclasser.corps));
     assert.equal(reclasser.corps.priorite, "basse");
     assert.equal(f.store.commande(commande.id).payload.scheduling.priority, "basse");
     f.store.prendreCommande({ kinds: ["run.start"] });
-    f.store.ouvrirRunCommande(commande.id, { projectId: "agent-orchestrator", pipelineRef: "improve-app@7" });
+    f.store.ouvrirRunCommande(commande.id, { projectId: "app", pipelineRef: "improve-app@7" });
     const indisponible = await poster("/api/avenir/objectifs/3.8/priorite", { priorite: "haute" });
     assert.equal(indisponible.code, 409, "un objectif déjà pris par le runner est immuable");
     assert.equal(f.store.db.prepare("SELECT COUNT(*) AS n FROM commands WHERE kind = 'run.start'").get().n, 1);
@@ -804,89 +767,4 @@ test("lot 11 : rôles inconnus, doublons, incompatibilité, affectation et indé
     f.params.affectations.ines = { projet: "autre" };
     assert.equal(planificateur.proposer({ spec: spec({ agents: [{ noeud: "review", membre: "ines" }] }), params: f.params, etat: {} }).statut, "bloque");
   } finally { f.fermer(); }
-});
-
-test("lot 11 : retirer l'exigence côté client ne retire pas la sécurité de l'objectif", () => {
-  const f = fixture({ securite: true, roster: [...ROSTER, YANIS] });
-  try {
-    const fiche = JSON.parse(fs.readFileSync(path.join(f.projets, "app", "project.json")));
-    fs.mkdirSync(path.join(f.projets, "business-pipelines"));
-    fs.writeFileSync(path.join(f.projets, "business-pipelines", "project.json"), JSON.stringify({ ...fiche, id: "business-pipelines" }));
-    const demande = spec({ projectId: "business-pipelines", exigences: [], contexte: { _roadmapObjective: { id: "3.7", revision: 1 } } });
-    const p = planificateur.proposer({ spec: demande, params: f.params, etat: {} });
-    assert.equal(p.statut, "lancable");
-    const critere = require("../src/objectifs-avenirs").CRITERE_SECURITE;
-    assert.ok(p.plan.criteres.some((c) => c.texte === critere && c.jugePar.includes("review-security") && c.jugePar.includes("verify")));
-    const c = planificateur.lancer({ store: f.store, qui, params: f.params, corps: { spec: demande, empreinte: p.empreinte, requestId: crypto.randomUUID() }, etat: {} });
-    assert.ok(c.payload.mission.criteres.includes(critere));
-    assert.match(c.payload.mission.document, /Sensibilité vérifiée par l'orchestrateur/);
-    const modifiee = structuredClone(fiche); modifiee.id = "business-pipelines"; modifiee.pipelines[0].overrides.nodes = {};
-    fs.writeFileSync(path.join(f.projets, "business-pipelines", "project.json"), JSON.stringify(modifiee));
-    assert.equal(planificateur.proposer({ spec: demande, params: f.params, etat: {} }).statut, "bloque");
-    const o = require("../src/missions").lire({ ...f.params, projectId: "business-pipelines" }).options;
-    assert.throws(() => require("../src/missions").construire(f.params, { projectId: o.projectId, pipelineIndex: 0, configuration: o.configuration, requestId: crypto.randomUUID(), demande: { objectif: demande.objectif, criteres: demande.criteres, spec: demande.contexte, agents: o.roles.map((r) => ({ noeud: r.noeud, membre: null, llm: r.llm })) } }), /exige une revue de sécurité/);
-  } finally { f.fermer(); }
-});
-
-test('TaskBoard : plans multi-dépôts atomiques, idempotents et planifiés aujourd’hui sans heure',()=>{
-  const f=fixture({securite:true,roster:[...ROSTER,YANIS]});
-  const board=require('../src/taskboard'),atelier=require('../src/atelier'),dates=require('../src/atelier-dates');
-  try{
-    const app=JSON.parse(fs.readFileSync(path.join(f.projets,'app','project.json')));
-    fs.mkdirSync(path.join(f.projets,'autre'));fs.writeFileSync(path.join(f.projets,'autre','project.json'),JSON.stringify({...app,id:'autre'}));
-    const maintenant=Date.parse('2026-10-25T12:00:00Z'),date='2026-10-25';
-    const missions=['app','autre'].map(projectId=>{
-      const s=spec({projectId,contexte:{_taskBoardObjective:{id:'10.2',revision:1}}});
-      const p=planificateur.proposer({spec:s,params:f.params,etat:{}});assert.equal(p.statut,'lancable',JSON.stringify(p));
-      return{spec:s,empreinte:p.empreinte,requestId:crypto.randomUUID(),scheduling:{priority:'haute',source:'calendar',notBefore:dates.instantLocal(date)}};
-    });
-    const corps={groupeId:crypto.randomUUID(),missions};
-    const demande=c=>board.planifier({store:f.store,qui,params:f.params,corps:c,etat:{},maintenant});
-    assert.throws(()=>demande({...corps,missions:[missions[0],{...missions[1],empreinte:'0'.repeat(64)}]}),/plan a changé/);
-    assert.equal(f.store.db.prepare('SELECT COUNT(*) n FROM atelier_goals').get().n,0);
-    f.store.db.exec("CREATE TRIGGER echec_groupe BEFORE INSERT ON atelier_goals WHEN NEW.project_id='autre' BEGIN SELECT RAISE(ABORT,'panne-injectee'); END");
-    assert.throws(()=>demande(corps),/panne-injectee/);
-    assert.equal(f.store.db.prepare('SELECT COUNT(*) n FROM atelier_goals').get().n,0,'aucun premier dépôt laissé planifié après un échec du second');
-    f.store.db.exec('DROP TRIGGER echec_groupe');
-    const objectifs=demande(corps);assert.equal(objectifs.length,2);
-    for (const o of objectifs) {
-      assert.ok(o.agents.some(a => a.id === 'sacha' && a.role === 'implement'));
-      assert.ok(o.agents.some(a => a.id === 'yanis' && a.role === 'review-security'));
-      assert.ok(o.agents.every(a => Object.keys(a).sort().join(',') === 'id,nom,role,via'), 'la projection des agents ne divulgue pas le contrat de mission');
-    }
-    assert.ok(objectifs.every(o=>o.heure==='00:00'&&o.repetition==='none'&&o.taskBoard.id==='10.2'&&o.priority==='haute'));
-    assert.deepEqual(demande(corps).map(o=>o.id),objectifs.map(o=>o.id));
-    assert.equal(f.store.db.prepare('SELECT COUNT(*) n FROM atelier_goals').get().n,2);
-    assert.throws(()=>demande({...corps,missions:missions.map(m=>({...m,requestId:crypto.randomUUID()}))}),/déjà attribuée ou planifiée/);
-    const commandes=atelier.programmer(f.store,maintenant);assert.equal(commandes.length,2,'tous les prêts sont mis en file ensemble');
-    for(const c of commandes){assert.equal(c.payload.scheduling.source,'calendar');assert.ok(c.payload.mission.plan.etapes.some(e=>e.agent?.startsWith('security-reviewer@')));}
-    assert.deepEqual(atelier.programmer(f.store,maintenant+1),[]);
-    assert.equal(f.store.runs().length,0,'aucun modèle réellement lancé');
-  }finally{f.fermer();}
-});
-
-test('TaskBoard : déplacement d’un ancien départ conserve heure et contrat, refuse après lancement',()=>{
-  const f=fixture({securite:true,roster:[...ROSTER,YANIS]});
-  try{
-    const fiche=JSON.parse(fs.readFileSync(path.join(f.projets,'app','project.json')));
-    fs.mkdirSync(path.join(f.projets,'agent-orchestrator'));fs.writeFileSync(path.join(f.projets,'agent-orchestrator','project.json'),JSON.stringify({...fiche,id:'agent-orchestrator'}));
-    const s=spec({projectId:'agent-orchestrator',contexte:{_roadmapObjective:{id:'3.8',revision:1}}});
-    const p=planificateur.proposer({spec:s,params:f.params,etat:{}}),maintenant=Date.parse('2026-10-24T10:00:00Z');
-    const c=planificateur.lancer({store:f.store,qui,params:f.params,etat:{},maintenant,corps:{spec:s,empreinte:p.empreinte,requestId:crypto.randomUUID(),scheduling:{source:'calendar',notBefore:'2026-10-25T07:30:00.000Z'}}});
-    const deplacer=require('../src/taskboard').deplacer;
-    const changement={commandeId:c.id,prevuLe:'2026-10-25T07:30:00.000Z',date:'2026-10-26'};
-    assert.equal(deplacer({store:f.store,corps:changement,maintenant}).prevuLe,'2026-10-26T07:30:00.000Z');
-    assert.deepEqual(f.store.commande(c.id).payload.mission,c.payload.mission);
-    assert.throws(()=>deplacer({store:f.store,corps:changement,maintenant}),/a changé/);
-    f.store.prendreCommande({kinds:['run.start'],aLaDate:'2026-10-26T08:30:00.000Z'});
-    assert.throws(()=>deplacer({store:f.store,corps:{...changement,prevuLe:'2026-10-26T07:30:00.000Z'},maintenant}),/déjà commencé/);
-  }finally{f.fermer();}
-});
-
-test('TaskBoard : les dépôts annoncés sont autorisés, l’attribution historique reste mono-dépôt',()=>{
-  const {validerReference}=require('../src/objectifs-avenirs');
-  assert.equal(validerReference({id:'5.2',revision:1},'business-pipelines',{taskBoard:true}).id,'5.2');
-  assert.equal(validerReference({id:'5.2',revision:1},'agent-orchestrator',{taskBoard:true}).id,'5.2');
-  assert.throws(()=>validerReference({id:'5.2',revision:1},'finance',{taskBoard:true}),/pas dans finance/);
-  assert.throws(()=>validerReference({id:'5.2',revision:1},'agent-orchestrator'),/pas dans agent-orchestrator/);
 });
