@@ -64,8 +64,8 @@ function sources(store, { env = process.env } = {}) {
     // L'index que l'agent du PC tient à jour sur le NAS (src/vault-index.js) : sans cette
     // base, le chat n'a pas d'outil vault.
     vault: fs.existsSync(c.conseiller) ? conseiller.vaultPourChat(c.conseiller) : null,
-    // Les étapes ouvertes viennent des notes de tâche reçues du PC (src/taches-vault.js), les
-    // mêmes que le Planning ; le reste, de la feuille livrée.
+    // Les étapes et défauts ouverts viennent des notes de tâche reçues du PC (src/taches-vault.js),
+    // les mêmes que le Planning ; le reste, de l'historique livré.
     taskboard: (demande) => taskboardChat.lireTaskboard(demande, { taches: () => (fs.existsSync(c.conseiller) ? tachesVault.lister(c.conseiller) : []) }),
     agents: () => {
       const vue = equipe.etat({ roster: roster(), affectations: affectations(), store, projets: projets().map((f) => f.id) });
