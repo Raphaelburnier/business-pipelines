@@ -42,12 +42,13 @@
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
-const { envLoader, EventStore } = require("agent-orchestrator");
+const { envLoader, EventStore, cockpitRead } = require("agent-orchestrator");
 const cockpit = require("../src/cockpit");
 const acces = require("../src/acces");
 const api = require("../src/api-lecture");
 const catalogueModeles = require("../src/modeles");
 const conseiller = require("../src/conseiller");
+const chatOutils = require("../src/chat-outils");
 const { creerRouteurConseiller } = require("../src/api-conseiller");
 const { creerRouteurTaches } = require("../src/api-taches-vault");
 const { creerRouteurRag } = require("../src/api-rag");
@@ -173,6 +174,8 @@ const ERREUR_CONFIGURATION_CONSEILLER = conseiller.erreurConfiguration({
   approvalsDir: APPROVALS,
   jetonSha256: CONSEILLER_JETON_SHA256,
 });
+// Qwen dans « Demander » (28.3) : éteint par défaut, et sans pont configuré il n'a pas de chemin.
+const QWEN_ACTIF = ENV.QWEN_ACTIF === "1" && !ERREUR_CONFIGURATION_CONSEILLER;
 if (ERREUR_CONFIGURATION_CONSEILLER) console.error(`pont vault désactivé : ${ERREUR_CONFIGURATION_CONSEILLER}`);
 // Le quota Claude poussé par le PC (mod quota-barre de Claude Code). Le PC n'a qu'une identité :
 // par défaut la même empreinte que l'agent conseiller, un jeton dédié reste possible.
@@ -339,6 +342,12 @@ async function traiterFinance(req, res) {
 const traiterConseiller = creerRouteurConseiller({
   base: CONSEILLER_BASE,
   revueLocaleActive: ENV.REVUE_LOCALE_ACTIVE === "1",
+  qwenActif: QWEN_ACTIF,
+  outilsQwen: () => {
+    const magasin = store();
+    if (!magasin) throw new Error(`event store indisponible : ${magasinErreur}`);
+    return cockpitRead.definitionsOutils(chatOutils.sources(magasin, { env: ENV }));
+  },
   jetonSha256: CONSEILLER_JETON_SHA256,
   json,
   corpsAgent,
@@ -380,7 +389,7 @@ routesTaches.demarrerReconciliation();
 const contexte = {
   ENV, RACINE, APPROVALS, PIPELINES, PORTEE, WEB, APPS_DIR, DURCISSEMENT, LIVRAISON_PROPOSITION, LIVRAISON_AUTORISES,
   PULL_REQUESTS, PROJETS, CATALOGUE_MODELES, VIA_PAR_MACHINE, EQUIPE_ROSTER, EQUIPE_AFFECTATIONS, EQUIPE_PROFILS,
-  EQUIPE_PHOTOS, PIPELINES_NOMS, EQUIPE_BENCHMARKS, CHAT_PLAFOND_USD, CHAT_MODELE, CHAT_AGENTS, CONSEILLER_BASE,
+  EQUIPE_PHOTOS, PIPELINES_NOMS, EQUIPE_BENCHMARKS, CHAT_PLAFOND_USD, CHAT_MODELE, CHAT_AGENTS, CONSEILLER_BASE, QWEN_ACTIF,
   ERREUR_CONFIGURATION_CONSEILLER, QUOTA_JETON_SHA256, DEPOT_COCKPIT,
   json, corpsJson, corpsAgent, store, financeDisponible,
   get magasinErreur() { return magasinErreur; },

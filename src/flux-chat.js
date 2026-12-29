@@ -13,9 +13,9 @@ const BATTEMENT_MS = 15000;
 const enCours = (fil) => fil.messages.some((m) => m.role === "assistant" && (m.statut === "queued" || m.statut === "streaming"));
 
 /**
- * @param {{ req: any, res: any, store: any, threadId: string, intervalleMs?: number, battementMs?: number }} options
+ * @param {{ req: any, res: any, store: any, threadId: string, qwen?: { base: string, actif: boolean }|null, intervalleMs?: number, battementMs?: number }} options
  */
-function ouvrirFil({ req, res, store, threadId, intervalleMs = INTERVALLE_MS, battementMs = BATTEMENT_MS }) {
+function ouvrirFil({ req, res, store, threadId, qwen = null, intervalleMs = INTERVALLE_MS, battementMs = BATTEMENT_MS }) {
   res.writeHead(200, {
     "Content-Type": "text/event-stream; charset=utf-8",
     "Cache-Control": "no-store",
@@ -28,7 +28,7 @@ function ouvrirFil({ req, res, store, threadId, intervalleMs = INTERVALLE_MS, ba
   const envoyer = () => {
     let fil;
     try {
-      fil = apiChat.filDetaille(store, threadId);
+      fil = apiChat.filDetaille(store, threadId, qwen);
     } catch (err) {
       res.write(`event: erreur\ndata: ${JSON.stringify({ erreur: err.message })}\n\n`);
       return arreter();
