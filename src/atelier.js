@@ -291,14 +291,4 @@ function exclus(store, verifierBackend, maintenant = Date.now(), params = {}) {
   }
   return ids;
 }
-module.exports = { initialiser, catalogue, resoudre, sauvegarder, creer, lire, lister, programmer, modifier, exclus, enregistrerPlan };
-
-// Appelé uniquement après recalcul du plan, dans la transaction du groupe TaskBoard.
-function enregistrerPlan(store, { id, hash, mission, date, priority, qui, maintenant }) {
-  const r = mission.resolution;
-  const draft = { projectId: r.projet.id, graph: grapheDefinition(r.pipeline), assignments: {}, baseRef: `${r.pipeline.name}@${r.pipeline.version}` };
-  store.db.prepare(`INSERT INTO atelier_goals(id,request_hash,project_id,title,draft_json,mission_json,priority,source,local_date,local_hour,recurrence,active,next_at,owner,channel,created_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, hash, r.projet.id, mission.objectif, JSON.stringify(draft), JSON.stringify(mission), priority,
-      'calendar', date, '00:00', 'none', 1, dates.instantLocal(date, '00:00'), qui.par, qui.canal || null, new Date(maintenant).toISOString());
-  return lire(store, id);
-}
+module.exports = { initialiser, catalogue, resoudre, sauvegarder, creer, lire, lister, programmer, modifier, exclus };

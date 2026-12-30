@@ -55,13 +55,8 @@ let entree='';process.stdin.setEncoding('utf8');process.stdin.on('data',x=>entre
 `,{mode:0o755});
   const file=path.join(dir,"events.sqlite"), store=new EventStore(file);
   const resolution=registre.resoudreProjet(fiche,{registre:reg});
-  // Un nouveau départ doit être admissible ; le cadrage synthétique reste ensuite
-  // figé pour exercer les reprises réelles, sans rouvrir un ancien lot terminé.
-  const restaurerCadrage = require("./fixtures/cadrage-lots").installer();
-  const cadre = require("../src/objectifs-avenirs").cadrerMission({ projectId: "agent-orchestrator", criteres: ["livrable"],
-    document: "SPEC_FIGEE\nOBJECTIF_FIGE", directives: "DIRECTIVE_FIGEE", exclusions: "",
-    contexte: { _roadmapObjective: { id: "3.8", revision: 1 } } });
-  resolution.spec._mission={projectId:"agent-orchestrator",objectif:cadre.objectif,criteres:cadre.criteres,document:cadre.document,objectifFeuille:{id:"3.8",revision:1}};
+  const cadre = { objectif: "OBJECTIF_FIGE", criteres: ["livrable"], document: "SPEC_FIGEE\nOBJECTIF_FIGE", directives: "DIRECTIVE_FIGEE", exclusions: "" };
+  resolution.spec._mission={projectId:"agent-orchestrator",objectif:cadre.objectif,criteres:cadre.criteres,document:cadre.document};
   const contrat=mission.figer({resolution,demande:{objectif:cadre.objectif,criteres:cadre.criteres,directives:cadre.directives,exclusions:cadre.exclusions,document:cadre.document},participants:[{noeud:"code",membre:null,llm:{via:"codex",model:"gpt"},nom:"Codeur",agent:"codeur@1",type:"agent"}]});
   const commande=store.creerCommande({kind:"run.start",payload:{projectId:"agent-orchestrator",mission:contrat},par:"recette"});
   const pret=path.join(dir,"pret"), appels=path.join(dir,"appels.jsonl");
@@ -98,7 +93,7 @@ moteur.Maitre=MaitreRecette;
   }
   const enfants=[];
   function processus(script){
-    const c=spawn(process.execPath,["--require",path.join(__dirname,"fixtures/cadrage-preload.js"),path.join(RACINE,script)],{cwd:RACINE,env,detached:true,stdio:["ignore","pipe","pipe"]});
+    const c=spawn(process.execPath,[path.join(RACINE,script)],{cwd:RACINE,env,detached:true,stdio:["ignore","pipe","pipe"]});
     c.sortie="";for(const flux of [c.stdout,c.stderr])flux.on("data",d=>c.sortie=(c.sortie+d).slice(-16000));
     c.termine=new Promise(r=>c.once("close",r));enfants.push(c);return c;
   }
@@ -112,7 +107,7 @@ moteur.Maitre=MaitreRecette;
   }
   async function arreter(c,signal="SIGTERM") {if(c.exitCode!==null||c.signalCode!==null)return;c.kill(signal);await c.termine;}
   const lectures=()=>fs.existsSync(appels)?fs.readFileSync(appels,"utf8").trim().split("\n").filter(Boolean).map(JSON.parse):[];
-  async function fermer(){for(const c of enfants)await arreter(c);restaurerCadrage();store.fermer();fs.rmSync(dir,{recursive:true,force:true});}
+  async function fermer(){for(const c of enfants)await arreter(c);store.fermer();fs.rmSync(dir,{recursive:true,force:true});}
   return {dir,store,commande,contrat,pret,runner,separerMaitre,arreter,lectures,fermer,projets};
 }
 
@@ -123,8 +118,6 @@ test("quota connu, redémarrage : même run, mission, workspace et session, sans
     const runId=await jusqua(()=>f.store.commande(f.commande.id).status==="done"&&f.store.commande(f.commande.id).run_id,()=>premier.sortie);
     const attente=f.store.attentes.vue(runId);
     assert.equal(attente.statut,"waiting_quota");assert.ok(attente.prochaineReprise);assert.equal(attente.resetSource,"provider.resets_at");
-    const affectationInitiale=api.objectifsAvenirs(f.store).find(a=>a.objectif.id==="3.8");
-    assert.equal(affectationInitiale.runId,runId);assert.equal(affectationInitiale.statut,"waiting_quota");
     await f.arreter(premier);
     fs.writeFileSync(f.pret,"oui");
     fs.writeFileSync(path.join(f.projets,"agent-orchestrator/project.json"),"fiche modifiée et invalide");
@@ -132,12 +125,9 @@ test("quota connu, redémarrage : même run, mission, workspace et session, sans
     const second=f.runner();
     await jusqua(()=>f.store.run(runId).status==="succeeded",()=>second.sortie);
     await jusqua(()=>f.store.commandes().some(c=>c.kind==="run.resume"&&c.status==="done"),()=>second.sortie);
-    const affectationReprise=api.objectifsAvenirs(f.store).find(a=>a.objectif.id==="3.8");
-    assert.equal(affectationReprise.commandeId,affectationInitiale.commandeId,"la reprise conserve la commande qui porte l'objectif");
-    assert.equal(affectationReprise.runId,runId,"la reprise conserve le run d'origine");
+    assert.equal(f.store.commandeLancementRun(runId).id,f.commande.id,"la reprise conserve la commande et le run d'origine");
+    assert.equal(f.store.runs().length,1);
     assert.equal(f.store.run(runId).status,"succeeded");
-    assert.equal(affectationReprise.statut,"completed");
-    assert.equal(affectationReprise.livraison.statut,null,"l'exécution et la livraison sont projetées dans des champs distincts");
     const appels=f.lectures();assert.equal(appels.length,2);assert.equal(appels[0].cwd,appels[1].cwd);
     assert.ok(appels[1].args.includes("resume"));assert.ok(appels[1].args.includes("session-native"));
     assert.ok(appels[1].entree.includes("OBJECTIF_FIGE"));assert.ok(appels[1].entree.includes("SPEC_FIGEE"));assert.ok(!appels[1].entree.includes("AUTRE_OBJECTIF"));

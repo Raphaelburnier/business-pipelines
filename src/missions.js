@@ -7,7 +7,7 @@ const finance = require("agent-orchestrator/packages/schemas/finance");
 const { roleEffectif } = require("agent-orchestrator/src/dispatch");
 const natures = require("./natures");
 const equipe = require("./equipe");
-const { validerReference } = require("./objectifs-avenirs");
+const { refuserAncienObjectif } = require("./exigence-securite");
 
 const lancement = schemas.lancement;
 
@@ -71,11 +71,7 @@ function lire({ projetsDir, projectId, pipelineIndex = 0, roster, affectations, 
 
 function construire(params, brut, { verifierBackend = () => {}, verifierBrouillon, plan, relaisExclus = [] } = {}) {
   const d = lancement.parse(brut);
-  const objectifTaskBoard = d.demande.spec._taskBoardObjective
-    ? validerReference(d.demande.spec._taskBoardObjective, d.projectId, { taskBoard: true }) : null;
-  const objectifFeuille = Object.hasOwn(d.demande.spec, "_roadmapObjective")
-    ? validerReference(d.demande.spec._roadmapObjective, d.projectId)
-    : null;
+  refuserAncienObjectif(d.demande.spec);
   const { resolution, options } = lire({ ...params, projectId: d.projectId, pipelineIndex: d.pipelineIndex });
   if (options.configuration !== d.configuration) throw new Error("La configuration du projet ou de l'équipe a changé : relire la mission.");
   if (options.blocages?.length) throw new Error(options.blocages.join(" "));
@@ -88,17 +84,6 @@ function construire(params, brut, { verifierBackend = () => {}, verifierBrouillo
     parNoeud.set(c.noeud, c);
   }
   const roles = actifs(resolution);
-  if (objectifFeuille || objectifTaskBoard) {
-    const cadre = require("./objectifs-avenirs").cadrerSensibilite({ ...d.demande, projectId: d.projectId, contexte: d.demande.spec, exigences: [] });
-    if (cadre.exigences.includes("revue-securite") && !roles.some((n) => n.type === "review" && n.agent.split("@")[0] === "security-reviewer")) {
-      throw new Error("Cet objectif sensible exige une revue de sécurité active dans le pipeline.");
-    }
-    d.demande.criteres = cadre.criteres;
-    d.demande.document = cadre.document;
-    d.demande.objectif = cadre.objectif;
-    d.demande.directives = cadre.directives;
-    d.demande.exclusions = cadre.exclusions;
-  }
   if (parNoeud.size !== roles.length || [...parNoeud.keys()].some((id) => !roles.some((n) => n.id === id))) {
     throw new Error("La sélection doit couvrir exactement les rôles actifs du workflow, y compris les revues.");
   }
@@ -151,14 +136,10 @@ function construire(params, brut, { verifierBackend = () => {}, verifierBrouillo
   resolution.pipeline.nodes = resolution.pipeline.nodes.map((n) => parNoeud.has(n.id) ? { ...n, llm: parNoeud.get(n.id).llm, ...secoursDe(n), ...escaladeNoeud(n) } : n);
   // La tranche métier reste structurée (questions marketing, etc.). L'objectif de cette
   // mission est aussi envoyé hors slicing à tous les développeurs et reviewers.
-  const specContexte = { ...d.demande.spec };
-  delete specContexte._roadmapObjective;
-  resolution.spec = { ...specContexte, project_name: d.projectId, task: d.demande.objectif,
+  resolution.spec = { ...d.demande.spec, project_name: d.projectId, task: d.demande.objectif,
     acceptance_criteria: d.demande.criteres,
     _mission: { projectId: d.projectId, objectif: d.demande.objectif, criteres: d.demande.criteres,
       directives: d.demande.directives, exclusions: d.demande.exclusions, document: d.demande.document,
-      ...(objectifFeuille ? { objectifFeuille: { id: objectifFeuille.id, revision: objectifFeuille.revision } } : {}),
-      ...(objectifTaskBoard ? { taskBoardObjective: { id: objectifTaskBoard.id, revision: objectifTaskBoard.revision, groupeId: d.demande.spec._taskBoardObjective.groupeId } } : {}),
       ...(origine ? { origine, contexteEquipe: brouillon.contexte } : {}) } };
   for (const n of roles) {
     if (Array.isArray(n.slice)) for (const key of n.slice) {
@@ -172,11 +153,6 @@ function construire(params, brut, { verifierBackend = () => {}, verifierBrouillo
 function demander({ store, qui, params, demande, verifierBackend, verifierBrouillon, plan, scheduling = { priority: "normale" }, planSpecHash, relaisExclus = [] }) {
   const d = lancement.parse(demande);
   const requestHash = contrat.empreinte(d);
-  const objectifFeuille = Object.hasOwn(d.demande.spec, "_roadmapObjective")
-    ? validerReference(d.demande.spec._roadmapObjective, d.projectId)
-    : null;
-  const reserve = d.demande.spec._taskBoardObjective
-    ? validerReference(d.demande.spec._taskBoardObjective, d.projectId, { taskBoard: true }) : objectifFeuille;
   store.db.exec("BEGIN IMMEDIATE");
   try {
     const ancienne = store.db.prepare("SELECT id FROM commands WHERE kind = 'run.start' AND json_extract(payload_json, '$.requestId') = ? LIMIT 1").get(d.requestId);
@@ -187,11 +163,6 @@ function demander({ store, qui, params, demande, verifierBackend, verifierBrouil
         throw new Error("Cette demande a déjà été utilisée avec un autre contenu ou auteur.");
       }
     } else {
-      if (reserve && objectifActif(store, reserve.id)) {
-        const occupe = new Error(`L'objectif ${reserve.id} est déjà attribué à un run actif.`);
-        occupe.code = "OBJECTIF_OCCUPE";
-        throw occupe;
-      }
       const { mission, llmOverrides } = construire(params, d, { verifierBackend, verifierBrouillon, plan, relaisExclus });
       commande = store.creerCommande({ kind: "run.start", payload: { projectId: d.projectId,
         pipelineIndex: d.pipelineIndex, llmOverrides, mission, requestId: d.requestId, requestHash, scheduling,
@@ -202,28 +173,4 @@ function demander({ store, qui, params, demande, verifierBackend, verifierBrouil
   } catch (err) { store.db.exec("ROLLBACK"); throw err; }
 }
 
-const RUNS_VIVANTS = new Set(["queued", "running", "paused", "waiting_approval", "waiting_quota", "waiting_auth", "waiting_machine", "waiting_freshness"]);
-
-function objectifActif(store, objectifId) {
-  if (store.db.prepare("SELECT 1 FROM sqlite_master WHERE name='atelier_goals'").get()) {
-    const prevu = store.db.prepare("SELECT id FROM atelier_goals WHERE next_at IS NOT NULL AND json_extract(mission_json,'$.resolution.spec._mission.taskBoardObjective.id')=? LIMIT 1").get(objectifId);
-    if (prevu) return prevu;
-  }
-  const lignes = store.db.prepare(`
-    SELECT c.status AS commande_statut, c.run_id AS run_id,
-      r.status AS run_statut, d.status AS livraison_statut, d.finished_at AS livraison_fin,
-      json_extract(c.payload_json, '$.mission.resolution.projet.publier') AS publication
-    FROM commands c
-    LEFT JOIN runs r ON r.id = c.run_id
-    LEFT JOIN deliveries d ON d.run_id = r.id
-    WHERE c.kind = 'run.start'
-      AND COALESCE(json_extract(c.payload_json, '$.mission.resolution.spec._mission.objectifFeuille.id'),json_extract(c.payload_json, '$.mission.resolution.spec._mission.taskBoardObjective.id')) = ?
-    ORDER BY c.created_at DESC, c.rowid DESC`).all(objectifId);
-  return lignes.find((ligne) => {
-    if (!ligne.run_id) return ["pending", "taken"].includes(ligne.commande_statut);
-    if (RUNS_VIVANTS.has(ligne.run_statut)) return true;
-    if (ligne.run_statut === "succeeded" && (ligne.publication === 1 || (ligne.livraison_statut && !ligne.livraison_fin))) return true;
-    return false;
-  }) || null;
-}
-module.exports = { lire, construire, demander, objectifActif, escaladeDe, ordreEscalade };
+module.exports = { lire, construire, demander, escaladeDe, ordreEscalade };

@@ -185,7 +185,7 @@ async function traiter(req, res, chemin, qui, c) {
       });
       return json(res, 202, { commande: { id: commande.id, statut: commande.status } });
     } catch (err) {
-      return json(res, err.code === "OBJECTIF_OCCUPE" ? 409 : 400, { erreur: err.message });
+      return json(res, 400, { erreur: err.message });
     }
   }
 

@@ -39,12 +39,11 @@ Il ne fait aucune relecture périodique. Un envoi n'est répété, toutes les 60
 
 6. `systemctl --user enable --now taches-vault-pc`, puis redémarrer `conseiller-pc`.
 
-## Convertir la feuille de route
+## D'où viennent les notes
 
-`node bin/feuille-vers-vault.js --vault <chemin>` liste les notes à créer sans rien écrire ;
-`--ecrire` les crée. Une note existante n'est jamais modifiée. Une étape sans cadrage donne une
-note sans critère : elle s'affiche, mais le cockpit refuse de la lancer tant que les critères
-ne sont pas écrits.
+La feuille de route versionnée (`feuille.json`) a été convertie en notes, puis retirée du dépôt.
+Une étape ou un défaut ouvert n'existe que par sa note, titrée `# 1.2 · …` ou `# R8 · …`. Ce qui
+était terminé avant la conversion reste lisible dans `src/historique/`, figé.
 
 Le réglage du plugin ne contient que le port (47811 par défaut). Il n'y a aucun jeton dans le
 vault : c'est l'agent, dans WSL, qui détient le jeton du pont vault.

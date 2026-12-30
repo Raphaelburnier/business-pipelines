@@ -1,4 +1,4 @@
-// « Demander » lit les étapes ouvertes dans les notes du vault, le reste dans la feuille livrée.
+// « Demander » lit ce qui est ouvert dans les notes du vault, le reste dans l'historique livré.
 const assert = require("node:assert");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -13,20 +13,21 @@ const version = { commit: "abc", construiteLe: "2026-12-20" };
 const etape = (id, statut, plus = {}) => ({ id, titre: `Titre figé ${id}`, detail: `Détail ${id}`, statut, ...plus });
 const feuille = {
   lots: [
-    { id: "1", titre: "Premier lot", etapes: [etape("1.1", "fait"), etape("1.2", "en-cours", { suivi: { phase: "recette-attendue", attente: "Vieux texte", preuves: [] } })] },
-    { id: "2", titre: "Second lot", etapes: [etape("2.1", "a-faire"), etape("2.2", "a-faire")] },
+    { id: "1", titre: "Premier lot", etapes: [etape("1.1", "fait"), etape("1.2", "fait")] },
+    { id: "2", titre: "Second lot", etapes: [] },
   ],
-  defauts: [{ id: "R8", titre: "Un défaut", severite: "haute", correctif: "Corriger", statut: "a-faire" }],
+  defauts: [{ id: "R7", titre: "Un défaut corrigé", severite: "haute", correctif: "Corrigé", statut: "fait" }],
 };
 const tache = (id, titre, plus = {}) => ({ id, titre, objectif: "Le but.", criteres: [], statut: "a-faire", phase: null, recuLe: "2026-12-20T10:00:00.000Z", ...plus });
 const notes = [
   tache("T-0001", "1.2 · Titre changé", { statut: "fait", criteres: ["Critère de la note"], objectif: "Nouveau détail.\n\n## Suivi\n\n- Reste à tester.\n- Preuve (fusion) : https://example.test/pull/1" }),
   tache("T-0002", "2.1 · Étape bloquée", { objectif: "Le but.\n\n## Avant de lancer\n\n- Question à trancher : laquelle ?" }),
+  tache("T-0004", "R8 · Un défaut ouvert"),
   tache("T-0003", "Idée libre", { statut: "en-cours", phase: "developpement", recuLe: "2026-12-20T11:00:00.000Z" }),
 ];
 const lire = (demande, t = () => notes) => lireTaskboard(demande, { feuille, taches: t, version });
 
-test("la note remplace la copie figée de la feuille, par numéro d'étape ou de tâche", () => {
+test("la note prime sur l'entrée figée, par numéro d'étape ou de tâche", () => {
   for (const id of ["1.2", "T-0001", "tâche T-0001"]) {
     const [x] = lire({ id }).resultats;
     assert.strictEqual(x.titre, "Titre changé");
@@ -41,18 +42,27 @@ test("la note remplace la copie figée de la feuille, par numéro d'étape ou de
   }
 });
 
-test("historique et défauts restent lus dans la feuille", () => {
+test("l'historique reste lisible et un défaut ouvert se lit dans sa note", () => {
   assert.strictEqual(lire({ id: "1.1" }).resultats[0].statut, "terminé");
   assert.strictEqual(lire({ id: "1.1" }).resultats[0].tache, undefined);
-  assert.strictEqual(lire({ id: "R8" }).resultats[0].type, "défaut");
+  const defaut = (id) => { const [x] = lire({ id }).resultats; return [x.type, x.statut, x.tache]; };
+  assert.deepStrictEqual(defaut("R7"), ["défaut", "terminé", undefined]);
+  assert.deepStrictEqual(defaut("R8"), ["défaut", "pas commencé", "T-0004"]);
 });
 
-test("une étape ouverte sans note est nommée, jamais rendue avec son statut figé", () => {
+test("la liste des ouverts réunit étapes et défauts suivis par une note", () => {
   const r = lire({ statut: "a-faire" });
   assert.deepStrictEqual(r.resultats.map((x) => x.id), ["2.1", "R8"]);
-  assert.deepStrictEqual(r.etapesSansNote, ["2.2"]);
   assert.strictEqual(r.derniereNoteRecueLe, "2026-12-20T11:00:00.000Z");
-  assert.deepStrictEqual(lire({ id: "2.2" }).resultats, []);
+});
+
+test("l'historique livré ne contient que du travail terminé, sans doublon", () => {
+  const { lots } = require("../src/historique/etapes.json");
+  const { defauts } = require("../src/historique/defauts.json");
+  const entrees = [...lots.flatMap((l) => l.etapes), ...defauts];
+  assert.ok(entrees.length > 0 && entrees.every((e) => e.statut === "fait"));
+  assert.strictEqual(new Set(entrees.map((e) => e.id)).size, entrees.length);
+  assert.strictEqual(new Set(lots.map((l) => l.id)).size, lots.length);
 });
 
 test("une note sans numéro d'étape compte comme tâche sans lot, et un doublon n'écrase rien", () => {
@@ -71,12 +81,12 @@ test("les filtres et la recherche portent sur la note ; ce qui bloque le lanceme
   assert.match(lire({ id: "2.1" }).resultats[0].resteAFaire, /Question à trancher/);
 });
 
-test("sans note ou avec une base illisible, la feuille répond avec un avertissement", () => {
+test("sans note ou avec une base illisible, l'historique répond avec un avertissement", () => {
   for (const [t, motif] of [[() => [], /aucune note/], [() => { throw new Error("base abîmée"); }, /base abîmée/], [null, /aucune note/]]) {
     const r = lireTaskboard({ id: "1.2" }, { feuille, taches: t, version });
     assert.match(r.avertissement, motif);
-    assert.match(r.avertissement, /périmé/);
-    assert.strictEqual(r.resultats[0].statut, "en cours");
+    assert.match(r.avertissement, /étapes et défauts ouverts manquent/);
+    assert.strictEqual(r.resultats[0].statut, "terminé");
   }
 });
 

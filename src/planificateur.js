@@ -309,7 +309,7 @@ function evaluer({ spec, index, params, etat }) {
 function proposer(entree) { return planifier(entree).proposition; }
 
 function planifier({ spec: brute, params, etat: etatBrut }) {
-  const spec = schemas.spec.parse(require("./objectifs-avenirs").cadrerSensibilite(schemas.spec.parse(brute)));
+  const spec = schemas.spec.parse(require("./exigence-securite").cadrerSensibilite(schemas.spec.parse(brute)));
   spec.agents ??= [];
   if (new Set(spec.agents.map((c) => c.noeud)).size !== spec.agents.length) throw new Error("Un rôle ne peut recevoir qu'un seul choix d'agent.");
   const etat = { runtimesBloques: {}, depensesMembres: {}, depensesProjets: {}, disponibilite: () => ({ utilisable: true }), machine: () => ({ utilisable: true }), ...etatBrut, runtimesExclus: spec.runtimesExclus };

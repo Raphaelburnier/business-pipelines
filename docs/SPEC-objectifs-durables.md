@@ -1,5 +1,8 @@
 # Spec : objectifs « À venir » attribuables et reprenables
 
+> Document historique : la page « À venir » et sa feuille de route ont été retirées fin
+> décembre 2026. Une tâche se lance depuis sa note, dans l'onglet Tâches du Planning.
+
 ## Objectif
 
 Depuis la page « À venir », Raphaël peut transformer une ligne de feuille de route en
