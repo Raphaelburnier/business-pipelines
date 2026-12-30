@@ -634,7 +634,7 @@
    }
   },
   {
-   "requete": "GET /api/projects/marketing/mission",
+   "requete": "GET /api/projects/finance/mission",
    "reponse": {
     "code": 400,
     "type": "application/json; charset=utf-8",
@@ -643,11 +643,11 @@
     "forme": {
      "erreur": "string"
     },
-    "erreur": "pipeline marketing@1 introuvable dans le registre : <BAC>/registre/pipelines/marketing/v1/pipeline.json"
+    "erreur": "pipeline finance-research@2 introuvable dans le registre : <BAC>/registre/pipelines/finance-research/v2/pipeline.json"
    }
   },
   {
-   "requete": "GET /api/projects/marketing/mission?pipeline=-1",
+   "requete": "GET /api/projects/finance/mission?pipeline=-1",
    "reponse": {
     "code": 400,
     "type": "application/json; charset=utf-8",
