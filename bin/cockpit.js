@@ -161,7 +161,7 @@ const CHAT_MODELE = ENV.COCKPIT_CHAT_MODELE || "sonnet";
 const CHAT_AGENTS = [
   { id: "cockpit", nom: "Cockpit", modele: CHAT_MODELE },
   { id: "claude", nom: "Claude", modele: ENV.COCKPIT_CHAT_CLAUDE_MODELE || "opus" },
-  { id: "codex", nom: "Codex", modele: ENV.COCKPIT_CHAT_CODEX_MODELE || "gpt-5.6-terra:high" },
+  { id: "codex", nom: "Codex", modele: ENV.COCKPIT_CHAT_CODEX_MODELE || "gpt-6.2-sol:high" },
 ];
 // Pont vault : conserver les anciens réglages, la base et son authentification pour
 // garder l’index de Demander et les notes de décisions sans calculer d’avis.

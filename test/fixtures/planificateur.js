@@ -34,6 +34,8 @@ function fixture({ securite = false, roster = ROSTER, financeDisponible, finance
   ecrire("vide", { id: "vide", name: "Sans pipeline", business: "x", homeMachine: "nas", repo: "/git/vide.git", pipelines: [{ extends: "marketing-dialogue@1" }] });
   const financeProject = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "projects", "finance", "project.json")));
   financeProject.pipelines[0].extends = `finance-research@${financeVersion}`;
+  // La fiche surcharge `revue`, un nœud apparu en version 2.
+  if (financeVersion < 2) delete financeProject.pipelines[0].overrides;
   ecrire("finance", financeProject, {
     "spec.json": JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "projects", "finance", "spec.json"))),
   });

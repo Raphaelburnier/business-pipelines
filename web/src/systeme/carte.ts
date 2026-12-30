@@ -6,7 +6,7 @@
 
 export const RELEVE = "2026-12-24";
 /** Le pipeline que déroule l'onglet « Boucle d'un run », celui des projets de développement. */
-export const PIPELINE = "improve-app@11";
+export const PIPELINE = "improve-app@12";
 
 export type Zone = "interfaces" | "nas" | "pc" | "cloud";
 export type Genre = "humain" | "service" | "donnee" | "moteur" | "externe" | "app";
