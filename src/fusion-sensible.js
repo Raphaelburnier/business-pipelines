@@ -14,6 +14,8 @@ const TOUJOURS_HUMAIN = [
   /(^|\/)(livrer|livreur|publieur|livraison|livraisons)\b[^/]*$/, /-livraisons?\b[^/]*$/, /(^|\/)[^/]*deplo[iy][^/]*$/,
   /(^|\/)(github-merge-gates|pull-requests|api-pull-requests|fusion-sensible|agent-gated-merge|observation)\b[^/]*$/,
   /(^|\/)(acces|tailnet|routes-approbations|signature-commandes|commandes|commande-runner)\b[^/]*$/,
+  // Le serveur du cockpit applique les contrôles d'accès et portera l'arrêt d'urgence (phase 2).
+  /(^|\/)bin\/cockpit\.js$/,
   /secret|credential|token/, /(^|\/)[^/]*\.env(\.|$)/, /\.(pem|key|crt|p12|pfx|cer|sql)$/, /(^|\/)(migrations?|specs)\//,
   /(^|\/)(AGENTS|CLAUDE)(\.local)?\.md$/, /(^|\/)(CODEOWNERS|copilot-instructions\.md|\.mcp\.json|\.gitattributes|\.npmrc)$/,
   /(^|\/)(\.claude|agents|skills)\//, /(^|\/)(agent-runner|codex-runner|workers?|maitre)[^/]*\.js$/,
