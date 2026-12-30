@@ -191,7 +191,7 @@ exceptions. Un fichier sensible absent de cette liste reste `humain`.
 | Classe | Fichiers | Fusion |
 | --- | --- | --- |
 | `ordinaire` | aucun fichier sensible | règles actuelles, inchangées |
-| `admissible` | `src/routes-*.js`, `src/api-chat.js`, `src/conseiller.js`, `bin/cockpit.js` ; `package.json` de la racine si seules des entrées de `scripts` sont ajoutées, sauf les noms exclus ci-dessous | automatique, sous 7.2 |
+| `admissible` | `src/routes-*.js`, `src/api-chat.js`, `src/conseiller.js` ; `package.json` de la racine si seules des entrées de `scripts` sont ajoutées, sauf les noms exclus ci-dessous | automatique, sous 7.2 |
 | `humain` | tout le reste, dont la liste ci-dessous | Raphaël |
 
 Toujours `humain`, sans exception possible par configuration :
@@ -204,6 +204,8 @@ Toujours `humain`, sans exception possible par configuration :
   `stop`, `restart`. Sans cette exclusion, un `postinstall` ajouté s'exécuterait pendant la
   construction de l'image sur le NAS. Contrôle codé dans `src/fusion-sensible.js` ;
 - autorité : accès, signature des commandes, schéma des commandes, `bin/commande-runner.js` ;
+- `bin/cockpit.js` : ce serveur applique les contrôles d'accès et portera l'arrêt d'urgence, qu'une PR
+  fusionnée sans clic pourrait couper (décision de Raphaël du 30 décembre 2026) ;
 - secrets, fichiers d'environnement, clés, SQL, migrations et lignes de schéma (section 4) ;
 - consignes et outils d'agents : `AGENTS.md`, `CLAUDE.md`, `.claude/`, `agents/`, runners d'agents ;
 - dépendances et fichiers de verrouillage.
