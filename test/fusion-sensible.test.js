@@ -127,7 +127,7 @@ test("aucune configuration n'ouvre les fichiers réservés à Raphaël", () => {
   for (const f of [
     ".github/workflows/ci.yml", "deploy/fusion-sensible.json", "deploy/fichiers-sensibles.json", "docker-compose.yaml", "Dockerfile", "deploy.sh",
     "src/acces.js", "src/routes-approbations.js", "src/signature-commandes.js", "src/livreur.js", "src/routes-livraison.js", "src/api-livraison.js", "src/livraison-auto.js", "src/fusion-sensible.js",
-    "src/pull-requests.js", "src/github-merge-gates.js", "bin/publieur.js", "bin/livrer.sh", "bin/commande-runner.js", "bin/modele-livraison.js", "packages/schemas/commandes.js",
+    "src/pull-requests.js", "src/github-merge-gates.js", "bin/publieur.js", "bin/livrer.sh", "bin/commande-runner.js", "bin/cockpit.js", "bin/modele-livraison.js", "packages/schemas/commandes.js",
     "AGENTS.md", "CLAUDE.md", ".claude/settings.json", "agents/a.md", ".env", "specs/marketing.env", "src/token.js", "a.sql", "package-lock.json", "web/package.json", "src/worker.js", "src/agent-runner.js",
   ]) assert.strictEqual(fusion.classer({ depot: DEPOT, sensibles: [f], regles: ouvertes }).classe, "humain", f);
 });
@@ -135,7 +135,8 @@ test("aucune configuration n'ouvre les fichiers réservés à Raphaël", () => {
 test("la configuration réelle : trois classes, et un dépôt absent reste humain", () => {
   const classe = (sensibles, depot = DEPOT) => fusion.classer({ depot, sensibles }).classe;
   assert.strictEqual(classe([]), "ordinaire");
-  assert.strictEqual(classe(["src/routes-chat.js", "bin/cockpit.js"]), "admissible");
+  assert.strictEqual(classe(["src/routes-chat.js", "src/conseiller.js"]), "admissible");
+  assert.strictEqual(classe(["src/routes-chat.js", "bin/cockpit.js"]), "humain", "un seul fichier réservé suffit");
   assert.strictEqual(classe(["src/routes-chat.js", "src/routes-livraison.js"]), "humain");
   assert.strictEqual(classe(["src/chat.js"]), "humain", "sensible hors liste");
   assert.strictEqual(classe(["src/api-chat.js"], "Raphaelburnier/agent-orchestrator"), "humain");
@@ -147,6 +148,6 @@ test("tout fichier sensible réel du dépôt est admissible par la liste ou huma
   try { suivis = execFileSync("git", ["ls-files"], { cwd: path.join(__dirname, ".."), encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).split("\n").filter(Boolean); } catch { return; }
   const admissibles = suivis.filter(estSensible).filter((f) => fusion.classer({ depot: DEPOT, sensibles: [f] }).classe === "admissible");
   assert.ok(admissibles.includes("package.json"));
-  assert.ok(admissibles.every((f) => /^(src\/(routes-[^/]+|api-chat|conseiller)\.js|bin\/cockpit\.js|package\.json)$/.test(f)), admissibles.join(", "));
+  assert.ok(admissibles.every((f) => /^(src\/(routes-[^/]+|api-chat|conseiller)\.js|package\.json)$/.test(f)), admissibles.join(", "));
   assert.ok(fs.existsSync(path.join(__dirname, "..", "src/routes-livraison.js")) && !admissibles.includes("src/routes-livraison.js"));
 });
