@@ -20,8 +20,9 @@ de l'option à la phase 3 du plan. Les fichiers qui contrôlent la fusion ou la 
 fusionnés par Raphaël, parce qu'une PR ne peut pas être jugée par la règle qu'elle modifie.
 
 Statut : validée par Raphaël le 28 décembre 2026. Phase 0 faite le même jour : la branche
-principale est protégée. Phase 1, observation, en cours de réalisation. Ce document n'autorise
-à lui seul aucune fusion ni livraison.
+principale est protégée. Phase 1, observation, en service depuis le 28 décembre 2026 : les
+décisions sont affichées, rien ne part. Ce document n'autorise à lui seul aucune fusion ni
+livraison.
 
 ## 1. Existant vérifié
 
