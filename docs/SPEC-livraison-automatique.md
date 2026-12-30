@@ -191,12 +191,16 @@ exceptions. Un fichier sensible absent de cette liste reste `humain`.
 | Classe | Fichiers | Fusion |
 | --- | --- | --- |
 | `ordinaire` | aucun fichier sensible | règles actuelles, inchangées |
-| `admissible` | `src/routes-*.js`, `src/api-chat.js`, `src/conseiller.js`, `bin/cockpit.js` ; `package.json` si seules des entrées de `scripts` sont ajoutées | automatique, sous 7.2 |
+| `admissible` | `src/routes-*.js`, `src/api-chat.js`, `src/conseiller.js`, `bin/cockpit.js` | automatique, sous 7.2 |
 | `humain` | tout le reste, dont la liste ci-dessous | Raphaël |
 
 Toujours `humain`, sans exception possible par configuration :
 
 - CI/CD : `.github/`, `deploy/`, Docker, livreur, publieur, règles de fusion et leurs tests ;
+- `package.json`, quelle que soit la modification (même un simple ajout dans `scripts`, car les hooks de
+  cycle de vie `pre*`, `post*`, `install`, `prepare` s'exécutent pendant l'installation, la construction
+  de l'image et `npm test`) ; une exception ne pourra être envisagée qu'avec une vérification par liste
+  blanche de noms de scripts, et toute modification d'une valeur existante reste `humain` ;
 - autorité : accès, signature des commandes, schéma des commandes, `bin/commande-runner.js` ;
 - secrets, fichiers d'environnement, clés, SQL, migrations et lignes de schéma (section 4) ;
 - consignes et outils d'agents : `AGENTS.md`, `CLAUDE.md`, `.claude/`, `agents/`, runners d'agents ;
