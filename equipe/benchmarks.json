@@ -1,6 +1,6 @@
 {
   "releve": "2026-10-14",
-  "note": "Notes publiques des modèles du roster. Chaque note garde sa source : « independant » pour une mesure tierce (Artificial Analysis), « editeur » pour un chiffre annoncé par le fournisseur. coutUsd est le coût publié par la source pour faire tourner le benchmark (par tâche) ; null quand la source n'en publie pas.",
+  "note": "Notes publiques des modèles du roster. Chaque note garde sa source : « independant » pour une mesure tierce (Artificial Analysis), « editeur » pour un chiffre annoncé par le fournisseur. coutUsd est le coût publié par la source pour faire tourner le benchmark (par tâche) ; null quand la source n'en publie pas. GPT-6.2 Sol a été relevé le 2026-12-30, sur la version 5.1.1 de l'indice : sa note ne se compare pas à celles de la version 4.3.2.",
   "modeles": [
     {
       "id": "claude-opus-5-5",
@@ -22,6 +22,15 @@
       "benchmarks": [
         { "nom": "AA Intelligence Index v4.3.2", "score": 56, "max": 100, "coutUsd": 5.46, "unite": "tâche", "variante": "Max", "mesure": "independant", "source": "https://artificialanalysis.ai/models/claude-sonnet-5-5" },
         { "nom": "SWE-bench Pro", "score": 81.3, "max": 100, "coutUsd": null, "mesure": "editeur", "source": "https://codersera.com/blog/claude-sonnet-5-5-complete-guide-2026/" }
+      ]
+    },
+    {
+      "id": "gpt-6-2-sol",
+      "nom": "GPT-6.2 Sol",
+      "correspond": [{ "via": "codex", "model": "gpt-6.2-sol:high" }, { "via": "codex", "model": "gpt-6.2-sol:medium" }, { "via": "codex", "model": "gpt-6.2-sol" }],
+      "prix": { "entreeUsdParM": 2, "sortieUsdParM": 10 },
+      "benchmarks": [
+        { "nom": "AA Intelligence Index v5.1.1", "score": 54, "max": 100, "coutUsd": 1.14, "unite": "tâche", "variante": "Max", "mesure": "independant", "source": "https://artificialanalysis.ai/models/gpt-6-2-sol" }
       ]
     },
     {

@@ -20,7 +20,7 @@ const MODELE_CHAT = process.env.COCKPIT_CHAT_MODELE || "sonnet";
 // Codex tourne sur l'abonnement connecté dans ce conteneur (codex login).
 const MODELE_CLAUDE = process.env.COCKPIT_CHAT_CLAUDE_MODELE || "opus";
 const EFFORT_CLAUDE = process.env.COCKPIT_CHAT_CLAUDE_EFFORT || "high";
-const MODELE_CODEX = process.env.COCKPIT_CHAT_CODEX_MODELE || "gpt-5.6-terra:high";
+const MODELE_CODEX = process.env.COCKPIT_CHAT_CODEX_MODELE || "gpt-6.2-sol:high";
 const DELAI_DIAGNOSTIC_RUN_MS = 6 * 60 * 60 * 1000;
 // Codex ne transmet pas tout l'environnement aux serveurs MCP qu'il lance : le script des
 // outils reçoit explicitement de quoi retrouver la base, les projets, l'équipe et le vault.

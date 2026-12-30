@@ -9,6 +9,11 @@
     {
       "extends": "finance-research@2",
       "spec": "spec.json",
+      "overrides": {
+        "nodes": {
+          "revue": { "llm": { "via": "codex", "model": "gpt-6.2-sol:medium" } }
+        }
+      },
       "budget": {
         "usdPerRun": 2,
         "usdPerMonth": 20
